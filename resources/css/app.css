@@ -1,0 +1,244 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/*
+|--------------------------------------------------------------------------
+| Dark mode
+|--------------------------------------------------------------------------
+| Theme is resolved before first paint by the inline head script in
+| layouts/app.blade.php and applied as the `dark` class on <html>.
+*/
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+|--------------------------------------------------------------------------
+| Design tokens
+|--------------------------------------------------------------------------
+| Raw values live on :root and are overridden in `.dark`. Tailwind reads
+| them through the `@theme inline` block below so utilities such as
+| `bg-surface` or `text-muted` follow the active theme automatically.
+*/
+:root {
+    color-scheme: light;
+
+    --ui-canvas: #f8fafc;
+    --ui-surface: #ffffff;
+    --ui-surface-muted: #f1f5f9;
+    --ui-surface-inset: #f8fafc;
+    --ui-line: #e2e8f0;
+    --ui-line-strong: #cbd5e1;
+
+    --ui-ink: #111827;
+    --ui-ink-soft: #334155;
+    --ui-muted: #64748b;
+
+    --ui-brand: #4f46e5;
+    --ui-brand-hover: #4338ca;
+    --ui-brand-soft: #eef2ff;
+    --ui-brand-ink: #ffffff;
+
+    --ui-accent: #8b5cf6;
+    --ui-accent-soft: #f5f3ff;
+
+    --ui-success: #16a34a;
+    --ui-success-soft: #f0fdf4;
+    --ui-warning: #d97706;
+    --ui-warning-soft: #fffbeb;
+    --ui-danger: #dc2626;
+    --ui-danger-soft: #fef2f2;
+
+    --ui-ring: #4f46e5;
+    --ui-shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 18px 40px -28px rgb(15 23 42 / 0.22);
+    --ui-shadow-pop: 0 24px 64px -24px rgb(15 23 42 / 0.28);
+    --ui-grid-line: rgb(79 70 229 / 0.07);
+}
+
+.dark {
+    color-scheme: dark;
+
+    --ui-canvas: #0b1020;
+    --ui-surface: #121a2c;
+    --ui-surface-muted: #1a2337;
+    --ui-surface-inset: #0e1626;
+    --ui-line: #253049;
+    --ui-line-strong: #33415e;
+
+    --ui-ink: #f8fafc;
+    --ui-ink-soft: #cbd5e1;
+    --ui-muted: #94a3b8;
+
+    --ui-brand: #6366f1;
+    --ui-brand-hover: #818cf8;
+    --ui-brand-soft: rgb(99 102 241 / 0.16);
+    --ui-brand-ink: #ffffff;
+
+    --ui-accent: #a78bfa;
+    --ui-accent-soft: rgb(167 139 250 / 0.14);
+
+    --ui-success: #22c55e;
+    --ui-success-soft: rgb(34 197 94 / 0.13);
+    --ui-warning: #f59e0b;
+    --ui-warning-soft: rgb(245 158 11 / 0.14);
+    --ui-danger: #f87171;
+    --ui-danger-soft: rgb(248 113 113 / 0.14);
+
+    --ui-ring: #818cf8;
+    --ui-shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.03), 0 24px 48px -32px rgb(0 0 0 / 0.85);
+    --ui-shadow-pop: 0 32px 72px -32px rgb(0 0 0 / 0.9);
+    --ui-grid-line: rgb(148 163 184 / 0.08);
+}
+
+@theme inline {
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+    --color-canvas: var(--ui-canvas);
+    --color-surface: var(--ui-surface);
+    --color-surface-muted: var(--ui-surface-muted);
+    --color-surface-inset: var(--ui-surface-inset);
+    --color-line: var(--ui-line);
+    --color-line-strong: var(--ui-line-strong);
+
+    --color-ink: var(--ui-ink);
+    --color-ink-soft: var(--ui-ink-soft);
+    --color-muted: var(--ui-muted);
+
+    --color-brand: var(--ui-brand);
+    --color-brand-hover: var(--ui-brand-hover);
+    --color-brand-soft: var(--ui-brand-soft);
+    --color-brand-ink: var(--ui-brand-ink);
+
+    --color-accent: var(--ui-accent);
+    --color-accent-soft: var(--ui-accent-soft);
+
+    --color-success: var(--ui-success);
+    --color-success-soft: var(--ui-success-soft);
+    --color-warning: var(--ui-warning);
+    --color-warning-soft: var(--ui-warning-soft);
+    --color-danger: var(--ui-danger);
+    --color-danger-soft: var(--ui-danger-soft);
+
+    --color-ring: var(--ui-ring);
+
+    --shadow-card: var(--ui-shadow-card);
+    --shadow-pop: var(--ui-shadow-pop);
+
+    --radius-xl: 0.875rem;
+    --radius-2xl: 1.125rem;
+    --radius-3xl: 1.5rem;
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before {
+        border-color: var(--ui-line);
+    }
+
+    html {
+        -webkit-text-size-adjust: 100%;
+        scroll-behavior: smooth;
+    }
+
+    body {
+        background-color: var(--ui-canvas);
+        color: var(--ui-ink);
+        font-family: var(--font-sans);
+        font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        font-family: var(--font-display);
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+    }
+
+    p {
+        text-wrap: pretty;
+    }
+
+    ::selection {
+        background-color: var(--ui-brand);
+        color: var(--ui-brand-ink);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--ui-ring);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer components {
+    [x-cloak] {
+        display: none !important;
+    }
+
+    /* Keeps the compact theme button in sync before Alpine hydrates. */
+    .theme-pref-icon {
+        display: none;
+    }
+
+    html[data-theme-preference='system'] .theme-pref-icon[data-pref='system'],
+    html[data-theme-preference='light'] .theme-pref-icon[data-pref='light'],
+    html[data-theme-preference='dark'] .theme-pref-icon[data-pref='dark'],
+    html:not([data-theme-preference]) .theme-pref-icon[data-pref='system'] {
+        display: inline-flex;
+    }
+
+    /* Segmented theme control: active state is CSS-driven so it is correct before Alpine boots. */
+    html[data-theme-preference='system'] .theme-option[data-pref='system'],
+    html[data-theme-preference='light'] .theme-option[data-pref='light'],
+    html[data-theme-preference='dark'] .theme-option[data-pref='dark'],
+    html:not([data-theme-preference]) .theme-option[data-pref='system'] {
+        background-color: var(--ui-surface);
+        color: var(--ui-ink);
+        box-shadow: 0 1px 2px rgb(15 23 42 / 0.1);
+    }
+
+    /* Soft dotted backdrop used by the foundation pages. */
+    .app-backdrop {
+        background-image:
+            radial-gradient(circle at top right, color-mix(in srgb, var(--ui-accent) 14%, transparent), transparent 55%),
+            radial-gradient(circle at bottom left, color-mix(in srgb, var(--ui-brand) 12%, transparent), transparent 50%);
+    }
+
+    .app-grid {
+        background-image:
+            linear-gradient(to right, var(--ui-grid-line) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--ui-grid-line) 1px, transparent 1px);
+        background-size: 2.5rem 2.5rem;
+        mask-image: radial-gradient(ellipse at top, black 20%, transparent 75%);
+    }
+}
+
+@layer utilities {
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+}

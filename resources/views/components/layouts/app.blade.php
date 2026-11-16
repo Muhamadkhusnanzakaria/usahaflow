@@ -1,0 +1,133 @@
+@props(['title' => 'UsahaFlow'])
+
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="description" content="UsahaFlow — fondasi ruang kerja operasional usaha: penjualan, keuangan, dan inventori dalam satu platform.">
+
+        <title>{{ $title }} · {{ config('app.name', 'UsahaFlow') }}</title>
+
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+
+        {{-- Resolve the stored theme before first paint to prevent a flash of the wrong palette. --}}
+        <script>
+            (function () {
+                try {
+                    var stored = window.localStorage.getItem('usahaflow.theme');
+                    var preference = ['system', 'light', 'dark'].indexOf(stored) !== -1 ? stored : 'system';
+                    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    var isDark = preference === 'dark' || (preference === 'system' && prefersDark);
+
+                    document.documentElement.classList.toggle('dark', isDark);
+                    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+                    document.documentElement.dataset.themePreference = preference;
+                } catch (error) {
+                    document.documentElement.dataset.themePreference = 'system';
+                }
+            })();
+        </script>
+
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    </head>
+
+    <body class="min-h-dvh bg-canvas text-ink antialiased">
+        <a
+            href="#konten"
+            class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-ink"
+        >
+            Lompat ke konten
+        </a>
+
+        <div class="min-h-dvh lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]" x-data>
+            <aside class="sticky top-0 hidden h-dvh border-r border-line bg-surface/70 backdrop-blur-xl lg:block">
+                <x-sidebar />
+            </aside>
+
+            {{-- Mobile navigation drawer --}}
+            <div
+                x-cloak
+                x-show="$store.ui.sidebarOpen"
+                class="fixed inset-0 z-50 lg:hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigasi utama"
+                x-on:keydown.escape.window="$store.ui.closeSidebar()"
+            >
+                <div
+                    class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
+                    x-show="$store.ui.sidebarOpen"
+                    x-transition.opacity.duration.200ms
+                    x-on:click="$store.ui.closeSidebar()"
+                ></div>
+
+                <aside
+                    class="absolute inset-y-0 left-0 w-72 max-w-[85%] border-r border-line bg-surface shadow-pop"
+                    x-show="$store.ui.sidebarOpen"
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="-translate-x-full"
+                    x-transition:enter-end="translate-x-0"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="translate-x-0"
+                    x-transition:leave-end="-translate-x-full"
+                >
+                    <x-sidebar />
+                </aside>
+            </div>
+
+            <div class="flex min-h-dvh flex-col">
+                <header class="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur-xl">
+                    <div class="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+                        <button
+                            type="button"
+                            class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-muted hover:text-ink lg:hidden"
+                            x-on:click="$store.ui.openSidebar()"
+                            aria-label="Buka navigasi"
+                            x-bind:aria-expanded="$store.ui.sidebarOpen ? 'true' : 'false'"
+                        >
+                            <x-icon name="menu" class="size-5" />
+                        </button>
+
+                        <div class="min-w-0 flex-1">
+                            <p class="hidden text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-muted sm:block">
+                                UsahaFlow / Fase 1
+                            </p>
+                            <p class="truncate text-sm font-semibold text-ink">{{ $title }}</p>
+                        </div>
+
+                        <div class="hidden md:block">
+                            <x-badge variant="success" dot>Fondasi aktif</x-badge>
+                        </div>
+
+                        <x-theme-toggle />
+
+                        <div class="hidden items-center gap-2.5 border-l border-line pl-3 xl:flex">
+                            <span class="inline-flex size-8 items-center justify-center rounded-full bg-surface-muted text-muted">
+                                <x-icon name="user" class="size-4" />
+                            </span>
+                            <div class="leading-tight">
+                                <p class="text-xs font-semibold text-ink">Belum masuk</p>
+                                <p class="text-[0.6875rem] text-muted">Autentikasi di Fase 2</p>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <main id="konten" class="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                    {{ $slot }}
+                </main>
+
+                <footer class="border-t border-line px-4 py-5 sm:px-6 lg:px-8">
+                    <div class="flex flex-col gap-2 text-[0.6875rem] text-muted sm:flex-row sm:items-center sm:justify-between">
+                        <p>UsahaFlow Fase 1 — fondasi aplikasi. Belum ada data bisnis yang ditampilkan.</p>
+                        <p class="font-medium">
+                            Laravel {{ app()->version() }} · PHP {{ PHP_VERSION }} · {{ ucfirst(app()->environment()) }}
+                        </p>
+                    </div>
+                </footer>
+            </div>
+        </div>
+    </body>
+</html>
