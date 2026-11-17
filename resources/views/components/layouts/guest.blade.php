@@ -73,7 +73,7 @@
                 <div class="relative my-auto max-w-lg py-12">
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[0.6875rem] font-semibold tracking-wide text-white/75">
                         <span class="size-1.5 rounded-full bg-success"></span>
-                        Fase 2 · Autentikasi &amp; workspace
+                        Fase 3 · Klien &amp; workspace
                     </span>
 
                     <h2 class="mt-5 font-display text-4xl font-extrabold leading-[1.12] tracking-tight xl:text-[2.75rem]">
@@ -137,7 +137,7 @@
                 </div>
 
                 <footer class="px-5 py-5 text-center text-[0.6875rem] text-muted sm:px-8">
-                    <p>UsahaFlow · Fase 2 — autentikasi, verifikasi email, dan isolasi workspace.</p>
+                    <p>UsahaFlow · Fase 3 — klien, verifikasi email, dan isolasi workspace.</p>
                 </footer>
             </main>
         </div>

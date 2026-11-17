@@ -17,7 +17,7 @@
 @if ($locked)
     <span
         {{ $attributes->merge(['class' => $classes.' cursor-not-allowed text-muted/80', 'aria-disabled' => 'true']) }}
-        title="Tersedia pada Fase 2"
+        title="Tersedia pada fase berikutnya"
     >
         @if ($icon)
             <x-icon :name="$icon" class="size-4.5 shrink-0 opacity-70" />
@@ -25,7 +25,7 @@
 
         <span class="min-w-0 flex-1 truncate">{{ $slot }}</span>
 
-        <x-badge variant="outline" class="!px-1.5 !py-0.5 !text-[0.625rem]">{{ $badge ?? 'Fase 2' }}</x-badge>
+        <x-badge variant="outline" class="!px-1.5 !py-0.5 !text-[0.625rem]">{{ $badge ?? 'Fase 4' }}</x-badge>
     </span>
 @else
     <a href="{{ $href }}" @if ($active) aria-current="page" @endif {{ $attributes->merge(['class' => $classes.' '.$state]) }}>

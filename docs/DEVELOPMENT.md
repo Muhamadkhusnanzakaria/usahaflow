@@ -113,7 +113,7 @@ setelah selesai.
 D:\tools\php84\php.exe artisan test --compact
 
 :: Satu file
-D:\tools\php84\php.exe artisan test --compact tests/Feature/CustomerIsolationTest.php
+D:\tools\php84\php.exe artisan test --compact tests/Feature/ClientIsolationTest.php
 
 :: Satu test
 D:\tools\php84\php.exe artisan test --compact --filter=test_cross_workspace_update_returns_not_found
@@ -122,7 +122,7 @@ D:\tools\php84\php.exe artisan test --compact --filter=test_cross_workspace_upda
 Test memakai database `usahaflow_test` dan `RefreshDatabase`. Jangan mengubah `phpunit.xml`
 menunjuk ke database pengembangan.
 
-Cakupan Fase 2:
+Cakupan Fase 3:
 
 | File | Fokus |
 | --- | --- |
@@ -133,10 +133,11 @@ Cakupan Fase 2:
 | `Auth/PasswordResetTest` | kirim tautan, reset valid, token salah |
 | `WorkspaceContextTest` | resolusi sesi/kolom/tertua, provisioning, isolasi sesi |
 | `WorkspaceSwitchTest` | perpindahan workspace dan penolakan non-anggota |
-| `CustomerManagementTest` | CRUD, validasi, peran, unique per workspace |
-| `CustomerIsolationTest` | bukti akses lintas workspace ditolak (`404`) |
+| `ClientManagementTest` | CRUD klien, pencarian, filter tipe, detail, validasi, unique per workspace |
+| `ClientArchiveTest` | arsip, pulihkan, tab arsip, pencarian di arsip, peran member |
+| `ClientIsolationTest` | bukti akses lintas workspace ditolak (`404`) untuk detail/ubah/hapus/archive/restore |
 | `Policies/WorkspacePolicyTest` | matriks peran workspace |
-| `Policies/CustomerPolicyTest` | matriks peran pelanggan dan konteks kosong |
+| `Policies/ClientPolicyTest` | matriks peran klien dan konteks kosong |
 
 Menambah test:
 
@@ -161,6 +162,12 @@ Checklist wajib agar isolasi tenant tidak bocor:
 6. Route berada di grup `auth`, `verified`, `workspace`.
 7. Tambahkan test positif dan test negatif lintas workspace (`404`, bukan `403`, untuk record
    asing).
+
+Pola arsip yang dipakai modul klien dan menjadi acuan modul berikutnya: **arsip hanya mengubah
+kolom `status`** (`active` ⇄ `archived`) sehingga data dan riwayat tetap utuh, sedangkan
+**penghapusan memakai `SoftDeletes`** dan dibatasi peran owner/admin. Jangan mencampur keduanya:
+archive tidak boleh mengisi `deleted_at`, dan restore tidak boleh dipakai untuk memulihkan baris
+yang soft-deleted.
 
 Catatan penting: middleware `workspace` diprioritaskan sebelum `SubstituteBindings` di
 `bootstrap/app.php`. Jika urutan ini diubah, implicit route model binding akan berjalan sebelum

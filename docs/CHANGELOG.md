@@ -5,7 +5,54 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
-Belum ada perubahan setelah Fase 2.
+Belum ada perubahan setelah Fase 3.
+
+## [0.3.0] — 2026-11-17
+
+### Added
+
+- Modul manajemen klien: daftar dengan pagination, pencarian (`nama`, `email`, `perusahaan`),
+  filter tipe (individu/perusahaan), dan tab status (aktif/diarsipkan) dengan penghitung.
+- Halaman detail klien berisi profil, kontak, alamat, riwayat data (dibuat/diubah/oleh siapa),
+  dan catatan.
+- Aksi arsip dan pulihkan: arsip hanya mengubah status menjadi `archived` tanpa menghapus data;
+  pulihkan mengembalikan status ke `active`. Klien arsip tetap dapat dilihat, dicari, dan dibuka
+  dari tab arsip.
+- Hapus klien memakai soft delete (`deleted_at`) dan dibatasi peran owner/admin.
+- Kolom klien baru: `client_type`, `company_name`, `address`, `city`, `country`, `status`,
+  dan `deleted_at` beserta indeks `(workspace_id, status)` dan `(workspace_id, client_type)`.
+- Migration reversibel `2026_11_17_000001_rename_customers_to_clients`: mengubah nama tabel
+  `customers` menjadi `clients` dengan `down()` yang memulihkan struktur lama tanpa kehilangan
+  baris data (terverifikasi rollback → migrate ulang).
+- Enum `ClientType` dan `ClientStatus` dengan label Indonesia.
+- Halaman tambah dan ubah klien dengan tipe klien, nama perusahaan, alamat, kota, negara, dan
+  catatan; `store`/`update` kini mengarahkan ke halaman detail.
+- Konfirmasi arsip dan hapus di UI (desktop dan mobile).
+- Policy `ClientPolicy` dengan aksi `archive` dan `restore` yang tetap tunduk pada keanggotaan
+  dan kecocokan workspace.
+- Test klien: manajemen (CRUD, pencarian, filter, detail, validasi, unique lintas workspace),
+  arsip/pulihkan, isolasi tenant (detail/edit/update/delete/archive/restore → `404`), dan matriks
+  policy.
+
+### Changed
+
+- Tabel, model, controller, request, policy, route, view, factory, dan test `Customer` dipindah
+  ke entitas `Client`; `Workspace::clients()`, `WorkspaceRole::canDeleteClients()`, sidebar
+  "Klien", serta kartu statistik dan daftar klien terbaru pada dashboard.
+- Daftar klien memakai tabel pada desktop dan kartu pada mobile, dengan empty state yang
+  berbeda untuk daftar kosong, hasil pencarian kosong, dan tab arsip kosong.
+- Penanda fase UI diperbarui: modul terkunci "Fase 4", status aktif "Fase 3".
+- Dokumentasi (README, arsitektur, database, keamanan, pengembangan, progres) disesuaikan untuk
+  Fase 3.
+
+### Security
+
+- Isolasi tenant diperluas ke seluruh operasi klien termasuk detail, archive, dan restore: akses
+  lintas workspace menghasilkan `404` dan diuji.
+- `workspace_id`, `status`, dan `created_by` klien ditentukan server, tidak pernah dari input.
+- Validasi unique email per workspace mengikuti unique constraint database (termasuk klien
+  arsip dan soft-deleted) untuk mencegah duplikasi pada riwayat transaksi masa depan.
+- Aksi hapus klien hanya untuk owner/admin; member dapat mengarsipkan dan memulihkan.
 
 ## [0.2.0] — 2026-11-16
 

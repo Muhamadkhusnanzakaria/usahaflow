@@ -14,7 +14,7 @@
             <div class="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-2xl">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-badge variant="brand" dot>Fase 2 · Workspace aktif</x-badge>
+                        <x-badge variant="brand" dot>Fase 3 · Workspace aktif</x-badge>
                         <x-badge variant="outline" icon="shield">{{ $role?->label() ?? 'Anggota' }}</x-badge>
                     </div>
 
@@ -24,16 +24,16 @@
 
                     <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
                         Anda bekerja di <span class="font-semibold text-ink">{{ $workspace->name }}</span>.
-                        Kelola pelanggan dan pantau kesehatan platform dari satu ruang kerja yang terisolasi.
+                        Kelola klien dan pantau kesehatan platform dari satu ruang kerja yang terisolasi.
                     </p>
 
                     <div class="mt-6 flex flex-wrap items-center gap-2.5">
-                        <x-button :href="route('customers.create')" icon="plus">
-                            Tambah pelanggan
+                        <x-button :href="route('clients.create')" icon="plus">
+                            Tambah klien
                         </x-button>
 
-                        <x-button :href="route('customers.index')" variant="secondary" icon="users">
-                            Lihat semua pelanggan
+                        <x-button :href="route('clients.index')" variant="secondary" icon="users">
+                            Lihat semua klien
                         </x-button>
                     </div>
                 </div>
@@ -70,9 +70,9 @@
         {{-- Workspace metrics --}}
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan workspace">
             <x-stat-card
-                label="Pelanggan"
-                :value="$customersCount"
-                hint="Total pelanggan di workspace ini"
+                label="Klien"
+                :value="$clientsCount"
+                hint="Total klien di workspace ini"
                 icon="users"
                 tone="brand"
             />
@@ -102,49 +102,49 @@
             />
         </section>
 
-        {{-- Customers + members --}}
+        {{-- Clients + members --}}
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
             <x-card
                 class="lg:col-span-3"
-                title="Pelanggan terbaru"
-                description="Lima pelanggan yang paling baru ditambahkan ke workspace ini."
+                title="Klien terbaru"
+                description="Lima klien yang paling baru ditambahkan ke workspace ini."
             >
                 <x-slot:header>
-                    <x-button :href="route('customers.index')" variant="ghost" size="sm" icon="arrow-right" icon-position="right">
+                    <x-button :href="route('clients.index')" variant="ghost" size="sm" icon="arrow-right" icon-position="right">
                         Semua
                     </x-button>
                 </x-slot:header>
 
-                @if ($recentCustomers->isEmpty())
+                @if ($recentClients->isEmpty())
                     <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-muted/40 px-5 py-8 text-center">
                         <span class="inline-flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
                             <x-icon name="users" class="size-5" />
                         </span>
 
-                        <p class="mt-3 text-sm font-semibold text-ink">Belum ada pelanggan</p>
+                        <p class="mt-3 text-sm font-semibold text-ink">Belum ada klien</p>
                         <p class="mt-1 max-w-xs text-xs leading-relaxed text-muted">
-                            Mulai dengan menambahkan pelanggan pertama. Data ini hanya terlihat di workspace aktif.
+                            Mulai dengan menambahkan klien pertama. Data ini hanya terlihat di workspace aktif.
                         </p>
 
-                        <x-button :href="route('customers.create')" size="sm" class="mt-4" icon="plus">
-                            Tambah pelanggan
+                        <x-button :href="route('clients.create')" size="sm" class="mt-4" icon="plus">
+                            Tambah klien
                         </x-button>
                     </div>
                 @else
                     <ul class="divide-y divide-line/80">
-                        @foreach ($recentCustomers as $customer)
+                        @foreach ($recentClients as $client)
                             <li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                                 <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
-                                    {{ collect(explode(' ', $customer->name))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}
+                                    {{ collect(explode(' ', $client->name))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}
                                 </span>
 
                                 <div class="min-w-0 flex-1">
-                                    <p class="truncate text-sm font-semibold text-ink">{{ $customer->name }}</p>
-                                    <p class="truncate text-xs text-muted">{{ $customer->email ?? $customer->phone ?? 'Tanpa kontak' }}</p>
+                                    <p class="truncate text-sm font-semibold text-ink">{{ $client->name }}</p>
+                                    <p class="truncate text-xs text-muted">{{ $client->email ?? $client->phone ?? 'Tanpa kontak' }}</p>
                                 </div>
 
-                                <x-button :href="route('customers.edit', $customer)" variant="ghost" size="sm" icon="pencil">
-                                    <span class="sr-only">Ubah {{ $customer->name }}</span>
+                                <x-button :href="route('clients.show', $client)" variant="ghost" size="sm" icon="chevron-right">
+                                    <span class="sr-only">Lihat {{ $client->name }}</span>
                                 </x-button>
                             </li>
                         @endforeach

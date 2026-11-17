@@ -22,7 +22,7 @@ enum WorkspaceRole: string
         return $this !== self::Member;
     }
 
-    public function canDeleteCustomers(): bool
+    public function canDeleteClients(): bool
     {
         return $this !== self::Member;
     }

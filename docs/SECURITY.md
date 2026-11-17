@@ -1,9 +1,9 @@
 # Keamanan
 
-Dokumen ini memisahkan **kondisi nyata Fase 2** dari **kebijakan yang wajib diterapkan** saat
+Dokumen ini memisahkan **kondisi nyata Fase 3** dari **kebijakan yang wajib diterapkan** saat
 modul bisnis ditambahkan. Jangan menganggap fitur yang belum ada sebagai perlindungan.
 
-## 1. Postur Fase 2
+## 1. Postur Fase 3
 
 Yang sudah berlaku:
 
@@ -21,6 +21,9 @@ Yang sudah berlaku:
 - `.env` diabaikan Git; hanya `.env.example` yang di-commit dan tidak memuat rahasia.
 - `APP_DEBUG=true` hanya untuk lingkungan lokal; produksi wajib `false`.
 - Isolasi tenant diterapkan dan diuji (lihat bagian 3).
+- Aksi klien destruktif (hapus) dibatasi peran owner/admin, konfirmasi di UI, dan soft delete
+  sehingga baris tetap dapat dipulihkan dari database. Archive/restore tidak menghapus apa pun:
+  hanya mengubah kolom `status` dan tetap tunduk pada policy serta scope workspace.
 
 Keterbatasan yang harus disadari:
 
@@ -48,7 +51,7 @@ Keterbatasan yang harus disadari:
 
 ## 3. Isolasi tenant
 
-Setiap tabel domain memiliki `workspace_id`. Fase 2 menerapkan pertahanan berlapis:
+Setiap tabel domain memiliki `workspace_id`. Fase 2–3 menerapkan pertahanan berlapis:
 
 1. **Workspace aktif** diresolusikan server-side dari sesi, lalu kolom
    `users.current_workspace_id`, lalu keanggotaan tertua. Input pengguna tidak dapat menunjuk
@@ -60,8 +63,9 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2 menerapkan pertahanan berlap
 4. **Policy** memeriksa keanggotaan, kecocokan workspace, dan peran untuk setiap aksi.
 5. **Route model binding** berjalan setelah middleware workspace dan di dalam scope, sehingga ID
    workspace lain menghasilkan `404` tanpa membocorkan keberadaan record.
-6. **Unique constraint** menyertakan `workspace_id`, misalnya email pelanggan unik per workspace.
-7. **Test negatif** mencakup baca, ubah, hapus, daftar, dashboard, dan policy lintas workspace.
+6. **Unique constraint** menyertakan `workspace_id`, misalnya email klien unik per workspace.
+7. **Test negatif** mencakup detail, ubah, hapus, archive, restore, daftar, dashboard, dan policy
+   lintas workspace.
 
 Aturan untuk modul berikutnya:
 
@@ -93,8 +97,9 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat dan berpindah ke workspace | Ya | Ya | Ya |
 | Mengubah pengaturan workspace | Ya | Ya | Tidak |
 | Menghapus workspace | Ya | Tidak | Tidak |
-| Melihat/menambah/mengubah pelanggan | Ya | Ya | Ya |
-| Menghapus pelanggan | Ya | Ya | Tidak |
+| Melihat/menambah/mengubah klien | Ya | Ya | Ya |
+| Mengarsipkan dan memulihkan klien | Ya | Ya | Ya |
+| Menghapus klien (soft delete) | Ya | Ya | Tidak |
 
 - Hak akses diperiksa di server melalui policy; UI hanya menyembunyikan tombol.
 - Aksi destruktif tetap memerlukan konfirmasi di UI dan sebaiknya audit log pada fase lanjutan.
@@ -103,8 +108,9 @@ Peran aktif: `owner`, `admin`, `member`.
 
 ## 6. Validasi dan penyimpanan
 
-- Input auth dan pelanggan melalui Form Request; aturan unique dibatasi `workspace_id`.
-- Mass assignment dibatasi atribut yang eksplisit; `created_by` diisi server, bukan dari form.
+- Input auth dan klien melalui Form Request; aturan unique dibatasi `workspace_id`.
+- Mass assignment dibatasi atribut yang eksplisit; `created_by` dan `status` awal diisi server,
+  bukan dari form. `workspace_id` tidak pernah berasal dari input pengguna.
 - Nominal uang (fase berikutnya) memakai integer; validasi rentang dan tanda sebelum menyimpan.
 - Upload file (fase berikutnya): validasi MIME/ukuran, simpan di disk non-publik, dan sajikan
   melalui controller yang memeriksa otorisasi.

@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
-use App\Models\Customer;
+use App\Models\Client;
 use App\Models\Workspace;
-use App\Policies\CustomerPolicy;
+use App\Policies\ClientPolicy;
 use App\Policies\WorkspacePolicy;
 use App\Support\WorkspaceContext;
 use Illuminate\Support\Facades\Gate;
@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Workspace::class, WorkspacePolicy::class);
-        Gate::policy(Customer::class, CustomerPolicy::class);
+        Gate::policy(Client::class, ClientPolicy::class);
 
         PasswordRule::defaults(
             fn (): PasswordRule => PasswordRule::min(8)->letters()->numbers(),

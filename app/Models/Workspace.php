@@ -36,11 +36,11 @@ class Workspace extends Model
     }
 
     /**
-     * @return HasMany<Customer, $this>
+     * @return HasMany<Client, $this>
      */
-    public function customers(): HasMany
+    public function clients(): HasMany
     {
-        return $this->hasMany(Customer::class);
+        return $this->hasMany(Client::class);
     }
 
     public function membershipFor(User $user): ?WorkspaceRole

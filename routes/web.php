@@ -5,7 +5,7 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
-use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\WorkspaceSwitchController;
 use Illuminate\Support\Facades\Route;
@@ -47,7 +47,12 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 
     Route::get('/design', fn () => view('pages.design-system'))->name('design-system');
 
-    Route::resource('customers', CustomerController::class)->except('show');
+    Route::resource('clients', ClientController::class);
+
+    Route::post('clients/{client}/archive', [ClientController::class, 'archive'])
+        ->name('clients.archive');
+    Route::post('clients/{client}/restore', [ClientController::class, 'restore'])
+        ->name('clients.restore');
 
     Route::post('/workspaces/{workspace}/switch', WorkspaceSwitchController::class)
         ->name('workspaces.switch');

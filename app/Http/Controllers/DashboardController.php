@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
+use App\Models\Client;
 use App\Support\SystemStatus;
 use App\Support\WorkspaceContext;
 use Illuminate\View\View;
@@ -25,8 +25,8 @@ class DashboardController extends Controller
             'role' => $context->role(),
             'members' => $workspace->members()->orderBy('users.name')->get(),
             'membersCount' => $workspace->members()->count(),
-            'customersCount' => Customer::query()->count(),
-            'recentCustomers' => Customer::query()->latest('id')->limit(5)->get(),
+            'clientsCount' => Client::query()->count(),
+            'recentClients' => Client::query()->latest('id')->limit(5)->get(),
             'status' => $status,
             'checklist' => $systemStatus->checklist($status),
         ]);

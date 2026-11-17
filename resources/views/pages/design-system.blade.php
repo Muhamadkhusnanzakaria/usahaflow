@@ -182,7 +182,7 @@
                 <x-badge variant="success" dot>Siap</x-badge>
                 <x-badge variant="warning" dot>Ditunda</x-badge>
                 <x-badge variant="danger" dot>Gagal</x-badge>
-                <x-badge variant="outline">Fase 2</x-badge>
+                <x-badge variant="outline">Fase 3</x-badge>
             </div>
         </x-card>
 

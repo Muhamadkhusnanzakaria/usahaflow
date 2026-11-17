@@ -142,7 +142,7 @@
 
                 <footer class="border-t border-line px-4 py-5 sm:px-6 lg:px-8">
                     <div class="flex flex-col gap-2 text-[0.6875rem] text-muted sm:flex-row sm:items-center sm:justify-between">
-                        <p>UsahaFlow Fase 2 — autentikasi, workspace, dan isolasi data per tenant.</p>
+                        <p>UsahaFlow Fase 3 — modul klien, workspace, dan isolasi data per tenant.</p>
                         <p class="font-medium">
                             Laravel {{ app()->version() }} · PHP {{ PHP_VERSION }} · {{ ucfirst(app()->environment()) }}
                         </p>

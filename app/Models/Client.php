@@ -2,17 +2,20 @@
 
 namespace App\Models;
 
-use Database\Factories\CustomerFactory;
+use App\Enums\ClientStatus;
+use App\Enums\ClientType;
+use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'email', 'phone', 'notes', 'created_by'])]
-class Customer extends Model
+#[Fillable(['client_type', 'name', 'company_name', 'email', 'phone', 'address', 'city', 'country', 'notes', 'created_by'])]
+class Client extends Model
 {
-    /** @use HasFactory<CustomerFactory> */
-    use HasFactory;
+    /** @use HasFactory<ClientFactory> */
+    use HasFactory, SoftDeletes;
 
     /**
      * Every query is constrained to the active workspace. When no workspace
@@ -22,6 +25,14 @@ class Customer extends Model
     {
         static::addGlobalScope(new Scopes\WorkspaceScope);
     }
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'client_type' => ClientType::class,
+        'status' => ClientStatus::class,
+    ];
 
     /**
      * @return BelongsTo<Workspace, $this>

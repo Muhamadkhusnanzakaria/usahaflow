@@ -29,8 +29,8 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Fase 2 memiliki **12 tabel dan 7 migrasi**: 9 tabel bawaan Laravel dan 3 tabel domain baru,
-ditambah satu kolom pada `users`.
+Fase 3 memiliki **13 tabel dan 8 migrasi**: 9 tabel bawaan Laravel dan 4 tabel/kolom domain
+(3 dari Fase 2 ditambah evolusi `customers` → `clients` pada Fase 3).
 
 ### Tabel bawaan Laravel
 
@@ -81,23 +81,46 @@ Primary key komposit `(workspace_id, user_id)`. Tidak ada baris ganda untuk pasa
 Menyimpan workspace terakhir yang aktif. Nilai ini hanya dipakai jika user masih anggota
 workspace tersebut; sesi yang kedaluwarsa tidak dapat memaksa akses.
 
-#### `customers`
+### Tabel domain Fase 3
+
+#### `clients` (evolusi dari `customers`)
+
+Tabel `customers` dari Fase 2 di-rename menjadi `clients` dan diperluas. Migration renamenya
+reversibel: `down()` mengembalikan nama tabel dan menghapus kolom tambahan tanpa kehilangan baris
+data (kolom baru di-drop per kolom, bukan per baris; telah diverifikasi pada database lokal).
 
 | Kolom | Tipe | Catatan |
 | --- | --- | --- |
 | `id` | bigint unsigned, PK | auto-increment |
 | `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
-| `name` | varchar(120) | wajib |
+| `client_type` | varchar(20), default `individual` | `individual` atau `company` (enum `ClientType`) |
+| `name` | varchar(120) | wajib; nama kontak atau nama usaha |
+| `company_name` | varchar(120), nullable | diisi untuk tipe `company` |
 | `email` | varchar(190), nullable | unik per workspace |
 | `phone` | varchar(32), nullable | |
-| `notes` | text, nullable | |
+| `address` | varchar(255), nullable | |
+| `city` | varchar(80), nullable | |
+| `country` | varchar(80), nullable | |
+| `notes` | text, nullable | catatan bebas tentang klien |
+| `status` | varchar(20), default `active` | `active` atau `archived` (enum `ClientStatus`) |
 | `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
 | `created_at`, `updated_at` | timestamp | UTC |
+| `deleted_at` | timestamp, nullable | soft delete Laravel |
 
 Indeks:
 
 - `unique (workspace_id, email)` — email yang sama boleh dipakai di workspace berbeda.
-- `index (workspace_id, name)` — mempercepat daftar pelanggan per workspace.
+- `index (workspace_id, name)` — mempercepat daftar klien per workspace.
+- `index (workspace_id, status)` — mempercepat tab aktif/arsip.
+- `index (workspace_id, client_type)` — mempercepat filter tipe.
+
+Catatan perilaku:
+
+- **Archive** hanya mengubah `status` menjadi `archived`; `deleted_at` tetap `NULL` dan seluruh
+  data tetap utuh. **Restore** mengembalikan `status` ke `active`.
+- **Delete** melakukan soft delete (`deleted_at` terisi); baris tetap ada di database.
+- Unique email per workspace tetap berlaku untuk klien arsip dan soft-deleted karena berada di
+  level database; ini keputusan sadar untuk mencegah duplikasi pada riwayat transaksi masa depan.
 
 ### Ringkasan migrasi
 
@@ -110,6 +133,7 @@ Indeks:
 | `2026_11_16_011456_create_workspace_user_table` | pivot `workspace_user` |
 | `2026_11_16_011457_add_current_workspace_id_to_users_table` | kolom workspace aktif |
 | `2026_11_16_011458_create_customers_table` | `customers` |
+| `2026_11_17_000001_rename_customers_to_clients` | rename `customers` → `clients`, kolom klien baru, `softDeletes`, indeks komposit |
 
 ## 3. Konvensi skema
 
@@ -139,6 +163,7 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 - Query utama selalu menyertakan `workspace_id`; buat indeks komposit yang dimulai dengan
   `workspace_id`, misalnya `(workspace_id, created_at)` untuk daftar transaksi.
 - Kode unik per tenant memakai unique komposit, misalnya `(workspace_id, sku)`.
+- Kolom status memakai indeks komposit `(workspace_id, status)` seperti pada tabel `clients`.
 - Hindari indeks tunggal pada kolom yang selalu difilter bersama `workspace_id`.
 
 ### Integritas

@@ -3,9 +3,10 @@
 Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
 modular monolith Laravel dengan isolasi data per workspace.
 
-> **Status: Fase 2 selesai.** Registrasi, login, verifikasi email, reset kata sandi, workspace
-> otomatis, perpindahan workspace, dan isolasi data antar workspace sudah berjalan dan diuji.
-> Fase 3 (modul penjualan) belum dimulai.
+> **Status: Fase 3 selesai.** Fase 2 (registrasi, login, verifikasi email, reset kata sandi,
+> workspace otomatis, perpindahan workspace, isolasi data antar workspace) dan Fase 3 (modul
+> manajemen klien: CRUD, pencarian, filter, detail, catatan, arsip/pulihkan, soft delete) sudah
+> berjalan dan diuji. Fase 4 (penjualan, keuangan, inventori) belum dimulai.
 
 ## Stack
 
@@ -28,11 +29,13 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Lupa kata sandi | `http://127.0.0.1:8000/forgot-password` | Tamu |
 | Verifikasi email | `http://127.0.0.1:8000/email/verify` | Login |
 | Ringkasan workspace | `http://127.0.0.1:8000/` | Login + terverifikasi |
-| Pelanggan | `http://127.0.0.1:8000/customers` | Login + terverifikasi |
+| Klien (daftar) | `http://127.0.0.1:8000/clients` | Login + terverifikasi |
+| Klien (tambah) | `http://127.0.0.1:8000/clients/create` | Login + terverifikasi |
+| Klien (detail) | `http://127.0.0.1:8000/clients/{id}` | Login + terverifikasi |
 | Design system | `http://127.0.0.1:8000/design` | Login + terverifikasi |
 | Health check | `http://127.0.0.1:8000/up` | Publik |
 
-Dashboard dan halaman pelanggan hanya menampilkan data dari workspace aktif. Tidak ada data
+Dashboard dan halaman klien hanya menampilkan data dari workspace aktif. Tidak ada data
 bisnis contoh yang dibuat otomatis.
 
 ## Mulai cepat
@@ -79,23 +82,24 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil Fase 2: **64 test, 262 assertion, semuanya lolos.** Cakupannya meliputi registrasi,
+Hasil Fase 3: **77 test, 338 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi registrasi,
 login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace otomatis,
-resolusi dan perpindahan workspace, CRUD pelanggan, kebijakan peran, serta penolakan akses
-lintas workspace (baca, ubah, hapus) dengan respons `404`.
+resolusi dan perpindahan workspace, manajemen klien (CRUD, pencarian, filter tipe, tab arsip,
+detail, archive/restore, soft delete), kebijakan peran, serta penolakan akses lintas workspace
+(detail, edit, update, hapus, archive, restore, daftar, dashboard) dengan respons `404`.
 
 ## Struktur singkat
 
 ```text
 app/
   Actions/ProvisionUserWorkspace.php   # workspace + membership owner dalam transaksi
-  Enums/WorkspaceRole.php              # owner, admin, member
+  Enums/                               # WorkspaceRole, ClientType, ClientStatus
   Http/Controllers/Auth/               # registrasi, login, verifikasi, reset sandi
-  Http/Controllers/CustomerController.php
+  Http/Controllers/ClientController.php
   Http/Middleware/ResolveWorkspaceContext.php
-  Http/Requests/                       # validasi registrasi, login, pelanggan
-  Models/                              # User, Workspace, Customer, scope workspace
-  Policies/                            # WorkspacePolicy, CustomerPolicy
+  Http/Requests/                       # validasi registrasi, login, klien
+  Models/                              # User, Workspace, Client, scope workspace
+  Policies/                            # WorkspacePolicy, ClientPolicy
   Support/                             # SystemStatus, WorkspaceContext
 resources/
   css/app.css                          # token desain + Tailwind 4
@@ -103,13 +107,13 @@ resources/
   views/
     auth/                              # login, register, lupa/reset, verifikasi
     components/                        # button, card, badge, input, alert, layout
-    pages/                             # dashboard, pelanggan, design system
-routes/web.php                         # rute auth, workspace, pelanggan
-tests/Feature/                         # 64 test termasuk isolasi tenant
+    pages/                             # dashboard, klien (index/show/create/edit), design system
+routes/web.php                         # rute auth, workspace, klien
+tests/Feature/                         # 77 test termasuk isolasi tenant
 docs/                                  # dokumentasi proyek
 ```
 
-## Cakupan Fase 2
+## Cakupan Fase 2–3
 
 Sudah ada:
 
@@ -121,13 +125,17 @@ Sudah ada:
 - Workspace aktif disimpan di sesi dan `users.current_workspace_id`, dengan fallback ke
   keanggotaan tertua dan pembuatan workspace otomatis bila belum ada.
 - Perpindahan workspace dengan otorisasi keanggotaan.
-- Peran `owner`, `admin`, `member` beserta policy workspace dan pelanggan.
-- CRUD pelanggan yang ter-scope ke workspace aktif.
+- Peran `owner`, `admin`, `member` beserta policy workspace dan klien.
+- Modul klien: CRUD, tipe individu/perusahaan, nama perusahaan, alamat, kota, negara,
+  pencarian (nama/email/perusahaan), filter tipe, tab aktif/arsip, detail, catatan.
+- Arsip dan pulihkan klien (status berubah, data tidak hilang) serta soft delete untuk
+  owner/admin.
 - Global scope fail-closed, policy, validasi unique per workspace, dan route model binding
   yang mengembalikan `404` untuk data workspace lain.
-- Pengujian isolasi tenant untuk baca, ubah, hapus, daftar, dashboard, dan policy.
+- Pengujian isolasi tenant untuk detail, ubah, hapus, archive, restore, daftar, dashboard,
+  dan policy.
 
-Belum ada (Fase 3+):
+Belum ada (Fase 4+):
 
 - Undangan anggota, pengelolaan peran lewat UI, dan transfer kepemilikan.
 - Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
@@ -146,4 +154,4 @@ Belum ada (Fase 3+):
 ## Catatan keamanan
 
 `.env` tidak di-commit dan berisi kredensial lokal. Jangan menyalin kata sandi database ke
-dokumentasi atau commit. Detail kebijakan dan batas Fase 2 ada di [docs/SECURITY.md](docs/SECURITY.md).
+dokumentasi atau commit. Detail kebijakan dan batas Fase 3 ada di [docs/SECURITY.md](docs/SECURITY.md).
