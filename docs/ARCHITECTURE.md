@@ -1,7 +1,7 @@
 # Arsitektur UsahaFlow
 
-Dokumen ini menjelaskan bentuk sistem yang dibangun pada Fase 1, keputusan yang sudah
-ditetapkan, dan batas yang harus dijaga saat modul bisnis ditambahkan.
+Dokumen ini menjelaskan bentuk sistem setelah Fase 2, keputusan yang sudah ditetapkan, dan batas
+yang harus dijaga saat modul bisnis ditambahkan.
 
 ## 1. Tujuan dan batasan
 
@@ -11,7 +11,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
 - Satu database MySQL bersama, bukan database per tenant.
 - Server-rendered Blade + Tailwind CSS + Alpine.js; tanpa SPA React/Vue.
 - Isolasi data ditegakkan di lapisan aplikasi (scope, policy, validasi), bukan di lapisan infra.
-- Fase 1 hanya fondasi; belum ada data bisnis dan belum ada autentikasi.
+- Fase 2 mencakup identitas, workspace, dan pelanggan sebagai bukti isolasi tenant. Modul
+  penjualan, keuangan, dan inventori belum ada.
 
 ## 2. Gaya arsitektur
 
@@ -20,15 +21,16 @@ melalui namespace, folder, dan kontrak internal. Tujuannya mendapatkan kesederha
 monolith tanpa mencampur logika penjualan, keuangan, dan inventori dalam satu lapisan global.
 
 **Shared schema multi-tenancy**: semua tenant memakai skema yang sama. Setiap tabel domain wajib
-memiliki `workspace_id`. Isolasi bergantung pada tiga lapis pertahanan yang akan diterapkan pada
-Fase 2:
+memiliki `workspace_id`. Fase 2 menerapkan tiga lapis pertahanan:
 
-1. Query scope otomatis berdasarkan workspace aktif.
-2. Otorisasi per aksi melalui policy (bukan hanya menyembunyikan menu).
-3. Validasi input dan route model binding yang selalu menyertakan workspace.
+1. **Global scope** Eloquent pada `Customer` yang menyaring `workspace_id` dan menutup query
+   (`1 = 0`) bila tidak ada workspace aktif.
+2. **Policy** yang memeriksa keanggotaan, kecocokan workspace, dan peran untuk setiap aksi.
+3. **Route model binding + validasi** yang berjalan setelah konteks workspace tersedia, serta
+   unique constraint yang menyertakan `workspace_id`.
 
-> Fase 1 belum memiliki tabel workspace maupun middleware tenant. Jangan menambahkan data bisnis
-> sebelum ketiga lapis ini ada dan diuji.
+> Setiap model domain baru wajib memakai pola yang sama. Jangan menambahkan tabel bisnis tanpa
+> global scope, policy, dan test isolasi.
 
 ## 3. Diagram konteks
 
@@ -38,44 +40,59 @@ Browser
   ▼
 Laravel 13 (PHP 8.4)
   ├── Routing web          routes/web.php
-  ├── Blade components     resources/views
-  ├── Support              app/Support/SystemStatus.php
+  ├── Middleware auth       login, verified, workspace
+  ├── Controllers           Auth/*, Dashboard, Customer, WorkspaceSwitch
+  ├── Actions               ProvisionUserWorkspace
+  ├── Policies              WorkspacePolicy, CustomerPolicy
+  ├── Support               WorkspaceContext, SystemStatus
+  ├── Blade components      resources/views
   └── Eloquent             MySQL 8.4 (schema usahaflow)
                               │
                               └── usahaflow_test (pengujian)
 ```
 
-Tidak ada API eksternal, queue worker wajib, atau layanan pihak ketiga pada Fase 1. Driver
-`database` dipakai untuk session, cache, dan queue agar konfigurasi lokal tetap sederhana.
+Tidak ada API eksternal, queue worker wajib, atau layanan pihak ketiga. Driver `database` dipakai
+untuk session, cache, dan queue. Email lokal memakai driver `log`; test memakai `array`.
 
 ## 4. Struktur direktori
 
-Struktur saat ini (hanya yang benar-benar ada):
-
 ```text
 app/
-  Http/Controllers/          # masih kosong; route Fase 1 memakai closure
-  Models/User.php            # model bawaan Laravel
-  Support/SystemStatus.php   # pengumpulan fakta runtime
+  Actions/ProvisionUserWorkspace.php   # buat workspace + membership owner
+  Enums/WorkspaceRole.php              # owner, admin, member
+  Http/
+    Controllers/
+      Auth/                            # registrasi, login, verifikasi, reset sandi
+      CustomerController.php
+      DashboardController.php
+      WorkspaceSwitchController.php
+    Middleware/ResolveWorkspaceContext.php
+    Requests/                          # RegisterRequest, LoginRequest, customer requests
+  Models/
+    User.php, Workspace.php, Customer.php
+    Scopes/WorkspaceScope.php
+  Policies/
+    WorkspacePolicy.php, CustomerPolicy.php
+  Providers/AppServiceProvider.php     # policy, password default, scoped context
+  Support/
+    SystemStatus.php, WorkspaceContext.php
 resources/
-  css/app.css                # token + Tailwind
-  js/app.js                  # Alpine store
+  css/app.css                          # token + Tailwind
+  js/app.js                            # Alpine store
   views/
-    components/              # komponen UI anonim
-    components/layouts/      # layout aplikasi (x-layouts.app)
-    pages/                   # halaman fondasi & design system
+    auth/                              # login, register, forgot/reset, verify
+    components/                        # komponen UI anonim
+    components/layouts/                # layout guest dan app
+    pages/                             # dashboard, customers, design system
 routes/web.php
-database/migrations/         # 3 migrasi bawaan Laravel
-tests/Feature/
+database/migrations/                   # 7 migrasi (3 bawaan + 4 Fase 2)
+tests/Feature/                         # 64 test termasuk isolasi tenant
 ```
 
-Rencana penambahan saat modul dibangun (belum dibuat):
+Rencana penambahan saat modul bisnis dibangun (belum dibuat):
 
 ```text
 app/Modules/
-  Identity/       # akun, autentikasi, profil
-  Workspaces/     # tenant, anggota, undangan, peran
-  Customers/
   Sales/
   Finance/
   Inventory/
@@ -86,20 +103,82 @@ Setiap modul nantinya memiliki controller, request, action/service, model, polic
 sendiri. Modul tidak boleh mengakses model modul lain secara langsung untuk operasi tulis;
 gunakan action atau kontrak yang jelas.
 
-## 5. Alur request Fase 1
+## 5. Alur autentikasi
 
-1. `routes/web.php` menerima request `GET /` atau `GET /design`.
-2. Route dashboard menyuntikkan `SystemStatus` dan mengumpulkan fakta runtime:
-   versi Laravel/PHP, koneksi MySQL, jumlah tabel, jumlah migrasi, dan keberadaan Vite manifest.
-3. Blade merender `pages/dashboard.blade.php` di dalam `components/layouts/app.blade.php`.
-4. Layout memuat tema dari `localStorage` melalui skrip inline sebelum CSS dirender, lalu memuat
-   bundle Vite.
-5. Alpine memulai store `theme` dan `ui`; tombol tema mengubah kelas `dark` pada `<html>`.
+```text
+GET /register  → RegisteredUserController@create
+POST /register → validasi → transaksi:
+                   User::create
+                   ProvisionUserWorkspace (workspace + owner membership + current_workspace_id)
+                 → event Registered (kirim verifikasi email)
+                 → Auth::login + session regenerate
+                 → redirect /email/verify
 
-Kegagalan koneksi database tidak membuat halaman 500: `SystemStatus` menangkap exception dan
-menampilkan status "Periksa" pada checklist.
+POST /login    → LoginRequest@authenticate (rate limit 5/menit per email+IP)
+                 → session regenerate, hapus workspace_id lama
+                 → redirect intended / dashboard
 
-## 6. Frontend dan design system
+POST /logout   → logout guard web, invalidate session, regenerate token
+```
+
+Rute aplikasi memakai middleware `auth`, `verified`, dan `workspace`. Pengguna yang belum
+memverifikasi email diarahkan ke `verification.notice`; tautan verifikasi memakai signed URL dan
+`EmailVerificationRequest` untuk mencocokkan id dan hash email.
+
+Reset kata sandi memakai password broker Laravel: token disimpan di `password_reset_tokens`,
+masa berlaku mengikuti `config/auth.php`, dan permintaan dibatasi `throttle:6,1`.
+
+## 6. Alur resolusi workspace
+
+`ResolveWorkspaceContext` berjalan untuk setiap request web setelah autentikasi:
+
+1. Jika tidak ada user, konteks dikosongkan dan request diteruskan.
+2. Cari workspace dari sesi `workspace_id`, tetapi hanya jika user masih anggota.
+3. Jika tidak ada, pakai `users.current_workspace_id` bila masih valid.
+4. Jika tidak ada, pakai keanggotaan tertua (`workspace_user.created_at`, lalu `id`).
+5. Jika user belum punya workspace sama sekali, buat workspace baru bernama
+   `Ruang Kerja <nama user>` beserta membership owner.
+6. Simpan workspace aktif ke `WorkspaceContext`, sesi, dan `users.current_workspace_id`.
+7. Bagikan `currentWorkspace`, `currentWorkspaceRole`, dan `userWorkspaces` ke view.
+
+Karena implicit route model binding membutuhkan konteks, middleware diprioritaskan **sebelum**
+`SubstituteBindings` di `bootstrap/app.php`. Tanpa urutan ini, global scope fail-closed akan
+menolak record milik workspace aktif sendiri.
+
+Perpindahan workspace: `POST /workspaces/{workspace}/switch` memeriksa policy `switch`
+(keanggotaan), memperbarui sesi dan kolom `current_workspace_id`, lalu kembali ke dashboard.
+
+## 7. Isolasi tenant
+
+`Customer` memiliki global scope `WorkspaceScope`:
+
+- Dengan konteks: `where customers.workspace_id = <workspace aktif>`.
+- Tanpa konteks: `where 1 = 0` (fail-closed, bukan menampilkan semua data).
+
+`CustomerPolicy` menambahkan:
+
+| Aksi | Syarat |
+| --- | --- |
+| `viewAny`, `create` | Workspace aktif ada dan user adalah anggotanya |
+| `view`, `update` | `customer.workspace_id` sama dengan workspace aktif dan user anggota |
+| `delete` | Syarat di atas + peran owner/admin |
+
+Route model binding berjalan di dalam scope, sehingga ID milik workspace lain menghasilkan `404`
+sebelum policy dijalankan. Ini mencegah kebocoran keberadaan record (IDOR). Validasi unique email
+pelanggan juga dibatasi `workspace_id`, sehingga email yang sama boleh ada di workspace berbeda.
+
+## 8. Peran
+
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola pelanggan | Hapus pelanggan |
+| --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Tidak |
+
+Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Fase 2 belum memiliki
+UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
+
+## 9. Frontend dan design system
 
 - **Tailwind 4** memakai konfigurasi CSS-first. Tidak ada `tailwind.config.js`.
 - Token mentah `--ui-*` didefinisikan pada `:root` dan dioverride di `.dark`.
@@ -107,37 +186,34 @@ menampilkan status "Periksa" pada checklist.
 - Dark mode memakai `@custom-variant dark (&:where(.dark, .dark *))`, sehingga tema hanya
   bergantung pada kelas di `<html>`.
 - Font dimuat lokal dari `@fontsource-variable/*`; tidak ada request ke Google Fonts atau Bunny.
-- Komponen UI adalah Blade anonim di `resources/views/components` dan tidak menyimpan state bisnis.
+- Layout tamu memakai panel brand gelap di desktop dan form di kanan; di mobile panel brand
+  disembunyikan agar form tetap fokus.
+- Layout aplikasi memakai sidebar desktop, drawer mobile, topbar berisi workspace dan status
+  verifikasi, serta theme toggle.
 - Alpine dipakai untuk state klien kecil (tema, drawer); bukan untuk mengambil data.
 
-## 7. Keputusan arsitektur
+## 10. Keputusan arsitektur
 
 | Keputusan | Alasan | Konsekuensi |
 | --- | --- | --- |
 | Modular monolith | Tim kecil, rilis tunggal, operasional sederhana | Disiplin batas modul harus dijaga manual |
 | Shared database + `workspace_id` | Biaya operasional rendah, migrasi sederhana | Setiap query wajib ter-scope; kebocoran data = bug kritis |
+| Auth manual (tanpa Breeze) | Memakai design system yang sudah ada | Controller/request harus dirawat sendiri |
+| Workspace di sesi + kolom user | Cepat, tahan restart sesi, mendukung multi-tab | Perlu validasi keanggotaan setiap resolusi |
+| Global scope fail-closed | Kesalahan lupa konteks tidak membocorkan data | Query lintas tenant harus eksplisit `withoutGlobalScopes()` |
 | Blade + Alpine | Cepat dibangun, SEO baik, bundel kecil | Interaksi kompleks perlu Alpine yang tertata |
 | Tailwind 4 CSS-first | Token dan dark mode satu sumber | Tim harus paham sintaks `@theme` |
 | MySQL | Familiar, transaksional, tooling matang | Perlu backup dan migrasi yang disiplin |
 | PHPUnit | Standar Laravel, stabil | Tidak memakai Pest |
 
-## 8. Non-goals Fase 1
+## 11. Non-goals Fase 2
 
-- Autentikasi dan manajemen sesi pengguna.
+- Undangan anggota, transfer kepemilikan, dan pengelolaan peran lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
-- Pencarian full-text, laporan, dan integrasi pembayaran.
+- 2FA, audit log, dan pembatasan sesi per perangkat.
+- Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).
 
-## 9. Gerbang sebelum Fase 2
-
-Fase 2 tidak dimulai sebelum:
-
-1. Seluruh test Fase 1 lolos.
-2. Migrasi berjalan bersih di MySQL dari kondisi kosong.
-3. Build asset produksi berhasil.
-4. Dokumen ini dan `docs/PROGRESS.md` diperbarui.
-5. Rencana tabel workspace serta kebijakan isolasi disetujui.
-
-Lihat [DATABASE.md](DATABASE.md) untuk konvensi skema dan [SECURITY.md](SECURITY.md) untuk
-kebijakan isolasi tenant.
+Lihat [DATABASE.md](DATABASE.md) untuk skema dan [SECURITY.md](SECURITY.md) untuk kebijakan
+isolasi serta batas keamanan yang masih terbuka.

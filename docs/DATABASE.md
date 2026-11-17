@@ -27,13 +27,16 @@ D:\tools\mysql84\bin\mysqld.exe --defaults-file=D:\tools\mysql84\my.ini
 
 Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
-## 2. Tabel Fase 1
+## 2. Tabel aktif
 
-Belum ada tabel domain bisnis. Sembilan tabel berikut berasal dari migrasi bawaan Laravel:
+Fase 2 memiliki **12 tabel dan 7 migrasi**: 9 tabel bawaan Laravel dan 3 tabel domain baru,
+ditambah satu kolom pada `users`.
+
+### Tabel bawaan Laravel
 
 | Tabel | Fungsi |
 | --- | --- |
-| `users` | Akun pengguna (belum dipakai karena autentikasi Fase 2) |
+| `users` | Akun pengguna, termasuk `current_workspace_id` |
 | `password_reset_tokens` | Token reset kata sandi |
 | `sessions` | Sesi web (driver session `database`) |
 | `cache` | Cache aplikasi (driver cache `database`) |
@@ -43,19 +46,84 @@ Belum ada tabel domain bisnis. Sembilan tabel berikut berasal dari migrasi bawaa
 | `failed_jobs` | Job yang gagal |
 | `migrations` | Riwayat migrasi |
 
-Total: 9 tabel, 3 migrasi. Diverifikasi dengan `php artisan db:show` dan `php artisan migrate`.
+### Tabel domain Fase 2
 
-## 3. Konvensi skema untuk fase berikutnya
+#### `workspaces`
 
-Konvensi ini mengikat penambahan tabel mulai Fase 2.
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `name` | varchar(120) | nama tampilan workspace |
+| `slug` | varchar(140) | unik, dipakai untuk identitas publik |
+| `owner_id` | bigint unsigned | FK `users.id`, `restrictOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Slug dibuat dari nama usaha dan diberi sufiks angka bila sudah dipakai.
+
+#### `workspace_user`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `user_id` | bigint unsigned | FK `users.id`, cascade delete |
+| `role` | varchar(20) | `owner`, `admin`, atau `member` |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Primary key komposit `(workspace_id, user_id)`. Tidak ada baris ganda untuk pasangan yang sama.
+`created_at` dipakai untuk memilih workspace tertua saat resolusi konteks.
+
+#### `users.current_workspace_id`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `current_workspace_id` | bigint unsigned, nullable | FK `workspaces.id`, `nullOnDelete` |
+
+Menyimpan workspace terakhir yang aktif. Nilai ini hanya dipakai jika user masih anggota
+workspace tersebut; sesi yang kedaluwarsa tidak dapat memaksa akses.
+
+#### `customers`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `name` | varchar(120) | wajib |
+| `email` | varchar(190), nullable | unik per workspace |
+| `phone` | varchar(32), nullable | |
+| `notes` | text, nullable | |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Indeks:
+
+- `unique (workspace_id, email)` — email yang sama boleh dipakai di workspace berbeda.
+- `index (workspace_id, name)` — mempercepat daftar pelanggan per workspace.
+
+### Ringkasan migrasi
+
+| Migrasi | Isi |
+| --- | --- |
+| `0001_01_01_000000_create_users_table` | `users`, `password_reset_tokens`, `sessions` |
+| `0001_01_01_000001_create_cache_table` | `cache`, `cache_locks` |
+| `0001_01_01_000002_create_jobs_table` | `jobs`, `job_batches`, `failed_jobs` |
+| `2026_11_16_011455_create_workspaces_table` | `workspaces` |
+| `2026_11_16_011456_create_workspace_user_table` | pivot `workspace_user` |
+| `2026_11_16_011457_add_current_workspace_id_to_users_table` | kolom workspace aktif |
+| `2026_11_16_011458_create_customers_table` | `customers` |
+
+## 3. Konvensi skema
+
+Konvensi ini mengikat penambahan tabel berikutnya.
 
 ### Identitas dan tenant
 
 - Primary key memakai `id` bigint auto-increment, konsisten dengan tabel `users` bawaan.
 - Setiap tabel domain wajib memiliki `workspace_id` (`foreignId()->constrained()->cascadeOnDelete()`).
-- Tabel pivot keanggotaan: `workspace_user` dengan kolom `role`, `joined_at`, dan unique
-  `(workspace_id, user_id)`.
+- Tabel pivot keanggotaan memakai `workspace_user` dengan kolom `role` dan `timestamps()`,
+  serta primary key komposit `(workspace_id, user_id)`.
 - Semua foreign key diberi nama default Laravel dan diindeks otomatis.
+- Tabel domain wajib memiliki global scope `WorkspaceScope` dan policy; lihat
+  [ARCHITECTURE.md](ARCHITECTURE.md) bagian 7.
 
 ### Waktu dan uang
 
@@ -81,14 +149,11 @@ Konvensi ini mengikat penambahan tabel mulai Fase 2.
   database untuk menghindari duplikasi.
 - Operasi yang mengubah saldo/stok wajib memakai `DB::transaction()` dan lock baris.
 
-## 4. Rencana tabel Fase 2 (belum dibuat)
+## 4. Rencana tabel fase berikutnya (belum dibuat)
 
 | Tabel | Ringkasan |
 | --- | --- |
-| `workspaces` | Nama, slug unik, pemilik, pengaturan |
-| `workspace_user` | Keanggotaan dan peran |
 | `workspace_invitations` | Undangan email dengan token kedaluwarsa |
-| `customers` | Data pelanggan per workspace |
 | `products` | Produk/jasa, SKU, harga, stok |
 | `sales` / `sale_items` | Transaksi penjualan dan barisnya |
 | `expenses` | Pengeluaran dan kategori |
@@ -132,6 +197,9 @@ Aturan:
 Test memakai `RefreshDatabase`, sehingga migrasi dijalankan sekali lalu setiap test dibungkus
 transaksi. Kredensial user diambil dari `.env`; user `usahaflow` memiliki grant pada
 `usahaflow_test`. Jangan mengarahkan `DB_DATABASE` test ke database pengembangan.
+
+Test isolasi memakai data dari dua workspace berbeda dan memeriksa bahwa record workspace asing
+tidak dapat dibaca, diubah, atau dihapus. Jangan melemahkan scope hanya agar test mudah ditulis.
 
 ## 7. Bootstrap database lokal
 

@@ -1,12 +1,21 @@
 @props(['title' => 'UsahaFlow'])
 
+@php
+    $user = auth()->user();
+    $workspace = $currentWorkspace ?? null;
+    $role = $currentWorkspaceRole ?? null;
+    $initials = $user
+        ? collect(explode(' ', $user->name))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('')
+        : '';
+@endphp
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="description" content="UsahaFlow — fondasi ruang kerja operasional usaha: penjualan, keuangan, dan inventori dalam satu platform.">
+        <meta name="description" content="UsahaFlow — ruang kerja operasional usaha: penjualan, keuangan, dan inventori dalam satu platform.">
 
         <title>{{ $title }} · {{ config('app.name', 'UsahaFlow') }}</title>
 
@@ -92,36 +101,48 @@
 
                         <div class="min-w-0 flex-1">
                             <p class="hidden text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-muted sm:block">
-                                UsahaFlow / Fase 1
+                                UsahaFlow / {{ $workspace?->name ?? 'Workspace' }}
                             </p>
                             <p class="truncate text-sm font-semibold text-ink">{{ $title }}</p>
                         </div>
 
-                        <div class="hidden md:block">
-                            <x-badge variant="success" dot>Fondasi aktif</x-badge>
-                        </div>
+                        @if ($user && $user->hasVerifiedEmail())
+                            <span class="hidden md:inline-flex">
+                                <x-badge variant="success" dot>Terverifikasi</x-badge>
+                            </span>
+                        @elseif ($user)
+                            <a href="{{ route('verification.notice') }}" class="hidden md:inline-flex">
+                                <x-badge variant="warning" dot>Verifikasi email</x-badge>
+                            </a>
+                        @endif
 
                         <x-theme-toggle />
 
                         <div class="hidden items-center gap-2.5 border-l border-line pl-3 xl:flex">
-                            <span class="inline-flex size-8 items-center justify-center rounded-full bg-surface-muted text-muted">
-                                <x-icon name="user" class="size-4" />
+                            <span class="inline-flex size-8 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">
+                                {{ $initials }}
                             </span>
                             <div class="leading-tight">
-                                <p class="text-xs font-semibold text-ink">Belum masuk</p>
-                                <p class="text-[0.6875rem] text-muted">Autentikasi di Fase 2</p>
+                                <p class="max-w-[10rem] truncate text-xs font-semibold text-ink">{{ $user?->name }}</p>
+                                <p class="text-[0.6875rem] text-muted">{{ $role?->label() ?? 'Anggota' }}</p>
                             </div>
                         </div>
                     </div>
                 </header>
 
                 <main id="konten" class="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                    @if (session('status'))
+                        <div class="mx-auto mb-5 w-full max-w-6xl">
+                            <x-alert variant="success">{{ session('status') }}</x-alert>
+                        </div>
+                    @endif
+
                     {{ $slot }}
                 </main>
 
                 <footer class="border-t border-line px-4 py-5 sm:px-6 lg:px-8">
                     <div class="flex flex-col gap-2 text-[0.6875rem] text-muted sm:flex-row sm:items-center sm:justify-between">
-                        <p>UsahaFlow Fase 1 — fondasi aplikasi. Belum ada data bisnis yang ditampilkan.</p>
+                        <p>UsahaFlow Fase 2 — autentikasi, workspace, dan isolasi data per tenant.</p>
                         <p class="font-medium">
                             Laravel {{ app()->version() }} · PHP {{ PHP_VERSION }} · {{ ucfirst(app()->environment()) }}
                         </p>

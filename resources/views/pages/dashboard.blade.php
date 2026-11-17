@@ -1,10 +1,10 @@
 @php
-    $total = count($checklist);
+    $firstName = str(auth()->user()->name)->explode(' ')->first();
     $passed = collect($checklist)->where('ok', true)->count();
-    $progress = $total > 0 ? (int) round(($passed / $total) * 100) : 0;
+    $total = count($checklist);
 @endphp
 
-<x-layouts.app :title="'Ringkasan Fondasi'">
+<x-layouts.app :title="'Ringkasan Workspace'">
     <div class="mx-auto w-full max-w-6xl space-y-6">
         {{-- Hero --}}
         <section class="relative overflow-hidden rounded-3xl border border-line bg-surface p-6 shadow-card sm:p-8">
@@ -14,220 +14,242 @@
             <div class="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-2xl">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-badge variant="brand" dot>Fase 1 · Fondasi</x-badge>
-                        <x-badge variant="outline" icon="server">{{ $status['environment'] }}</x-badge>
+                        <x-badge variant="brand" dot>Fase 2 · Workspace aktif</x-badge>
+                        <x-badge variant="outline" icon="shield">{{ $role?->label() ?? 'Anggota' }}</x-badge>
                     </div>
 
                     <h1 class="mt-4 font-display text-3xl font-extrabold leading-[1.15] text-ink sm:text-4xl">
-                        Fondasi UsahaFlow<br class="hidden sm:block">
-                        siap dikembangkan.
+                        Selamat datang, {{ $firstName }}.
                     </h1>
 
                     <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-                        Ruang kerja operasional untuk penjualan, keuangan, dan inventori. Fase 1 menyiapkan struktur
-                        aplikasi, basis data MySQL, serta sistem desain terang/gelap sebelum modul bisnis dibangun.
+                        Anda bekerja di <span class="font-semibold text-ink">{{ $workspace->name }}</span>.
+                        Kelola pelanggan dan pantau kesehatan platform dari satu ruang kerja yang terisolasi.
                     </p>
 
                     <div class="mt-6 flex flex-wrap items-center gap-2.5">
-                        <x-button :href="route('design-system')" icon="arrow-right" icon-position="right">
-                            Jelajahi design system
+                        <x-button :href="route('customers.create')" icon="plus">
+                            Tambah pelanggan
                         </x-button>
 
-                        <x-button href="#checklist" variant="secondary" icon="check-circle">
-                            Lihat checklist
+                        <x-button :href="route('customers.index')" variant="secondary" icon="users">
+                            Lihat semua pelanggan
                         </x-button>
                     </div>
                 </div>
 
                 <div class="w-full max-w-xs rounded-2xl border border-line bg-surface/85 p-4 backdrop-blur">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted">Kesiapan fondasi</p>
-                        <x-badge :variant="$passed === $total ? 'success' : 'warning'" dot>
-                            {{ $passed === $total ? 'Lengkap' : 'Sebagian' }}
-                        </x-badge>
+                        <p class="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted">Workspace</p>
+                        <x-badge variant="success" dot>Aktif</x-badge>
                     </div>
 
-                    <div class="mt-3 flex items-end gap-2">
-                        <p class="font-display text-4xl font-extrabold leading-none text-ink">{{ $passed }}</p>
-                        <p class="pb-1 text-sm font-medium text-muted">/ {{ $total }} pemeriksaan</p>
-                    </div>
+                    <p class="mt-2 truncate font-display text-lg font-bold text-ink">{{ $workspace->name }}</p>
+                    <p class="truncate text-[0.6875rem] text-muted">usahaflow.id/{{ $workspace->slug }}</p>
 
-                    <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-muted">
-                        <div class="h-full rounded-full bg-gradient-to-r from-brand to-accent" style="width: {{ $progress }}%"></div>
-                    </div>
+                    <dl class="mt-4 space-y-2 border-t border-line/80 pt-3 text-[0.6875rem]">
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-muted">Pemilik</dt>
+                            <dd class="truncate font-semibold text-ink">{{ $workspace->owner?->name ?? auth()->user()->name }}</dd>
+                        </div>
 
-                    <p class="mt-3 text-[0.6875rem] leading-relaxed text-muted">
-                        Diperiksa langsung dari runtime aplikasi — bukan metrik contoh.
-                    </p>
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-muted">Anggota</dt>
+                            <dd class="font-semibold text-ink">{{ $membersCount }} orang</dd>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-muted">Dibuat</dt>
+                            <dd class="font-semibold text-ink">{{ $workspace->created_at?->translatedFormat('d M Y') }}</dd>
+                        </div>
+                    </dl>
                 </div>
             </div>
         </section>
 
-        {{-- Runtime facts --}}
-        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Informasi runtime">
+        {{-- Workspace metrics --}}
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan workspace">
             <x-stat-card
-                label="Laravel"
-                :value="$status['laravel']"
-                hint="Framework inti aplikasi"
-                icon="server"
+                label="Pelanggan"
+                :value="$customersCount"
+                hint="Total pelanggan di workspace ini"
+                icon="users"
                 tone="brand"
             />
 
             <x-stat-card
-                label="PHP"
-                :value="$status['php']"
-                hint="Runtime CLI terpasang"
-                icon="code"
+                label="Anggota"
+                :value="$membersCount"
+                hint="Termasuk pemilik workspace"
+                icon="user"
                 tone="accent"
             />
 
             <x-stat-card
-                label="MySQL"
-                :value="$status['database']"
-                :hint="$status['database_connected'] ? 'Koneksi database aktif' : 'Koneksi gagal — periksa .env'"
-                icon="database"
-                :tone="$status['database_connected'] ? 'success' : 'warning'"
+                label="Peran Anda"
+                :value="$role?->label() ?? 'Anggota'"
+                hint="Menentukan kewenangan Anda"
+                icon="shield"
+                tone="neutral"
             />
 
             <x-stat-card
-                label="Tabel database"
-                :value="$status['tables'].' tabel'"
-                :hint="$status['migrations'].' migrasi tercatat'"
-                icon="layers"
-                tone="neutral"
+                label="Status akun"
+                :value="auth()->user()->hasVerifiedEmail() ? 'Terverifikasi' : 'Belum verifikasi'"
+                :hint="auth()->user()->hasVerifiedEmail() ? 'Email aktif dan terlindungi' : 'Verifikasi email untuk keamanan'"
+                icon="check-circle"
+                :tone="auth()->user()->hasVerifiedEmail() ? 'success' : 'warning'"
             />
         </section>
 
-        {{-- Checklist + visual identity --}}
+        {{-- Customers + members --}}
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
             <x-card
-                id="checklist"
-                class="scroll-mt-24 lg:col-span-3"
-                title="Checklist fondasi"
-                description="Status diambil dari koneksi database, skema, dan berkas aplikasi saat halaman dimuat."
+                class="lg:col-span-3"
+                title="Pelanggan terbaru"
+                description="Lima pelanggan yang paling baru ditambahkan ke workspace ini."
             >
                 <x-slot:header>
-                    <x-badge :variant="$passed === $total ? 'success' : 'warning'">{{ $passed }}/{{ $total }} siap</x-badge>
+                    <x-button :href="route('customers.index')" variant="ghost" size="sm" icon="arrow-right" icon-position="right">
+                        Semua
+                    </x-button>
                 </x-slot:header>
 
-                <ul class="divide-y divide-line/80">
-                    @foreach ($checklist as $item)
-                        <li class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                            <span @class([
-                                'mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg',
-                                'bg-success-soft text-success' => $item['ok'],
-                                'bg-danger-soft text-danger' => ! $item['ok'],
-                            ])>
-                                <x-icon :name="$item['ok'] ? 'check-circle' : 'alert'" class="size-4" />
-                            </span>
+                @if ($recentCustomers->isEmpty())
+                    <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-muted/40 px-5 py-8 text-center">
+                        <span class="inline-flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                            <x-icon name="users" class="size-5" />
+                        </span>
 
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <p class="text-sm font-semibold text-ink">{{ $item['label'] }}</p>
-                                    <x-badge :variant="$item['ok'] ? 'success' : 'danger'">
-                                        {{ $item['ok'] ? 'Siap' : 'Periksa' }}
-                                    </x-badge>
+                        <p class="mt-3 text-sm font-semibold text-ink">Belum ada pelanggan</p>
+                        <p class="mt-1 max-w-xs text-xs leading-relaxed text-muted">
+                            Mulai dengan menambahkan pelanggan pertama. Data ini hanya terlihat di workspace aktif.
+                        </p>
+
+                        <x-button :href="route('customers.create')" size="sm" class="mt-4" icon="plus">
+                            Tambah pelanggan
+                        </x-button>
+                    </div>
+                @else
+                    <ul class="divide-y divide-line/80">
+                        @foreach ($recentCustomers as $customer)
+                            <li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
+                                    {{ collect(explode(' ', $customer->name))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}
+                                </span>
+
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-sm font-semibold text-ink">{{ $customer->name }}</p>
+                                    <p class="truncate text-xs text-muted">{{ $customer->email ?? $customer->phone ?? 'Tanpa kontak' }}</p>
                                 </div>
 
-                                <p class="mt-0.5 text-xs leading-relaxed text-muted">{{ $item['detail'] }}</p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
+                                <x-button :href="route('customers.edit', $customer)" variant="ghost" size="sm" icon="pencil">
+                                    <span class="sr-only">Ubah {{ $customer->name }}</span>
+                                </x-button>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
             </x-card>
 
             <x-card
                 class="lg:col-span-2"
-                title="Identitas visual"
-                description="Palet inti, tipografi, dan kontrol tema yang menjadi dasar seluruh antarmuka."
+                title="Anggota workspace"
+                description="Siapa saja yang dapat mengakses data workspace ini."
             >
-                <div class="grid grid-cols-5 gap-2">
-                    @foreach ([
-                        ['Brand', '#4F46E5'],
-                        ['Accent', '#8B5CF6'],
-                        ['Ink', '#111827'],
-                        ['Success', '#16A34A'],
-                        ['Danger', '#DC2626'],
-                    ] as [$name, $hex])
-                        <div>
-                            <span class="block h-12 rounded-xl ring-1 ring-black/5 dark:ring-white/10" style="background-color: {{ $hex }}"></span>
-                            <p class="mt-1.5 truncate text-[0.625rem] font-semibold text-ink">{{ $name }}</p>
-                            <p class="truncate text-[0.5625rem] uppercase tracking-wide text-muted">{{ $hex }}</p>
-                        </div>
+                <ul class="space-y-3">
+                    @foreach ($members as $member)
+                        @php
+                            $memberRole = \App\Enums\WorkspaceRole::tryFrom($member->pivot->role);
+                        @endphp
+
+                        <li class="flex items-center gap-2.5">
+                            <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-xs font-bold text-ink-soft">
+                                {{ collect(explode(' ', $member->name))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}
+                            </span>
+
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-xs font-semibold text-ink">
+                                    {{ $member->name }}
+                                    @if ($member->is(auth()->user()))
+                                        <span class="font-normal text-muted">(Anda)</span>
+                                    @endif
+                                </p>
+                                <p class="truncate text-[0.6875rem] text-muted">{{ $member->email }}</p>
+                            </div>
+
+                            <x-badge :variant="$memberRole === \App\Enums\WorkspaceRole::Owner ? 'brand' : 'neutral'">
+                                {{ $memberRole?->label() ?? 'Anggota' }}
+                            </x-badge>
+                        </li>
                     @endforeach
+                </ul>
+
+                <div class="mt-4 rounded-xl border border-line bg-surface-muted/50 p-3">
+                    <p class="text-[0.6875rem] leading-relaxed text-muted">
+                        Undangan anggota baru tersedia pada fase berikutnya. Untuk saat ini, hanya pemilik yang tercatat
+                        saat pendaftaran yang menjadi anggota workspace.
+                    </p>
                 </div>
-
-                <div class="mt-5 grid grid-cols-2 gap-2">
-                    <div class="rounded-xl border border-line bg-surface-muted/60 p-3">
-                        <p class="font-display text-base font-bold text-ink">Plus Jakarta</p>
-                        <p class="mt-0.5 text-[0.625rem] uppercase tracking-[0.14em] text-muted">Heading</p>
-                    </div>
-
-                    <div class="rounded-xl border border-line bg-surface-muted/60 p-3">
-                        <p class="text-base font-medium text-ink">Inter</p>
-                        <p class="mt-0.5 text-[0.625rem] uppercase tracking-[0.14em] text-muted">Body</p>
-                    </div>
-                </div>
-
-                <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-muted/60 p-3">
-                    <div>
-                        <p class="text-sm font-semibold text-ink">Tema tampilan</p>
-                        <p class="text-[0.6875rem] text-muted">Sistem, terang, atau gelap.</p>
-                    </div>
-
-                    <x-theme-toggle />
-                </div>
-
-                <x-button :href="route('design-system')" variant="secondary" size="sm" class="mt-4 w-full" icon="palette">
-                    Buka referensi lengkap
-                </x-button>
             </x-card>
         </div>
 
-        {{-- Architecture + phase scope --}}
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <x-card title="Struktur aplikasi" description="Keputusan arsitektur yang sudah ditetapkan untuk pengembangan berikutnya.">
-                <ul class="space-y-4">
-                    @foreach ([
-                        ['icon' => 'layers', 'title' => 'Modular monolith', 'body' => 'Satu aplikasi Laravel dengan pemisahan domain internal, bukan kumpulan microservice.'],
-                        ['icon' => 'globe', 'title' => 'Isolasi per workspace', 'body' => 'Setiap data bisnis akan terikat ke workspace dan dijaga oleh kebijakan akses.'],
-                        ['icon' => 'database', 'title' => 'Satu skema bersama', 'body' => 'MySQL dengan database bersama; isolasi tenant dilakukan di lapisan aplikasi.'],
-                    ] as $item)
-                        <li class="flex gap-3">
-                            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
-                                <x-icon :name="$item['icon']" class="size-4" />
-                            </span>
+        {{-- Platform health --}}
+        <x-card
+            title="Kesehatan platform"
+            description="Fakta runtime yang diambil langsung dari aplikasi dan database saat halaman dimuat."
+        >
+            <x-slot:header>
+                <x-badge :variant="$passed === $total ? 'success' : 'warning'" dot>
+                    {{ $passed }}/{{ $total }} siap
+                </x-badge>
+            </x-slot:header>
 
-                            <div>
-                                <p class="text-sm font-semibold text-ink">{{ $item['title'] }}</p>
-                                <p class="mt-0.5 text-xs leading-relaxed text-muted">{{ $item['body'] }}</p>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                @foreach ([
+                    ['label' => 'Laravel', 'value' => $status['laravel'], 'icon' => 'server'],
+                    ['label' => 'PHP', 'value' => $status['php'], 'icon' => 'code'],
+                    ['label' => 'MySQL', 'value' => $status['database'], 'icon' => 'database'],
+                    ['label' => 'Tabel', 'value' => $status['tables'].' tabel', 'icon' => 'layers'],
+                ] as $fact)
+                    <div class="rounded-xl border border-line bg-surface-muted/50 p-3">
+                        <div class="flex items-center gap-1.5 text-muted">
+                            <x-icon :name="$fact['icon']" class="size-3.5" />
+                            <p class="text-[0.625rem] font-semibold uppercase tracking-[0.12em]">{{ $fact['label'] }}</p>
+                        </div>
+                        <p class="mt-1.5 truncate text-xs font-semibold text-ink">{{ $fact['value'] }}</p>
+                    </div>
+                @endforeach
+            </div>
+
+            <details class="group mt-4 rounded-xl border border-line bg-surface-muted/40">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-ink-soft">
+                    Checklist fondasi runtime
+                    <x-icon name="chevron-down" class="size-3.5 transition group-open:rotate-180" />
+                </summary>
+
+                <ul class="grid grid-cols-1 gap-2 border-t border-line/80 px-3.5 py-3 sm:grid-cols-2">
+                    @foreach ($checklist as $item)
+                        <li class="flex items-start gap-2">
+                            <span @class([
+                                'mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-md',
+                                'bg-success-soft text-success' => $item['ok'],
+                                'bg-danger-soft text-danger' => ! $item['ok'],
+                            ])>
+                                <x-icon :name="$item['ok'] ? 'check' : 'alert'" class="size-3" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[0.6875rem] font-semibold text-ink">{{ $item['label'] }}</p>
+                                <p class="text-[0.625rem] leading-relaxed text-muted">{{ $item['detail'] }}</p>
                             </div>
                         </li>
                     @endforeach
                 </ul>
-            </x-card>
-
-            <x-card title="Belum aktif pada fase ini" description="Sengaja ditunda agar fondasi diuji lebih dulu.">
-                <ul class="space-y-2.5">
-                    @foreach ([
-                        'Autentikasi, registrasi, dan profil akun',
-                        'Workspace, undangan anggota, dan perpindahan workspace',
-                        'Modul penjualan, keuangan, dan inventori',
-                        'Peran, izin granular, dan audit log',
-                        'Integrasi pembayaran serta laporan',
-                    ] as $item)
-                        <li class="flex items-start gap-2.5 rounded-xl border border-line bg-surface-muted/50 px-3 py-2.5">
-                            <x-icon name="lock" class="mt-0.5 size-3.5 shrink-0 text-muted" />
-                            <span class="text-xs leading-relaxed text-ink-soft">{{ $item }}</span>
-                            <x-badge variant="outline" class="ml-auto shrink-0">Fase 2+</x-badge>
-                        </li>
-                    @endforeach
-                </ul>
-            </x-card>
-        </div>
+            </details>
+        </x-card>
 
         <p class="pb-2 text-center text-[0.6875rem] text-muted">
-            Halaman ini hanya menampilkan status fondasi nyata dari runtime aplikasi — tidak ada metrik bisnis contoh.
+            Semua angka di halaman ini berasal dari workspace aktif dan database nyata — bukan data contoh.
         </p>
     </div>
 </x-layouts.app>

@@ -58,6 +58,7 @@ Isi `.env`:
 - `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=usahaflow`.
 - `DB_USERNAME=usahaflow` dan `DB_PASSWORD` sesuai kredensial lokal (jangan di-commit).
 - `APP_URL=http://localhost:8000` (atau `http://127.0.0.1:8000`).
+- `MAIL_MAILER=log` untuk lokal; email verifikasi/reset ditulis ke `storage/logs/laravel.log`.
 
 Database dan user dibuat sekali; lihat [DATABASE.md](DATABASE.md) bagian bootstrap.
 
@@ -92,21 +93,50 @@ D:\tools\php84\php.exe artisan view:clear
 npm run build
 ```
 
-## 5. Pengujian
+## 5. Akun dan alur autentikasi lokal
+
+1. Buka `/register`, isi nama, nama usaha, email, dan kata sandi (minimal 8 karakter, huruf dan
+   angka).
+2. Registrasi membuat user, workspace, dan membership owner, lalu mengarahkan ke
+   `/email/verify`.
+3. Buka `storage/logs/laravel.log`, cari tautan `email/verify/{id}/{hash}`, lalu buka di browser.
+4. Setelah verifikasi, dashboard aktif. Logout tersedia di sidebar.
+
+Untuk menguji lupa kata sandi, gunakan tautan di log yang sama. Jangan membuat user demo
+melalui SQL di database pengembangan kecuali untuk verifikasi visual singkat; hapus kembali
+setelah selesai.
+
+## 6. Pengujian
 
 ```bat
 :: Semua test
 D:\tools\php84\php.exe artisan test --compact
 
 :: Satu file
-D:\tools\php84\php.exe artisan test --compact tests/Feature/FoundationPagesTest.php
+D:\tools\php84\php.exe artisan test --compact tests/Feature/CustomerIsolationTest.php
 
 :: Satu test
-D:\tools\php84\php.exe artisan test --compact --filter=test_dashboard_renders_runtime_status_from_mysql
+D:\tools\php84\php.exe artisan test --compact --filter=test_cross_workspace_update_returns_not_found
 ```
 
 Test memakai database `usahaflow_test` dan `RefreshDatabase`. Jangan mengubah `phpunit.xml`
 menunjuk ke database pengembangan.
+
+Cakupan Fase 2:
+
+| File | Fokus |
+| --- | --- |
+| `FoundationPagesTest` | dashboard, design system, health check, aset lokal |
+| `Auth/RegistrationTest` | registrasi, workspace otomatis, validasi |
+| `Auth/AuthenticationTest` | login, logout, rate limit, redirect tamu |
+| `Auth/EmailVerificationTest` | notice, signed URL, hash salah, kirim ulang |
+| `Auth/PasswordResetTest` | kirim tautan, reset valid, token salah |
+| `WorkspaceContextTest` | resolusi sesi/kolom/tertua, provisioning, isolasi sesi |
+| `WorkspaceSwitchTest` | perpindahan workspace dan penolakan non-anggota |
+| `CustomerManagementTest` | CRUD, validasi, peran, unique per workspace |
+| `CustomerIsolationTest` | bukti akses lintas workspace ditolak (`404`) |
+| `Policies/WorkspacePolicyTest` | matriks peran workspace |
+| `Policies/CustomerPolicyTest` | matriks peran pelanggan dan konteks kosong |
 
 Menambah test:
 
@@ -115,25 +145,47 @@ D:\tools\php84\php.exe artisan make:test --phpunit NamaFiturTest
 ```
 
 Gunakan factory jika model sudah tersedia; hindari membuat data langsung dengan SQL di test.
+`tests/TestCase.php` menyediakan helper `createWorkspaceFor()` dan `attachToWorkspace()` untuk
+skenario multi-workspace.
 
-## 6. Gaya kode
+## 7. Menambah model domain baru
+
+Checklist wajib agar isolasi tenant tidak bocor:
+
+1. Migrasi memiliki `workspace_id` yang ter-constrain dan indeks komposit yang dimulai dengan
+   `workspace_id`.
+2. Model memakai global scope `WorkspaceScope` (atau scope turunan yang setara).
+3. Policy memeriksa keanggotaan, kecocokan `workspace_id`, dan peran untuk aksi sensitif.
+4. Form Request tidak menerima `workspace_id` dari input; ambil dari `WorkspaceContext`.
+5. Unique constraint menyertakan `workspace_id`.
+6. Route berada di grup `auth`, `verified`, `workspace`.
+7. Tambahkan test positif dan test negatif lintas workspace (`404`, bukan `403`, untuk record
+   asing).
+
+Catatan penting: middleware `workspace` diprioritaskan sebelum `SubstituteBindings` di
+`bootstrap/app.php`. Jika urutan ini diubah, implicit route model binding akan berjalan sebelum
+konteks tersedia dan scope fail-closed menolak record yang sah.
+
+## 8. Gaya kode
 
 Proyek memakai Laravel Pint (preset Laravel):
-
-```bat
-D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
-```
-
-`--dirty` memerlukan repository Git dan hanya memeriksa file berubah. Untuk seluruh proyek:
 
 ```bat
 D:\tools\php84\php.exe vendor\bin\pint --format agent
 ```
 
+`--dirty` memerlukan `git` di `PATH`. Di mesin ini Git tidak ada di `PATH`, sehingga opsi
+tersebut gagal. Tambahkan folder Git lebih dulu bila ingin memakainya:
+
+```bat
+set PATH=D:\tools\git\cmd;%PATH%
+D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
+```
+
 Aturan tambahan ada di `AGENTS.md` (dihasilkan Laravel Boost): tipe parameter/return, kurung
 kurawal eksplisit, PHPDoc untuk array kompleks, dan penamaan deskriptif.
 
-## 7. Build asset
+## 9. Build asset
 
 ```bat
 npm run build      :: produksi ke public/build
@@ -147,7 +199,7 @@ Font tidak diambil dari CDN. Paket `@fontsource-variable/inter` dan
 `@fontsource-variable/plus-jakarta-sans` diimpor dari `resources/css/app.css`, sehingga build
 menghasilkan file `.woff2` di `public/build/assets`.
 
-## 8. Struktur kerja dan Git
+## 10. Struktur kerja dan Git
 
 Repository belum memiliki remote. Konfigurasi identitas lokal:
 
@@ -167,12 +219,12 @@ Alur yang disarankan:
 Contoh pesan commit:
 
 ```text
-feat(design-system): add theme-aware card and badge components
-fix(theme): resolve stored preference before paint
-docs(database): document tenant index conventions
+feat(auth): add registration with automatic workspace provisioning
+fix(tenant): resolve workspace before route model binding
+docs(security): document phase 2 isolation guarantees
 ```
 
-## 9. Laravel Boost
+## 11. Laravel Boost
 
 `laravel/boost` terpasang sebagai dev dependency dan menghasilkan `AGENTS.md` serta skill di
 `.ai`/`.opencode`. Boost menyediakan MCP tool untuk inspeksi skema, query baca, dokumentasi
@@ -181,7 +233,7 @@ Laravel, dan log browser. Manfaatkan `database-schema`/`database-query` sebelum 
 Pada mode `local` dengan Boost aktif, layout menerima script browser logger tambahan. Script itu
 tidak ikut ke build produksi dan tidak memengaruhi test.
 
-## 10. Troubleshooting
+## 12. Troubleshooting
 
 | Gejala | Penyebab umum | Tindakan |
 | --- | --- | --- |
@@ -192,13 +244,18 @@ tidak ikut ke build produksi dan tidak memengaruhi test.
 | `Vite manifest not found` | Belum build / dev server mati | `npm run build` atau `npm run dev` |
 | Perubahan `.env` tidak terbaca | Config ter-cache | `php artisan config:clear` |
 | Halaman error setelah edit Blade | View ter-cache | `php artisan view:clear` |
+| Email verifikasi tidak diterima | Driver mail `log` | Buka `storage/logs/laravel.log` |
+| Selalu diarahkan ke verifikasi | Email belum diverifikasi | Buka tautan verifikasi dari log |
+| Data workspace lain terlihat | Scope/policy salah atau `withoutGlobalScopes()` | Periksa model, policy, dan test isolasi; anggap bug kritis |
+| `404` untuk data sendiri | Middleware workspace berjalan setelah binding | Periksa prioritas middleware di `bootstrap/app.php` |
 | MySQL gagal start setelah reboot | Server tidak otomatis berjalan | Jalankan manual; belum dipasang sebagai service |
 
-## 11. Checklist sebelum menyerahkan pekerjaan
+## 13. Checklist sebelum menyerahkan pekerjaan
 
 - [ ] `php artisan test --compact` lolos.
-- [ ] `vendor\bin\pint --dirty --format agent` bersih.
+- [ ] `vendor\bin\pint --format agent` bersih.
 - [ ] `npm run build` berhasil.
 - [ ] Halaman dicek di lebar desktop dan mobile, tema terang dan gelap.
-- [ ] Dokumentasi terkait diperbarui (`PROGRESS.md`, `CHANGELOG.md`).
+- [ ] Test isolasi lintas workspace tersedia untuk setiap resource baru.
+- [ ] Dokumentasi terkait diperbarui (`PROGRESS.md`, `CHANGELOG.md`, `SECURITY.md`).
 - [ ] Tidak ada rahasia atau file build yang ikut ter-stage.

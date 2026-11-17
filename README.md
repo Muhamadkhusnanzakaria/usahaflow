@@ -3,8 +3,9 @@
 Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
 modular monolith Laravel dengan isolasi data per workspace.
 
-> **Status: Fase 1 selesai.** Fondasi aplikasi, database, design system, dan pengujian sudah
-> berjalan. Fase 2 (autentikasi + workspace) belum dimulai dan menunggu persetujuan.
+> **Status: Fase 2 selesai.** Registrasi, login, verifikasi email, reset kata sandi, workspace
+> otomatis, perpindahan workspace, dan isolasi data antar workspace sudah berjalan dan diuji.
+> Fase 3 (modul penjualan) belum dimulai.
 
 ## Stack
 
@@ -20,14 +21,19 @@ modular monolith Laravel dengan isolasi data per workspace.
 
 ## URL lokal
 
-| Halaman | URL |
-| --- | --- |
-| Ringkasan fondasi | `http://127.0.0.1:8000/` |
-| Design system | `http://127.0.0.1:8000/design` |
-| Health check | `http://127.0.0.1:8000/up` |
+| Halaman | URL | Akses |
+| --- | --- | --- |
+| Masuk | `http://127.0.0.1:8000/login` | Tamu |
+| Daftar | `http://127.0.0.1:8000/register` | Tamu |
+| Lupa kata sandi | `http://127.0.0.1:8000/forgot-password` | Tamu |
+| Verifikasi email | `http://127.0.0.1:8000/email/verify` | Login |
+| Ringkasan workspace | `http://127.0.0.1:8000/` | Login + terverifikasi |
+| Pelanggan | `http://127.0.0.1:8000/customers` | Login + terverifikasi |
+| Design system | `http://127.0.0.1:8000/design` | Login + terverifikasi |
+| Health check | `http://127.0.0.1:8000/up` | Publik |
 
-Halaman fondasi hanya menampilkan data runtime nyata (versi framework, koneksi MySQL, jumlah
-tabel, status asset). Tidak ada metrik bisnis contoh.
+Dashboard dan halaman pelanggan hanya menampilkan data dari workspace aktif. Tidak ada data
+bisnis contoh yang dibuat otomatis.
 
 ## Mulai cepat
 
@@ -54,6 +60,9 @@ npm run build
 D:\tools\php84\php.exe artisan serve
 ```
 
+Buka `/register`, buat akun beserta nama usaha, lalu verifikasi email. Pada lingkungan lokal,
+email verifikasi dan reset kata sandi ditulis ke `storage/logs/laravel.log` (driver `log`).
+
 Untuk pengembangan harian, `composer dev` menjalankan server Laravel, queue listener, dan Vite
 sekaligus:
 
@@ -70,43 +79,60 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil Fase 1: **8 test, 34 assertion, semuanya lolos.**
+Hasil Fase 2: **64 test, 262 assertion, semuanya lolos.** Cakupannya meliputi registrasi,
+login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace otomatis,
+resolusi dan perpindahan workspace, CRUD pelanggan, kebijakan peran, serta penolakan akses
+lintas workspace (baca, ubah, hapus) dengan respons `404`.
 
 ## Struktur singkat
 
 ```text
 app/
-  Support/SystemStatus.php      # fakta runtime untuk halaman fondasi
+  Actions/ProvisionUserWorkspace.php   # workspace + membership owner dalam transaksi
+  Enums/WorkspaceRole.php              # owner, admin, member
+  Http/Controllers/Auth/               # registrasi, login, verifikasi, reset sandi
+  Http/Controllers/CustomerController.php
+  Http/Middleware/ResolveWorkspaceContext.php
+  Http/Requests/                       # validasi registrasi, login, pelanggan
+  Models/                              # User, Workspace, Customer, scope workspace
+  Policies/                            # WorkspacePolicy, CustomerPolicy
+  Support/                             # SystemStatus, WorkspaceContext
 resources/
-  css/app.css                   # token desain + Tailwind 4
-  js/app.js                     # Alpine + store tema/UI
+  css/app.css                          # token desain + Tailwind 4
+  js/app.js                            # Alpine + store tema/UI
   views/
-    components/                 # button, card, badge, input, ikon, sidebar, layout
-    pages/                      # dashboard, design-system
-routes/web.php                  # dashboard + design system
-tests/Feature/                  # pengujian halaman & database
-docs/                           # dokumentasi proyek
+    auth/                              # login, register, lupa/reset, verifikasi
+    components/                        # button, card, badge, input, alert, layout
+    pages/                             # dashboard, pelanggan, design system
+routes/web.php                         # rute auth, workspace, pelanggan
+tests/Feature/                         # 64 test termasuk isolasi tenant
+docs/                                  # dokumentasi proyek
 ```
 
-## Cakupan Fase 1
+## Cakupan Fase 2
 
 Sudah ada:
 
-- Laravel 13 + PHP 8.4 + MySQL 8.4, koneksi dan migrasi terverifikasi.
-- Struktur modular monolith (satu aplikasi, domain dipisah pada fase berikutnya).
-- Layout Blade responsif: sidebar desktop, drawer mobile, topbar, footer.
-- Design system: token warna light/dark, tipografi lokal, tombol, badge, kartu, input.
-- Tema sistem/terang/gelap dengan penyimpanan lokal dan penerapan sebelum paint pertama.
-- Halaman ringkasan fondasi dan halaman referensi design system.
-- Pengujian fitur untuk halaman, database, dan perilaku tema.
-- Dokumentasi arsitektur, database, keamanan, pengembangan, changelog, dan progres.
+- Registrasi dengan pembuatan user, workspace, dan keanggotaan owner secara transaksional.
+- Login dengan rate limit 5 percobaan per menit, logout yang menginvalidasi sesi.
+- Verifikasi email wajib sebelum dashboard; tautan bertanda tangan dan bisa dikirim ulang.
+- Lupa kata sandi dan reset kata sandi memakai password broker Laravel.
+- Kebijakan kata sandi minimal 8 karakter, mengandung huruf dan angka.
+- Workspace aktif disimpan di sesi dan `users.current_workspace_id`, dengan fallback ke
+  keanggotaan tertua dan pembuatan workspace otomatis bila belum ada.
+- Perpindahan workspace dengan otorisasi keanggotaan.
+- Peran `owner`, `admin`, `member` beserta policy workspace dan pelanggan.
+- CRUD pelanggan yang ter-scope ke workspace aktif.
+- Global scope fail-closed, policy, validasi unique per workspace, dan route model binding
+  yang mengembalikan `404` untuk data workspace lain.
+- Pengujian isolasi tenant untuk baca, ubah, hapus, daftar, dashboard, dan policy.
 
-Belum ada (Fase 2+):
+Belum ada (Fase 3+):
 
-- Autentikasi, registrasi, verifikasi email, reset kata sandi.
-- Workspace, undangan anggota, perpindahan workspace.
-- Modul penjualan, keuangan, inventori, pelanggan.
-- Peran, izin granular, audit log, laporan, integrasi pembayaran.
+- Undangan anggota, pengelolaan peran lewat UI, dan transfer kepemilikan.
+- Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
+- 2FA, audit log, dan pembatasan sesi per perangkat.
+- CI/CD, remote GitHub, dan environment staging/produksi.
 
 ## Dokumentasi
 
@@ -120,4 +146,4 @@ Belum ada (Fase 2+):
 ## Catatan keamanan
 
 `.env` tidak di-commit dan berisi kredensial lokal. Jangan menyalin kata sandi database ke
-dokumentasi atau commit. Detail kebijakan ada di [docs/SECURITY.md](docs/SECURITY.md).
+dokumentasi atau commit. Detail kebijakan dan batas Fase 2 ada di [docs/SECURITY.md](docs/SECURITY.md).

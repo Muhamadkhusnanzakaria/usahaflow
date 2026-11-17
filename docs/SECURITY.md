@@ -1,27 +1,38 @@
 # Keamanan
 
-Dokumen ini memisahkan **kondisi nyata Fase 1** dari **kebijakan yang wajib diterapkan** sebelum
-data bisnis dan autentikasi ditambahkan. Jangan menganggap fitur yang belum ada sebagai perlindungan.
+Dokumen ini memisahkan **kondisi nyata Fase 2** dari **kebijakan yang wajib diterapkan** saat
+modul bisnis ditambahkan. Jangan menganggap fitur yang belum ada sebagai perlindungan.
 
-## 1. Postur Fase 1
+## 1. Postur Fase 2
 
 Yang sudah berlaku:
 
-- Tidak ada data bisnis, akun pengguna, atau endpoint tulis. Permukaan serangan sangat kecil.
-- `.env` diabaikan Git; hanya `.env.example` yang di-commit dan tidak memuat rahasia.
-- Semua output Blade di-escape secara default (`{{ }}`); tidak ada `{!! !!}` pada data pengguna.
-- Form/request web dilindungi CSRF middleware Laravel; layout menyediakan meta `csrf-token`.
+- Registrasi, login, logout, verifikasi email, dan reset kata sandi sudah aktif.
+- Kata sandi di-hash dengan cast `hashed` Laravel (bcrypt, `BCRYPT_ROUNDS` dari `.env`).
+- Email wajib diverifikasi sebelum mengakses dashboard, pelanggan, dan design system.
+- Tautan verifikasi memakai signed URL dan mencocokkan id pengguna serta hash email.
+- Login dibatasi 5 percobaan per menit per kombinasi email + IP; pesan gagal tidak membedakan
+  email yang tidak ada dan kata sandi yang salah.
+- Permintaan reset kata sandi dan pengiriman ulang verifikasi dibatasi `throttle:6,1`.
+- Sesi diregenerasi setelah login; logout menginvalidasi sesi dan meregenerasi token CSRF.
+- Semua form web memakai CSRF middleware; layout menyediakan meta `csrf-token`.
 - Session memakai driver `database`, cookie `HttpOnly`, dan `SameSite=Lax` (default konfigurasi).
-- Kata sandi database hanya berada di `.env` dan di luar repository.
-- `APP_DEBUG=true` hanya untuk lingkungan lokal.
+- Semua output Blade di-escape secara default (`{{ }}`); tidak ada `{!! !!}` pada data pengguna.
+- `.env` diabaikan Git; hanya `.env.example` yang di-commit dan tidak memuat rahasia.
+- `APP_DEBUG=true` hanya untuk lingkungan lokal; produksi wajib `false`.
+- Isolasi tenant diterapkan dan diuji (lihat bagian 3).
 
 Keterbatasan yang harus disadari:
 
-- **Belum ada autentikasi maupun otorisasi.** Halaman `/` dan `/design` bersifat publik.
-- **Belum ada isolasi tenant.** Belum ada tabel workspace atau middleware tenant.
-- Belum ada rate limiting khusus, audit log, 2FA, verifikasi email, atau kebijakan kata sandi.
-- Belum ada security header produksi (CSP/HSTS) dan belum ada HTTPS lokal.
-- Belum ada audit dependensi formal atau pengujian penetrasi.
+- **Registrasi belum memiliki rate limit khusus.** Endpoint `POST /register` hanya dilindungi
+  validasi dan unique email. Pertimbangkan `throttle` sebelum produksi.
+- **Belum ada 2FA**, audit log, atau pembatasan sesi per perangkat.
+- **Reset kata sandi tidak mengakhiri sesi lain.** `remember_token` diperbarui, tetapi cookie
+  sesi yang masih aktif di perangkat lain tidak langsung dicabut.
+- Belum ada alur perubahan email dengan verifikasi ulang.
+- Belum ada security header produksi (CSP/HSTS), HTTPS lokal, atau nonce untuk skrip tema inline.
+- Belum ada audit dependensi formal, uji beban, atau pengujian penetrasi.
+- Peran hanya dapat diubah lewat kode/database; belum ada UI undangan atau manajemen anggota.
 
 ## 2. Rahasia dan konfigurasi
 
@@ -32,47 +43,73 @@ Keterbatasan yang harus disadari:
 - Jangan menaruh kredensial di dokumentasi, screenshot, issue, atau pesan commit.
 - Untuk produksi: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` HTTPS, dan secret manager
   (bukan file yang dibagikan lewat chat).
+- Konfigurasi cookie produksi: `Secure`, `HttpOnly`, `SameSite=Lax` (atau `Strict` bila alur
+  mengizinkan), serta `SESSION_ENCRYPT=true` bila data sesi dianggap sensitif.
 
-## 3. Isolasi tenant (wajib sebelum Fase 2 dianggap selesai)
+## 3. Isolasi tenant
 
-Setiap tabel domain memiliki `workspace_id`. Perlindungan harus berlapis:
+Setiap tabel domain memiliki `workspace_id`. Fase 2 menerapkan pertahanan berlapis:
 
-1. **Aktifkan workspace secara eksplisit** dari sesi/route, bukan dari input pengguna.
-2. **Global scope** Eloquent untuk menyaring `workspace_id` pada semua query baca.
-3. **Policy** memeriksa keanggotaan dan peran untuk setiap aksi, termasuk aksi tulis.
-4. **Validasi** memastikan foreign key (`customer_id`, `product_id`) berasal dari workspace yang sama.
-5. **Unique constraint** selalu menyertakan `workspace_id`.
-6. **Test negatif**: pengguna workspace A tidak boleh membaca/mengubah resource workspace B,
-   termasuk melalui ID yang ditebak (IDOR).
+1. **Workspace aktif** diresolusikan server-side dari sesi, lalu kolom
+   `users.current_workspace_id`, lalu keanggotaan tertua. Input pengguna tidak dapat menunjuk
+   workspace sembarang.
+2. **Validasi keanggotaan** dilakukan setiap kali workspace dari sesi atau kolom user dipakai.
+   Nilai basi dari pengguna lain diabaikan.
+3. **Global scope** `WorkspaceScope` menyaring `workspace_id` dan gagal tertutup (`1 = 0`) bila
+   konteks tidak tersedia.
+4. **Policy** memeriksa keanggotaan, kecocokan workspace, dan peran untuk setiap aksi.
+5. **Route model binding** berjalan setelah middleware workspace dan di dalam scope, sehingga ID
+   workspace lain menghasilkan `404` tanpa membocorkan keberadaan record.
+6. **Unique constraint** menyertakan `workspace_id`, misalnya email pelanggan unik per workspace.
+7. **Test negatif** mencakup baca, ubah, hapus, daftar, dashboard, dan policy lintas workspace.
 
-Route model binding tidak cukup sebagai satu-satunya kontrol. Terapkan scope pada query dan
-kembalikan `404` untuk resource di luar workspace agar keberadaannya tidak bocor.
+Aturan untuk modul berikutnya:
 
-## 4. Autentikasi dan sesi (rencana Fase 2)
+- Jangan memakai `withoutGlobalScopes()` di jalur request kecuali untuk operasi lintas tenant
+  yang eksplisit dan diotorisasi.
+- Jangan menerima `workspace_id` dari request untuk menentukan tenant tujuan.
+- Jangan mengandalkan UI yang menyembunyikan tombol; periksa izin di server.
+- Tambahkan test isolasi untuk setiap resource baru.
 
-- Gunakan Breeze (Blade) atau implementasi setara dengan hashing bcrypt/argon2.
-- Wajibkan verifikasi email sebelum mengundang anggota atau mengakses data sensitif.
-- Terapkan rate limit pada login, registrasi, reset kata sandi, dan undangan.
-- Regenerasi session setelah login; invalidasi session setelah logout dan perubahan kata sandi.
-- Cookie produksi: `Secure`, `HttpOnly`, `SameSite=Lax` (atau `Strict` bila alur mengizinkan).
+## 4. Autentikasi dan sesi
+
+- Registrasi membuat user, workspace, dan membership owner dalam satu transaksi.
+- Login memakai `Auth::attempt`, meregenerasi sesi, dan menghapus `workspace_id` lama agar
+  konteks dari akun sebelumnya tidak terbawa.
+- Verifikasi email memakai `MustVerifyEmail`, middleware `verified`, signed URL, dan throttle.
+- Reset kata sandi memakai password broker Laravel; token disimpan di `password_reset_tokens`
+  dan hanya berlaku sesuai konfigurasi.
+- Kebijakan kata sandi default: minimal 8 karakter, mengandung huruf dan angka.
+- Logout menginvalidasi sesi dan meregenerasi token CSRF.
 - Sediakan 2FA untuk peran administratif pada fase lanjutan.
-- Reset kata sandi memakai token sekali pakai dengan masa berlaku pendek.
+- Pertimbangkan rate limit registrasi dan pembatasan percobaan reset per akun.
 
 ## 5. Otorisasi dan peran
 
-- Peran awal yang direncanakan: `owner`, `admin`, `staff`, `viewer`.
-- Hak akses diperiksa di server melalui policy/gate; UI hanya menyembunyikan, bukan melindungi.
-- Aksi destruktif (hapus workspace, ubah peran, ekspor data) memerlukan konfirmasi dan audit log.
-- Owner terakhir tidak boleh dihapus atau diturunkan tanpa proses transfer kepemilikan.
+Peran aktif: `owner`, `admin`, `member`.
+
+| Aksi | Owner | Admin | Member |
+| --- | --- | --- | --- |
+| Melihat dan berpindah ke workspace | Ya | Ya | Ya |
+| Mengubah pengaturan workspace | Ya | Ya | Tidak |
+| Menghapus workspace | Ya | Tidak | Tidak |
+| Melihat/menambah/mengubah pelanggan | Ya | Ya | Ya |
+| Menghapus pelanggan | Ya | Ya | Tidak |
+
+- Hak akses diperiksa di server melalui policy; UI hanya menyembunyikan tombol.
+- Aksi destruktif tetap memerlukan konfirmasi di UI dan sebaiknya audit log pada fase lanjutan.
+- Owner terakhir tidak boleh dihapus atau diturunkan tanpa proses transfer kepemilikan. Alur
+  transfer belum diimplementasikan pada Fase 2.
 
 ## 6. Validasi dan penyimpanan
 
-- Semua input melalui Form Request; gunakan aturan `exists` yang dibatasi workspace.
-- Gunakan mass-assignment protection (`$fillable`/`$guarded`) dan DTO bila form kompleks.
-- Nominal uang memakai integer; validasi rentang dan tanda sebelum menyimpan.
+- Input auth dan pelanggan melalui Form Request; aturan unique dibatasi `workspace_id`.
+- Mass assignment dibatasi atribut yang eksplisit; `created_by` diisi server, bukan dari form.
+- Nominal uang (fase berikutnya) memakai integer; validasi rentang dan tanda sebelum menyimpan.
 - Upload file (fase berikutnya): validasi MIME/ukuran, simpan di disk non-publik, dan sajikan
   melalui controller yang memeriksa otorisasi.
 - Jangan menyimpan HTML mentah dari pengguna. Jika dibutuhkan, sanitasi dengan allowlist.
+- Jangan mencatat kata sandi, token reset, atau isi email verifikasi di log produksi.
 
 ## 7. Header dan transport produksi
 
@@ -93,6 +130,8 @@ Konfigurasi minimum saat deploy:
 - Batasi akses MySQL ke `127.0.0.1`; jangan buka port 3306 ke jaringan publik.
 - Backup terenkripsi dan uji restore; batasi akses ke dump database.
 - Log tidak boleh memuat kata sandi, token, atau data pribadi lengkap.
+- Email lokal memakai driver `log`; pada produksi gunakan penyedia email tepercaya dan pastikan
+  tautan memakai `APP_URL` HTTPS.
 
 ## 9. Pelaporan
 

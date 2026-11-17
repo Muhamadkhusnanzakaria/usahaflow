@@ -1,26 +1,30 @@
 @php
+    $workspace = $currentWorkspace ?? null;
+    $role = $currentWorkspaceRole ?? null;
+    $workspaces = $userWorkspaces ?? collect();
+    $user = auth()->user();
+
     $groups = [
         [
             'label' => 'Ruang kerja',
             'items' => [
-                ['route' => 'dashboard', 'label' => 'Ringkasan Fondasi', 'icon' => 'dashboard'],
-                ['route' => 'design-system', 'label' => 'Design System', 'icon' => 'palette'],
+                ['route' => 'dashboard', 'label' => 'Ringkasan', 'icon' => 'dashboard', 'active' => request()->routeIs('dashboard')],
+                ['route' => 'customers.index', 'label' => 'Pelanggan', 'icon' => 'users', 'active' => request()->routeIs('customers.*')],
             ],
         ],
         [
             'label' => 'Modul bisnis',
             'items' => [
-                ['label' => 'Penjualan', 'icon' => 'box'],
-                ['label' => 'Keuangan', 'icon' => 'zap'],
-                ['label' => 'Inventori', 'icon' => 'layers'],
-                ['label' => 'Pelanggan', 'icon' => 'users'],
+                ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Fase 3'],
+                ['label' => 'Keuangan', 'icon' => 'zap', 'badge' => 'Fase 3'],
+                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Fase 3'],
             ],
         ],
         [
             'label' => 'Sistem',
             'items' => [
-                ['label' => 'Pengaturan', 'icon' => 'settings'],
-                ['label' => 'Keamanan & peran', 'icon' => 'shield'],
+                ['route' => 'design-system', 'label' => 'Design System', 'icon' => 'palette', 'active' => request()->routeIs('design-system')],
+                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Fase 3'],
             ],
         ],
     ];
@@ -41,18 +45,47 @@
     </div>
 
     <div class="rounded-2xl border border-line bg-surface-muted/60 p-3">
-        <p class="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">Workspace</p>
+        <p class="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">Workspace aktif</p>
 
         <div class="mt-2.5 flex items-center gap-2.5">
             <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                 <x-icon name="layers" class="size-4" />
             </span>
 
-            <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-ink">Belum ada workspace</p>
-                <p class="text-[0.6875rem] text-muted">Aktif pada Fase 2</p>
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-ink">{{ $workspace?->name ?? 'Belum ada workspace' }}</p>
+                <p class="text-[0.6875rem] text-muted">{{ $role?->label() ?? 'Menunggu konteks' }}</p>
             </div>
         </div>
+
+        @if ($workspaces->count() > 1)
+            <details class="group mt-3 border-t border-line/80 pt-2.5">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 py-1 text-[0.6875rem] font-semibold text-ink-soft transition hover:text-brand">
+                    Ganti workspace
+                    <x-icon name="chevron-down" class="size-3.5 transition group-open:rotate-180" />
+                </summary>
+
+                <div class="mt-1.5 space-y-1">
+                    @foreach ($workspaces as $item)
+                        @if ($item->getKey() !== $workspace?->getKey())
+                            <form method="POST" action="{{ route('workspaces.switch', $item) }}">
+                                @csrf
+
+                                <button
+                                    type="submit"
+                                    class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-ink-soft transition hover:bg-surface hover:text-ink"
+                                >
+                                    <span class="truncate">{{ $item->name }}</span>
+                                    <span class="shrink-0 text-[0.625rem] text-muted">
+                                        {{ \App\Enums\WorkspaceRole::tryFrom($item->pivot->role)?->label() }}
+                                    </span>
+                                </button>
+                            </form>
+                        @endif
+                    @endforeach
+                </div>
+            </details>
+        @endif
     </div>
 
     <nav class="flex-1 space-y-5" x-on:click="$store.ui.closeSidebar()" aria-label="Navigasi utama">
@@ -65,12 +98,12 @@
                         <x-nav-link
                             :href="route($item['route'])"
                             :icon="$item['icon']"
-                            :active="request()->routeIs($item['route'])"
+                            :active="$item['active']"
                         >
                             {{ $item['label'] }}
                         </x-nav-link>
                     @else
-                        <x-nav-link :icon="$item['icon']" locked>
+                        <x-nav-link :icon="$item['icon']" :badge="$item['badge']" locked>
                             {{ $item['label'] }}
                         </x-nav-link>
                     @endif
@@ -82,11 +115,11 @@
     <div class="rounded-2xl border border-line bg-surface p-3.5">
         <div class="flex items-center gap-2">
             <span class="size-2 rounded-full bg-success"></span>
-            <p class="text-xs font-semibold text-ink">Fase 1 — Fondasi</p>
+            <p class="text-xs font-semibold text-ink">Fase 2 — Aktif</p>
         </div>
 
         <p class="mt-1.5 text-[0.6875rem] leading-relaxed text-muted">
-            Struktur aplikasi, database, dan design system. Modul bisnis menyusul setelah pengujian fase ini lolos.
+            Login, verifikasi email, workspace otomatis, dan isolasi data antar workspace sudah berjalan.
         </p>
 
         <a href="{{ route('design-system') }}" class="mt-2.5 inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-brand hover:underline">
@@ -94,4 +127,32 @@
             <x-icon name="arrow-right" class="size-3" />
         </a>
     </div>
+
+    @if ($user)
+        <div class="rounded-2xl border border-line bg-surface p-3.5">
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">
+                    {{ collect(explode(' ', $user->name))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}
+                </span>
+
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-xs font-semibold text-ink">{{ $user->name }}</p>
+                    <p class="truncate text-[0.6875rem] text-muted">{{ $user->email }}</p>
+                </div>
+            </div>
+
+            <div class="mt-3 flex items-center justify-between gap-2 border-t border-line/80 pt-2.5">
+                <x-badge variant="brand">{{ $role?->label() ?? 'Anggota' }}</x-badge>
+
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+
+                    <button type="submit" class="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-muted transition hover:text-danger">
+                        <x-icon name="logout" class="size-3.5" />
+                        Keluar
+                    </button>
+                </form>
+            </div>
+        </div>
+    @endif
 </div>

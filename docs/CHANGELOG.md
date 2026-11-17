@@ -5,7 +5,62 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
-Belum ada perubahan setelah Fase 1.
+Belum ada perubahan setelah Fase 2.
+
+## [0.2.0] — 2026-11-16
+
+### Added
+
+- Registrasi akun dengan pembuatan workspace dan membership owner secara transaksional.
+- Login dengan rate limit 5 percobaan per menit, opsi "ingat saya", dan logout yang
+  menginvalidasi sesi.
+- Verifikasi email wajib (`MustVerifyEmail` + middleware `verified`) dengan signed URL dan
+  pengiriman ulang.
+- Lupa kata sandi dan reset kata sandi memakai password broker Laravel.
+- Kebijakan kata sandi default: minimal 8 karakter, mengandung huruf dan angka.
+- Tabel `workspaces`, pivot `workspace_user`, kolom `users.current_workspace_id`, dan tabel
+  `customers` beserta factory.
+- Enum `WorkspaceRole` (`owner`, `admin`, `member`) dan action `ProvisionUserWorkspace`.
+- `WorkspaceContext` scoped dan middleware `ResolveWorkspaceContext` dengan urutan resolusi
+  sesi → kolom user → keanggotaan tertua → provisioning otomatis.
+- Perpindahan workspace dengan otorisasi keanggotaan.
+- Global scope `WorkspaceScope` yang fail-closed pada model `Customer`.
+- Policy `WorkspacePolicy` dan `CustomerPolicy` beserta matriks peran.
+- CRUD pelanggan dengan pagination, validasi unique per workspace, dan otorisasi hapus.
+- Halaman auth Indonesia: login, register, lupa sandi, reset sandi, verifikasi email.
+- Dashboard workspace dan halaman pelanggan yang responsif, light/dark, serta sadar workspace.
+- Berkas locale Indonesia untuk autentikasi, password, dan validasi.
+- Test registrasi, login, logout, rate limit, verifikasi email, reset sandi, konteks workspace,
+  perpindahan workspace, CRUD pelanggan, policy, dan isolasi tenant.
+- Dokumentasi Fase 2 pada README, arsitektur, database, keamanan, pengembangan, progres, dan
+  changelog.
+
+### Changed
+
+- `/` kini memerlukan login dan verifikasi email; halaman menampilkan workspace aktif, pelanggan,
+  anggota, peran, dan kesehatan platform.
+- `/design` kini berada di balik autentikasi dan verifikasi email.
+- Sidebar menampilkan workspace aktif, peran, pemilih workspace, dan aksi logout.
+- Layout aplikasi menampilkan status verifikasi dan identitas pengguna.
+- Dashboard tidak lagi berupa ringkasan fondasi publik; data berasal dari workspace aktif.
+
+### Security
+
+- Isolasi tenant berlapis: global scope fail-closed, policy, route model binding `404`, dan
+  unique constraint per workspace.
+- Akses lintas workspace untuk baca, ubah, dan hapus ditolak dan diuji.
+- Workspace dari sesi/kolom user hanya dipakai jika pengguna masih anggota.
+- Verifikasi email memakai signed URL dan pencocokan hash email.
+- Semua form memakai CSRF; sesi diregenerasi setelah login dan diinvalidasi saat logout.
+- Validasi pelanggan tidak menerima `workspace_id` dari input pengguna.
+
+### Fixed
+
+- Relasi `User::workspaces()` dan `Workspace::members()` memakai pivot `workspace_user` secara
+  eksplisit agar sesuai migrasi.
+- Middleware `workspace` diprioritaskan sebelum `SubstituteBindings` agar implicit route model
+  binding berjalan di dalam konteks tenant.
+- `created_by` pelanggan diisi server dan tidak lagi hilang karena mass-assignment.
 
 ## [0.1.0] — 2026-11-16
 
