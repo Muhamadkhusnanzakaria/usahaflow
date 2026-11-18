@@ -122,7 +122,7 @@ D:\tools\php84\php.exe artisan test --compact --filter=test_cross_workspace_upda
 Test memakai database `usahaflow_test` dan `RefreshDatabase`. Jangan mengubah `phpunit.xml`
 menunjuk ke database pengembangan.
 
-Cakupan Fase 3:
+Cakupan Fase 2–4:
 
 | File | Fokus |
 | --- | --- |
@@ -136,8 +136,14 @@ Cakupan Fase 3:
 | `ClientManagementTest` | CRUD klien, pencarian, filter tipe, detail, validasi, unique per workspace |
 | `ClientArchiveTest` | arsip, pulihkan, tab arsip, pencarian di arsip, peran member |
 | `ClientIsolationTest` | bukti akses lintas workspace ditolak (`404`) untuk detail/ubah/hapus/archive/restore |
+| `ProjectManagementTest` | CRUD proyek, validasi tanggal & klien, pencarian, filter status/klien, progres, soft delete |
+| `TaskManagementTest` | CRUD tugas, penugasan anggota, tenggat ≤ proyek, status cepat, filter, soft delete |
+| `ProjectIsolationTest` | akses proyek lintas workspace ditolak (`404`), scope fail-closed, daftar & dashboard |
+| `TaskIsolationTest` | akses tugas lintas workspace ditolak (`404`), proyek asing, scope fail-closed |
 | `Policies/WorkspacePolicyTest` | matriks peran workspace |
 | `Policies/ClientPolicyTest` | matriks peran klien dan konteks kosong |
+| `Policies/ProjectPolicyTest` | matriks peran proyek dan konteks kosong |
+| `Policies/TaskPolicyTest` | matriks peran tugas dan konteks kosong |
 
 Menambah test:
 
@@ -167,11 +173,17 @@ Pola arsip yang dipakai modul klien dan menjadi acuan modul berikutnya: **arsip 
 kolom `status`** (`active` ⇄ `archived`) sehingga data dan riwayat tetap utuh, sedangkan
 **penghapusan memakai `SoftDeletes`** dan dibatasi peran owner/admin. Jangan mencampur keduanya:
 archive tidak boleh mengisi `deleted_at`, dan restore tidak boleh dipakai untuk memulihkan baris
-yang soft-deleted.
+yang soft-deleted. Untuk proyek, tidak ada arsip terpisah: status `on_hold` dan `cancelled`
+menggantikannya, dan `progress` tidak pernah disimpan sebagai kolom — selalu dihitung dari
+proporsi tugas berstatus `done`.
 
 Catatan penting: middleware `workspace` diprioritaskan sebelum `SubstituteBindings` di
 `bootstrap/app.php`. Jika urutan ini diubah, implicit route model binding akan berjalan sebelum
 konteks tersedia dan scope fail-closed menolak record yang sah.
+
+Catatan factory: `TaskFactory` otomatis menyelaraskan `workspace_id` tugas dengan workspace
+proyeknya (dibaca lewat `withoutGlobalScopes()`), sehingga factory aman dipakai tanpa konteks
+workspace aktif.
 
 ## 8. Gaya kode
 

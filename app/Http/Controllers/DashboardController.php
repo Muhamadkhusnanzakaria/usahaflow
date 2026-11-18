@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProjectStatus;
+use App\Enums\TaskStatus;
 use App\Models\Client;
+use App\Models\Project;
+use App\Models\Task;
 use App\Support\SystemStatus;
 use App\Support\WorkspaceContext;
 use Illuminate\View\View;
@@ -27,6 +31,18 @@ class DashboardController extends Controller
             'membersCount' => $workspace->members()->count(),
             'clientsCount' => Client::query()->count(),
             'recentClients' => Client::query()->latest('id')->limit(5)->get(),
+            'projectsCount' => Project::query()->count(),
+            'activeProjectsCount' => Project::query()->where('status', ProjectStatus::Active)->count(),
+            'overdueTasksCount' => Task::query()
+                ->where('status', '!=', TaskStatus::Done->value)
+                ->whereDate('due_date', '<', now())
+                ->count(),
+            'recentProjects' => Project::query()
+                ->with('client')
+                ->withCount(['tasks', 'tasks as tasks_done_count' => fn ($query) => $query->where('status', TaskStatus::Done)])
+                ->latest('id')
+                ->limit(4)
+                ->get(),
             'status' => $status,
             'checklist' => $systemStatus->checklist($status),
         ]);

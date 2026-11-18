@@ -14,7 +14,7 @@
             <div class="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-2xl">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-badge variant="brand" dot>Fase 3 · Workspace aktif</x-badge>
+                        <x-badge variant="brand" dot>Fase 4 · Workspace aktif</x-badge>
                         <x-badge variant="outline" icon="shield">{{ $role?->label() ?? 'Anggota' }}</x-badge>
                     </div>
 
@@ -24,16 +24,20 @@
 
                     <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
                         Anda bekerja di <span class="font-semibold text-ink">{{ $workspace->name }}</span>.
-                        Kelola klien dan pantau kesehatan platform dari satu ruang kerja yang terisolasi.
+                        Kelola klien, proyek, dan tugas dari satu ruang kerja yang terisolasi.
                     </p>
 
                     <div class="mt-6 flex flex-wrap items-center gap-2.5">
-                        <x-button :href="route('clients.create')" icon="plus">
+                        <x-button :href="route('projects.create')" icon="plus">
+                            Tambah proyek
+                        </x-button>
+
+                        <x-button :href="route('clients.create')" variant="secondary" icon="users">
                             Tambah klien
                         </x-button>
 
-                        <x-button :href="route('clients.index')" variant="secondary" icon="users">
-                            Lihat semua klien
+                        <x-button :href="route('projects.index')" variant="ghost" icon="arrow-right" icon-position="right">
+                            Lihat semua proyek
                         </x-button>
                     </div>
                 </div>
@@ -70,19 +74,27 @@
         {{-- Workspace metrics --}}
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan workspace">
             <x-stat-card
-                label="Klien"
-                :value="$clientsCount"
-                hint="Total klien di workspace ini"
-                icon="users"
+                label="Proyek"
+                :value="$projectsCount"
+                :hint="$activeProjectsCount.' proyek sedang berjalan'"
+                icon="folder"
                 tone="brand"
             />
 
             <x-stat-card
-                label="Anggota"
-                :value="$membersCount"
-                hint="Termasuk pemilik workspace"
-                icon="user"
+                label="Klien"
+                :value="$clientsCount"
+                hint="Total klien di workspace ini"
+                icon="users"
                 tone="accent"
+            />
+
+            <x-stat-card
+                label="Tugas lewat tenggat"
+                :value="$overdueTasksCount"
+                hint="Belum selesai dan melewati due date"
+                icon="clock"
+                :tone="$overdueTasksCount > 0 ? 'warning' : 'success'"
             />
 
             <x-stat-card
@@ -91,14 +103,6 @@
                 hint="Menentukan kewenangan Anda"
                 icon="shield"
                 tone="neutral"
-            />
-
-            <x-stat-card
-                label="Status akun"
-                :value="auth()->user()->hasVerifiedEmail() ? 'Terverifikasi' : 'Belum verifikasi'"
-                :hint="auth()->user()->hasVerifiedEmail() ? 'Email aktif dan terlindungi' : 'Verifikasi email untuk keamanan'"
-                icon="check-circle"
-                :tone="auth()->user()->hasVerifiedEmail() ? 'success' : 'warning'"
             />
         </section>
 
@@ -193,6 +197,68 @@
                 </div>
             </x-card>
         </div>
+
+        {{-- Projects --}}
+        <x-card
+            title="Proyek terbaru"
+            description="Proyek paling baru di workspace ini beserta progres terhitung dari tugas selesai."
+        >
+            <x-slot:header>
+                <x-button :href="route('projects.index')" variant="ghost" size="sm" icon="arrow-right" icon-position="right">
+                    Semua
+                </x-button>
+            </x-slot:header>
+
+            @if ($recentProjects->isEmpty())
+                <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-muted/40 px-5 py-8 text-center">
+                    <span class="inline-flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                        <x-icon name="folder" class="size-5" />
+                    </span>
+
+                    <p class="mt-3 text-sm font-semibold text-ink">Belum ada proyek</p>
+                    <p class="mt-1 max-w-xs text-xs leading-relaxed text-muted">
+                        Buat proyek pertama untuk mulai mengelola tugas tim di workspace ini.
+                    </p>
+
+                    <x-button :href="route('projects.create')" size="sm" class="mt-4" icon="plus">
+                        Tambah proyek
+                    </x-button>
+                </div>
+            @else
+                <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    @foreach ($recentProjects as $project)
+                        @php
+                            $percent = $project->tasks_count > 0
+                                ? (int) floor(($project->tasks_done_count / $project->tasks_count) * 100)
+                                : 0;
+                        @endphp
+
+                        <li class="rounded-xl border border-line bg-surface-muted/40 p-3.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-ink">
+                                        <a href="{{ route('projects.show', $project) }}" class="transition hover:text-brand">
+                                            {{ $project->name }}
+                                        </a>
+                                    </p>
+                                    <p class="truncate text-[0.6875rem] text-muted">{{ $project->client?->name ?? 'Tanpa klien' }}</p>
+                                </div>
+
+                                <x-badge :variant="$project->status->tone()">{{ $project->status->label() }}</x-badge>
+                            </div>
+
+                            <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-line/80">
+                                <div class="h-full rounded-full bg-brand transition-all" style="width: {{ $percent }}%"></div>
+                            </div>
+
+                            <p class="mt-1.5 text-[0.6875rem] text-muted">
+                                {{ $percent }}% · {{ $project->tasks_done_count }}/{{ $project->tasks_count }} tugas selesai
+                            </p>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-card>
 
         {{-- Platform health --}}
         <x-card

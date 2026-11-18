@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreTaskRequest;
+use App\Http\Requests\UpdateTaskRequest;
+use App\Http\Requests\UpdateTaskStatusRequest;
+use App\Models\Project;
+use App\Models\Task;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+class TaskController extends Controller
+{
+    /**
+     * Show the form for creating a task inside a project.
+     */
+    public function create(Project $project): View
+    {
+        Gate::authorize('view', $project);
+        Gate::authorize('create', Task::class);
+
+        $members = $project->workspace->members()->orderBy('users.name')->get();
+
+        return view('pages.tasks.create', [
+            'project' => $project,
+            'members' => $members,
+        ]);
+    }
+
+    /**
+     * Store a task in the given project of the active workspace.
+     */
+    public function store(StoreTaskRequest $request, Project $project): RedirectResponse
+    {
+        $task = $project->tasks()->create([
+            ...$request->validated(),
+            'workspace_id' => $project->workspace_id,
+            'created_by' => $request->user()->getKey(),
+        ]);
+
+        return redirect()
+            ->route('projects.show', $project)
+            ->with('status', 'Tugas '.$task->title.' berhasil ditambahkan.');
+    }
+
+    /**
+     * Show the form for editing a task.
+     */
+    public function edit(Task $task): View
+    {
+        Gate::authorize('update', $task);
+
+        $members = $task->project->workspace->members()->orderBy('users.name')->get();
+
+        return view('pages.tasks.edit', [
+            'task' => $task->load('project'),
+            'members' => $members,
+        ]);
+    }
+
+    /**
+     * Update a task in the active workspace.
+     */
+    public function update(UpdateTaskRequest $request, Task $task): RedirectResponse
+    {
+        $task->update($request->validated());
+
+        return redirect()
+            ->route('projects.show', $task->project)
+            ->with('status', 'Tugas '.$task->title.' berhasil diperbarui.');
+    }
+
+    /**
+     * Quick status update for a task from the project detail page.
+     */
+    public function updateStatus(UpdateTaskStatusRequest $request, Task $task): RedirectResponse
+    {
+        $task->update($request->validated());
+
+        return redirect()
+            ->route('projects.show', $task->project)
+            ->with('status', 'Status tugas '.$task->title.' berhasil diperbarui.');
+    }
+
+    /**
+     * Soft delete a task and keep the row recoverable.
+     */
+    public function destroy(Task $task): RedirectResponse
+    {
+        Gate::authorize('delete', $task);
+
+        $title = $task->title;
+        $project = $task->project;
+        $task->delete();
+
+        return redirect()
+            ->route('projects.show', $project)
+            ->with('status', 'Tugas '.$title.' berhasil dihapus.');
+    }
+}

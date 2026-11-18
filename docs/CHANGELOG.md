@@ -5,7 +5,62 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
-Belum ada perubahan setelah Fase 3.
+Belum ada perubahan setelah Fase 4.
+
+## [0.4.0] — 2026-11-18
+
+### Added
+
+- Modul manajemen proyek: daftar dengan pagination dan pencarian (`nama`, `deskripsi`), filter
+  status dan klien, halaman detail dengan ringkasan tanggal, ringkasan tugas, daftar tugas, dan
+  progres terhitung.
+- Enum `ProjectStatus` (`planning`, `active`, `on_hold`, `completed`, `cancelled`) dengan label
+  Indonesia. Tidak ada arsip terpisah untuk proyek; status `on_hold`/`cancelled` menggantikannya.
+- Tabel `projects`: `workspace_id`, `client_id` (nullable, wajib satu workspace dengan proyek),
+  `name`, `description`, `status`, `start_date`, `deadline`, `created_by`, `softDeletes`, indeks
+  `(workspace_id, status)` dan `(workspace_id, client_id)`.
+- Modul manajemen tugas: tambah/ubah/hapus tugas dari halaman detail proyek, perubahan status
+  cepat dari daftar tugas, filter `?task_status=`, `?priority=`, dan `?assignee_id=`.
+- Enum `TaskStatus` (`todo`, `in_progress`, `review`, `done`) dan `TaskPriority` (`low`,
+  `medium`, `high`, `urgent`) dengan label Indonesia.
+- Tabel `tasks`: `workspace_id` (mengikuti proyek), `project_id`, `title`, `description`,
+  `status`, `priority`, `assignee_id` (wajib anggota workspace), `due_date`, `created_by`,
+  `softDeletes`, dan indeks `(workspace_id, status)`, `(workspace_id, priority)`,
+  `(workspace_id, assignee_id)`.
+- Progres proyek dihitung dinamis dari proporsi tugas berstatus `done`
+  (`Project::progressPercent()`); tidak ada kolom `progress` di database, dan tugas yang
+  dihapus tidak lagi dihitung.
+- Halaman form tambah/ubah proyek dan tugas dengan validasi antar-tabel: `deadline` proyek tidak
+  boleh mendahului `start_date`, dan `due_date` tugas tidak boleh melewati `deadline` proyek.
+- Dashboard menampilkan kartu statistik proyek, penghitung tugas lewat tenggat, daftar proyek
+  terbaru dengan progres nyata, dan aksi cepat.
+- Policy `ProjectPolicy` dan `TaskPolicy`; penghapusan proyek dibatasi owner/admin
+  (`WorkspaceRole::canDeleteProjects()`), penghapusan tugas dibolehkan untuk semua anggota.
+- Test proyek & tugas: manajemen (CRUD, validasi tanggal, klien/penanggung jawab satu workspace,
+  pencarian, filter, progres, soft delete), isolasi tenant (detail/edit/update/delete/form →
+  `404`, scope fail-closed, proyek asing), dan matriks policy.
+
+### Changed
+
+- Route baru: resource `projects`, `projects/{project}/tasks/create|store`, serta
+  `tasks/{task}/edit|status|update|destroy` di dalam grup `auth`, `verified`, `workspace`.
+- Sidebar menambahkan menu "Proyek"; penanda fase dan footer diperbarui ke Fase 4.
+- Factory `ProjectFactory::forClient()` dan `TaskFactory` selaras dengan global scope sehingga
+  aman dipakai tanpa konteks workspace aktif.
+- Dokumentasi (README, arsitektur, database, keamanan, pengembangan, progres) disesuaikan untuk
+  Fase 4.
+
+### Security
+
+- Isolasi tenant diperluas ke proyek dan tugas: akses lintas workspace untuk baca, ubah, hapus,
+  dan membuat tugas di proyek asing menghasilkan `404` dan diuji.
+- `workspace_id`, `created_by`, dan status awal proyek/tugas ditentukan server, tidak pernah
+  dari input.
+- Validasi `client_id`, `assignee_id`, dan proyek tujuan tugas selalu menyertakan klausa
+  `workspace_id` eksplisit (bukan `Rule::exists()` polos yang melewati global scope), sehingga
+  referensi lintas workspace ditolak.
+- Penghapusan proyek hanya untuk owner/admin dengan soft delete; tugas juga soft delete dan
+  tetap dapat dipulihkan dari database.
 
 ## [0.3.0] — 2026-11-17
 

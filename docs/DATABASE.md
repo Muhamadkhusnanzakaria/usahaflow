@@ -29,8 +29,9 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Fase 3 memiliki **13 tabel dan 8 migrasi**: 9 tabel bawaan Laravel dan 4 tabel/kolom domain
-(3 dari Fase 2 ditambah evolusi `customers` → `clients` pada Fase 3).
+Fase 4 memiliki **14 tabel dan 10 migrasi**: 9 tabel bawaan Laravel dan 5 tabel/kolom domain
+(3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, serta `projects` dan `tasks`
+dari Fase 4).
 
 ### Tabel bawaan Laravel
 
@@ -122,6 +123,69 @@ Catatan perilaku:
 - Unique email per workspace tetap berlaku untuk klien arsip dan soft-deleted karena berada di
   level database; ini keputusan sadar untuk mencegah duplikasi pada riwayat transaksi masa depan.
 
+### Tabel domain Fase 4
+
+#### `projects`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `client_id` | bigint unsigned, nullable | FK `clients.id`, `nullOnDelete`; wajib satu workspace dengan proyek (divalidasi di Form Request) |
+| `name` | varchar(120) | wajib |
+| `description` | text, nullable | |
+| `status` | varchar(20), default `planning` | `planning`, `active`, `on_hold`, `completed`, `cancelled` (enum `ProjectStatus`) |
+| `start_date` | date, nullable | tidak boleh melewati `deadline` |
+| `deadline` | date, nullable | |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+| `deleted_at` | timestamp, nullable | soft delete Laravel |
+
+Indeks:
+
+- `index (workspace_id, status)` — mempercepat filter status.
+- `index (workspace_id, client_id)` — mempercepat filter klien.
+
+Catatan perilaku:
+
+- **Tidak ada kolom `progress`.** Progres selalu dihitung dari proporsi tugas berstatus `done`
+  melalui `Project::progressPercent()`; query hanya melewati scope workspace, scope soft delete
+  tetap aktif sehingga tugas yang dihapus tidak lagi dihitung.
+- **Delete** melakukan soft delete dan dibatasi peran owner/admin
+  (`WorkspaceRole::canDeleteProjects()`). Status `on_hold`/`cancelled` dipakai sebagai
+  pengganti arsip.
+
+#### `tasks`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete; mengikuti workspace proyeknya |
+| `project_id` | bigint unsigned | FK `projects.id`, cascade delete |
+| `title` | varchar(120) | wajib |
+| `description` | text, nullable | |
+| `status` | varchar(20), default `todo` | `todo`, `in_progress`, `review`, `done` (enum `TaskStatus`) |
+| `priority` | varchar(20), default `medium` | `low`, `medium`, `high`, `urgent` (enum `TaskPriority`) |
+| `assignee_id` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete`; wajib anggota workspace |
+| `due_date` | date, nullable | tidak boleh melewati `projects.deadline` bila keduanya terisi |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+| `deleted_at` | timestamp, nullable | soft delete Laravel |
+
+Indeks:
+
+- `index (workspace_id, status)` — mempercepat filter status.
+- `index (workspace_id, priority)` — mempercepat filter prioritas.
+- `index (workspace_id, assignee_id)` — mempercepat filter penanggung jawab.
+
+Catatan perilaku:
+
+- `workspace_id` tugas selalu mengikuti workspace proyeknya; Form Request tidak menerima nilai
+  ini dari input.
+- **Delete** melakukan soft delete dan dibolehkan untuk semua anggota workspace.
+- Task memakai global scope `WorkspaceScope` fail-closed dan SoftDeletes, pola yang sama dengan
+  `Client` dan `Project`.
+
 ### Ringkasan migrasi
 
 | Migrasi | Isi |
@@ -134,6 +198,8 @@ Catatan perilaku:
 | `2026_11_16_011457_add_current_workspace_id_to_users_table` | kolom workspace aktif |
 | `2026_11_16_011458_create_customers_table` | `customers` |
 | `2026_11_17_000001_rename_customers_to_clients` | rename `customers` → `clients`, kolom klien baru, `softDeletes`, indeks komposit |
+| `2026_11_17_100001_create_projects_table` | `projects` + FK klien/pengguna, indeks `(workspace_id,status)` dan `(workspace_id,client_id)` |
+| `2026_11_17_100002_create_tasks_table` | `tasks` + FK proyek/penanggung jawab, indeks `(workspace_id,status)`, `(workspace_id,priority)`, `(workspace_id,assignee_id)` |
 
 ## 3. Konvensi skema
 

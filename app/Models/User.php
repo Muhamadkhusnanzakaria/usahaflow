@@ -47,6 +47,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsTo(Workspace::class, 'current_workspace_id');
     }
 
+    /**
+     * @return HasMany<Task, $this>
+     */
+    public function assignedTasks(): HasMany
+    {
+        return $this->hasMany(Task::class, 'assignee_id');
+    }
+
     public function membershipFor(Workspace $workspace): ?WorkspaceRole
     {
         $role = $this->workspaces()

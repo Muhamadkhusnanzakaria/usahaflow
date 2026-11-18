@@ -1,6 +1,6 @@
 # Arsitektur UsahaFlow
 
-Dokumen ini menjelaskan bentuk sistem setelah Fase 3, keputusan yang sudah ditetapkan, dan batas
+Dokumen ini menjelaskan bentuk sistem setelah Fase 4, keputusan yang sudah ditetapkan, dan batas
 yang harus dijaga saat modul bisnis ditambahkan.
 
 ## 1. Tujuan dan batasan
@@ -11,8 +11,9 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
 - Satu database MySQL bersama, bukan database per tenant.
 - Server-rendered Blade + Tailwind CSS + Alpine.js; tanpa SPA React/Vue.
 - Isolasi data ditegakkan di lapisan aplikasi (scope, policy, validasi), bukan di lapisan infra.
-- Fase 2 mencakup identitas dan workspace; Fase 3 menambahkan modul klien sebagai bukti isolasi
-  tenant pada resource bisnis. Modul penjualan, keuangan, dan inventori belum ada.
+- Fase 2 mencakup identitas dan workspace; Fase 3 menambahkan modul klien; Fase 4 menambahkan
+  modul proyek dan tugas sebagai bukti isolasi tenant yang dapat direplikasi. Modul penjualan,
+  keuangan, dan inventori belum ada.
 
 ## 2. Gaya arsitektur
 
@@ -21,10 +22,10 @@ melalui namespace, folder, dan kontrak internal. Tujuannya mendapatkan kesederha
 monolith tanpa mencampur logika penjualan, keuangan, dan inventori dalam satu lapisan global.
 
 **Shared schema multi-tenancy**: semua tenant memakai skema yang sama. Setiap tabel domain wajib
-memiliki `workspace_id`. Fase 2–3 menerapkan tiga lapis pertahanan:
+memiliki `workspace_id`. Fase 2–4 menerapkan tiga lapis pertahanan:
 
-1. **Global scope** Eloquent pada `Client` yang menyaring `workspace_id` dan menutup query
-   (`1 = 0`) bila tidak ada workspace aktif.
+1. **Global scope** Eloquent pada `Client`, `Project`, dan `Task` yang menyaring `workspace_id`
+   dan menutup query (`1 = 0`) bila tidak ada workspace aktif.
 2. **Policy** yang memeriksa keanggotaan, kecocokan workspace, dan peran untuk setiap aksi.
 3. **Route model binding + validasi** yang berjalan setelah konteks workspace tersedia, serta
    unique constraint yang menyertakan `workspace_id`.
@@ -41,10 +42,11 @@ Browser
 Laravel 13 (PHP 8.4)
   ├── Routing web          routes/web.php
   ├── Middleware auth       login, verified, workspace
-  ├── Controllers           Auth/*, Dashboard, Client, WorkspaceSwitch
+  ├── Controllers           Auth/*, Dashboard, Client, Project, Task, WorkspaceSwitch
   ├── Actions               ProvisionUserWorkspace
-  ├── Enums                 WorkspaceRole, ClientType, ClientStatus
-  ├── Policies              WorkspacePolicy, ClientPolicy
+  ├── Enums                 WorkspaceRole, ClientType, ClientStatus,
+  │                         ProjectStatus, TaskStatus, TaskPriority
+  ├── Policies              WorkspacePolicy, ClientPolicy, ProjectPolicy, TaskPolicy
   ├── Support               WorkspaceContext, SystemStatus
   ├── Blade components      resources/views
   └── Eloquent             MySQL 8.4 (schema usahaflow)
@@ -60,20 +62,23 @@ untuk session, cache, dan queue. Email lokal memakai driver `log`; test memakai 
 ```text
 app/
   Actions/ProvisionUserWorkspace.php   # buat workspace + membership owner
-  Enums/                               # WorkspaceRole, ClientType, ClientStatus
+  Enums/                               # WorkspaceRole, ClientType, ClientStatus,
+                                       # ProjectStatus, TaskStatus, TaskPriority
   Http/
     Controllers/
       Auth/                            # registrasi, login, verifikasi, reset sandi
       ClientController.php             # index/show/create/store/edit/update/archive/restore/destroy
-      DashboardController.php
+      ProjectController.php            # index/show/create/store/edit/update/destroy
+      TaskController.php               # create/store/edit/update/updateStatus/destroy
+      DashboardController.php          # kartu statistik, proyek & tugas terbaru
       WorkspaceSwitchController.php
     Middleware/ResolveWorkspaceContext.php
-    Requests/                          # RegisterRequest, LoginRequest, client requests
+    Requests/                          # RegisterRequest, LoginRequest, client/project/task requests
   Models/
-    User.php, Workspace.php, Client.php
+    User.php, Workspace.php, Client.php, Project.php, Task.php
     Scopes/WorkspaceScope.php
   Policies/
-    WorkspacePolicy.php, ClientPolicy.php
+    WorkspacePolicy.php, ClientPolicy.php, ProjectPolicy.php, TaskPolicy.php
   Providers/AppServiceProvider.php     # policy, password default, scoped context
   Support/
     SystemStatus.php, WorkspaceContext.php
@@ -84,10 +89,10 @@ resources/
     auth/                              # login, register, forgot/reset, verify
     components/                        # komponen UI anonim
     components/layouts/                # layout guest dan app
-    pages/                             # dashboard, clients (index/show/create/edit), design system
+    pages/                             # dashboard, clients, projects, tasks, design system
 routes/web.php
-database/migrations/                   # 8 migrasi (3 bawaan + 4 Fase 2 + 1 Fase 3)
-tests/Feature/                         # 77 test termasuk isolasi tenant
+database/migrations/                   # 10 migrasi (3 bawaan + 4 Fase 2 + 1 Fase 3 + 2 Fase 4)
+tests/Feature/                         # 138 test termasuk isolasi tenant
 ```
 
 Rencana penambahan saat modul bisnis dibangun (belum dibuat):
@@ -151,34 +156,46 @@ Perpindahan workspace: `POST /workspaces/{workspace}/switch` memeriksa policy `s
 
 ## 7. Isolasi tenant
 
-`Client` memiliki global scope `WorkspaceScope`:
+`Client`, `Project`, dan `Task` memiliki global scope `WorkspaceScope`:
 
-- Dengan konteks: `where clients.workspace_id = <workspace aktif>`.
+- Dengan konteks: `where <tabel>.workspace_id = <workspace aktif>`.
 - Tanpa konteks: `where 1 = 0` (fail-closed, bukan menampilkan semua data).
 
-`ClientPolicy` menambahkan:
+`ClientPolicy`, `ProjectPolicy`, dan `TaskPolicy` menambahkan:
 
 | Aksi | Syarat |
 | --- | --- |
 | `viewAny`, `create` | Workspace aktif ada dan user adalah anggotanya |
-| `view`, `update`, `archive`, `restore` | `client.workspace_id` sama dengan workspace aktif dan user anggota |
-| `delete` | Syarat di atas + peran owner/admin |
+| `view`, `update` | record `workspace_id` sama dengan workspace aktif dan user anggota |
+| `delete` proyek | Syarat di atas + peran owner/admin |
+| `delete` tugas | Syarat di atas (semua anggota) |
 
 Route model binding berjalan di dalam scope, sehingga ID milik workspace lain menghasilkan `404`
 sebelum policy dijalankan. Ini mencegah kebocoran keberadaan record (IDOR). Validasi unique email
 klien juga dibatasi `workspace_id`, sehingga email yang sama boleh ada di workspace berbeda.
 
-Model `Client` memakai `SoftDeletes`; archive/restore hanyalah perubahan kolom `status`
-(`archived`/`active`) sehingga data dan riwayatnya tidak pernah hilang permanen. Penghapusan
-(`destroy`) melakukan soft delete dan terbatas pada owner/admin.
+Model `Client`, `Project`, dan `Task` memakai `SoftDeletes`. Untuk klien, archive/restore hanyalah
+perubahan kolom `status` (`archived`/`active`) sehingga data dan riwayatnya tidak pernah hilang
+permanen; untuk proyek, status `on_hold`/`cancelled` menggantikan arsip. Penghapusan proyek
+(`destroy`) melakukan soft delete dan terbatas pada owner/admin; penghapusan tugas dibolehkan
+untuk semua anggota.
+
+Relasi tugas terikat proyek: membuat tugas di proyek workspace lain menghasilkan `404`, dan
+`Task` selalu mewarisi `workspace_id` dari proyeknya (ditentukan server, bukan input). Penanggung
+jawab tugas wajib anggota workspace (`exists` divalidasi pada pivot `workspace_user`).
+
+Kolom progres tidak disimpan di database: `Project::progressPercent()` menghitung proporsi tugas
+berstatus `done` melalui query yang hanya melewati scope workspace (`withoutGlobalScope(
+WorkspaceScope::class)`), sedangkan scope soft delete tetap aktif sehingga tugas terhapus tidak
+lagi dihitung. Hasilnya deterministik meskipun konteks workspace tidak tersedia.
 
 ## 8. Peran
 
-| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien |
-| --- | --- | --- | --- | --- | --- | --- |
-| `owner` | Ya | Ya | Ya | Ya | Ya | Ya |
-| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya |
-| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak |
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya |
 
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Fase 2 belum memiliki
 UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
@@ -211,13 +228,14 @@ UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
 | MySQL | Familiar, transaksional, tooling matang | Perlu backup dan migrasi yang disiplin |
 | PHPUnit | Standar Laravel, stabil | Tidak memakai Pest |
 
-## 11. Non-goals Fase 3
+## 11. Non-goals Fase 4
 
 - Undangan anggota, transfer kepemilikan, dan pengelolaan peran lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
 - 2FA, audit log, dan pembatasan sesi per perangkat.
 - Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
+- Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).
 
 Lihat [DATABASE.md](DATABASE.md) untuk skema dan [SECURITY.md](SECURITY.md) untuk kebijakan

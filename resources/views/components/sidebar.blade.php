@@ -10,21 +10,22 @@
             'items' => [
                 ['route' => 'dashboard', 'label' => 'Ringkasan', 'icon' => 'dashboard', 'active' => request()->routeIs('dashboard')],
                 ['route' => 'clients.index', 'label' => 'Klien', 'icon' => 'users', 'active' => request()->routeIs('clients.*')],
+                ['route' => 'projects.index', 'label' => 'Proyek', 'icon' => 'folder', 'active' => request()->routeIs('projects.*') || request()->routeIs('tasks.*') || request()->routeIs('projects.tasks.*')],
             ],
         ],
         [
             'label' => 'Modul bisnis',
             'items' => [
-                ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Fase 4'],
-                ['label' => 'Keuangan', 'icon' => 'zap', 'badge' => 'Fase 4'],
-                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Fase 4'],
+                ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Fase 5'],
+                ['label' => 'Keuangan', 'icon' => 'zap', 'badge' => 'Fase 5'],
+                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Fase 5'],
             ],
         ],
         [
             'label' => 'Sistem',
             'items' => [
                 ['route' => 'design-system', 'label' => 'Design System', 'icon' => 'palette', 'active' => request()->routeIs('design-system')],
-                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Fase 4'],
+                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Fase 5'],
             ],
         ],
     ];
@@ -115,11 +116,11 @@
     <div class="rounded-2xl border border-line bg-surface p-3.5">
         <div class="flex items-center gap-2">
             <span class="size-2 rounded-full bg-success"></span>
-            <p class="text-xs font-semibold text-ink">Fase 3 — Aktif</p>
+            <p class="text-xs font-semibold text-ink">Fase 4 — Aktif</p>
         </div>
 
         <p class="mt-1.5 text-[0.6875rem] leading-relaxed text-muted">
-            Modul klien aktif: CRUD, pencarian, filter, detail, catatan, arsip, dan isolasi data antar workspace.
+            Modul proyek &amp; tugas aktif: CRUD, pencarian, filter, penugasan, progres terhitung, dan isolasi data antar workspace.
         </p>
 
         <a href="{{ route('design-system') }}" class="mt-2.5 inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-brand hover:underline">

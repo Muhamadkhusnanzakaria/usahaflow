@@ -7,6 +7,8 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceSwitchController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +55,18 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
         ->name('clients.archive');
     Route::post('clients/{client}/restore', [ClientController::class, 'restore'])
         ->name('clients.restore');
+
+    Route::resource('projects', ProjectController::class);
+
+    Route::get('projects/{project}/tasks/create', [TaskController::class, 'create'])
+        ->name('projects.tasks.create');
+    Route::post('projects/{project}/tasks', [TaskController::class, 'store'])
+        ->name('projects.tasks.store');
+
+    Route::get('tasks/{task}/edit', [TaskController::class, 'edit'])->name('tasks.edit');
+    Route::patch('tasks/{task}/status', [TaskController::class, 'updateStatus'])->name('tasks.status');
+    Route::patch('tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
+    Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
 
     Route::post('/workspaces/{workspace}/switch', WorkspaceSwitchController::class)
         ->name('workspaces.switch');

@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **17 November 2026**
+Terakhir diperbarui: **18 November 2026**
 
 ## Status fase
 
@@ -9,8 +9,9 @@ Terakhir diperbarui: **17 November 2026**
 | 1 | Fondasi aplikasi, database, design system, pengujian, dokumentasi | **Selesai** |
 | 2 | Autentikasi, verifikasi email, reset sandi, workspace, peran, isolasi tenant | **Selesai** |
 | 3 | Modul manajemen klien (CRUD, pencarian, filter, detail, arsip, isolasi) | **Selesai** |
-| 4 | Penjualan, keuangan, dan inventori | Belum dimulai |
-| 5 | Laporan, audit, integrasi | Belum dimulai |
+| 4 | Modul manajemen proyek & tugas (CRUD, filter, penugasan, progres, isolasi) | **Selesai** |
+| 5 | Penjualan, keuangan, dan inventori | Belum dimulai |
+| 6 | Laporan, audit, integrasi | Belum dimulai |
 
 ## Checklist Fase 1
 
@@ -85,37 +86,66 @@ disentuh, dan semua dokumentasi terdampak diperbarui.
 | Pemeriksaan visual | Desktop 1440 px + mobile 390 px, light/dark, tanpa overflow di semua halaman klien | Selesai |
 | Dokumentasi | README + 6 dokumen diperbarui untuk Fase 3 | Selesai |
 
+## Checklist Fase 4
+
+Modul proyek & tugas disetujui pengguna dengan PRD Fase 4: relasi klien–proyek–tugas yang valid
+satu workspace, penugasan tugas ke anggota workspace, status/prioritas berbasis enum, tenggat
+tervalidasi, progres dihitung dari tugas (bukan angka manual), dan isolasi workspace pada seluruh
+operasi.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Tabel & migrasi | `projects` dan `tasks` (2 migrasi reversibel) dengan FK `client_id`, `project_id`, `assignee_id`, `created_by` + indeks komposit | Selesai |
+| Enum | `ProjectStatus` (5 nilai), `TaskStatus` (4 nilai), `TaskPriority` (4 nilai) dengan label Indonesia | Selesai |
+| Model | `Project` & `Task` dengan SoftDeletes, global scope fail-closed, cast enum, relasi workspace/klien/proyek/penugasan | Selesai |
+| CRUD proyek | Index dengan pagination, detail, create, edit, update, destroy (soft delete) | Selesai |
+| CRUD tugas | Form create per proyek, edit, update, update status cepat, destroy (soft delete) | Selesai |
+| Relasi valid | `client_id` klien wajib satu workspace; `assignee_id` wajib anggota workspace (pivot); tugas hanya di proyek workspace aktif | Selesai |
+| Validasi tenggat | `deadline` ≥ `start_date` proyek; `due_date` tugas ≤ `deadline` proyek bila keduanya terisi | Selesai |
+| Progres dinamis | `Project::progressPercent()` menghitung dari tugas `done`; tanpa kolom `progress`; soft delete tugas mengurangi progres | Selesai |
+| Pencarian & filter | Proyek: `?q=`, `?status=`, `?client_id=`; tugas di detail proyek: `?task_status=`, `?priority=`, `?assignee_id=` | Selesai |
+| `workspace_id` server-side | Tidak pernah dari input; tugas mewarisi workspace proyeknya | Selesai |
+| Policy & peran | `ProjectPolicy`/`TaskPolicy` terdaftar; hapus proyek hanya owner/admin (`canDeleteProjects`), tugas semua anggota | Selesai |
+| Isolasi tenant | Detail, edit, update, delete, daftar, dashboard, form tugas, tambah tugas lintas workspace → `404`; scope fail-closed | Selesai |
+| Dashboard | Kartu statistik proyek, tugas lewat tenggat, proyek terbaru dengan progres nyata | Selesai |
+| UI responsif light/dark | Daftar proyek (kartu/empty state), detail + daftar tugas + filter, form proyek & tugas | Selesai |
+| Integrasi UI | Sidebar "Proyek", penanda fase Fase 4/Fase 5, footer, komponen `progress` | Selesai |
+| Pengujian total | 138 test, 574 assertion, semua lolos | Selesai |
+| Gaya kode | Pint lolos (`--dirty` memperbaiki 4 file) | Selesai |
+| Build asset | `npm run build` berhasil | Selesai |
+| Pemeriksaan visual | Desktop 1440 px + mobile 390 px, light/dark, 25 screenshot, tanpa overflow | Selesai |
+| Dokumentasi | README + 6 dokumen diperbarui untuk Fase 4 | Selesai |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 17 November 2026:
+Dijalankan pada 18 November 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 77 test, 77 passed, 338 assertions, ±9–14 detik
+→ 138 test, 138 passed, 574 assertions, ±16 detik
 
-D:\tools\php84\php.exe vendor\bin\pint --format agent
-→ passed
+D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
+→ fixed 4 file, rerun test tetap hijau
 
 npm run build
-→ built; CSS 94,79 kB, JS 55,50 kB, font lokal di public/build
+→ built; font lokal di public/build
 
 D:\tools\php84\php.exe artisan migrate
-→ 8 migrasi; 13 tabel di database usahaflow
-
-D:\tools\php84\php.exe artisan migrate:rollback --step=1 && artisan migrate
-→ verifikasi reversibilitas migration rename; data baris uji tetap utuh
+→ 10 migrasi; 14 tabel di database usahaflow
 ```
 
 Pemeriksaan visual dilakukan dengan headless Chrome pada lebar 1440 px dan 390 px, tema terang
-dan gelap, untuk halaman daftar klien (aktif, arsip, hasil pencarian+filter, pencarian kosong),
-detail klien aktif, detail klien arsip, tambah klien, dan ubah klien. Tidak ditemukan overflow
-horizontal (`scrollWidth` = `innerWidth`) di seluruh halaman. Data demo yang dipakai untuk
+dan gelap, untuk dashboard (terang/gelap/mobile), daftar proyek (terang/gelap/mobile, filter
+status, pencarian, filter klien), detail proyek (terang/gelap/mobile, filter tugas, filter
+kosong), form tambah/ubah proyek, form tambah tugas, dan form ubah tugas. Tidak ditemukan
+overflow horizontal (`offenders` kosong) di seluruh halaman. Data demo yang dipakai untuk
 pemeriksaan dihapus kembali setelah selesai; screenshot tidak di-commit.
 
 ## Yang belum ada
 
 - Undangan anggota, pengelolaan peran lewat UI, transfer kepemilikan.
 - Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
+- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - 2FA, audit log, pembatasan sesi per perangkat, dan alur perubahan email.
 - Rate limit registrasi dan pembatasan tambahan pada endpoint workspace.
 - CI/CD, remote GitHub, dan environment staging/produksi.
@@ -135,14 +165,14 @@ pemeriksaan dihapus kembali setelah selesai; screenshot tidak di-commit.
 9. **Belum ada remote.** Repository masih lokal di `D:\usahaflow`.
 10. **Email lokal memakai driver `log`.** Jangan menganggap email benar-benar terkirim.
 
-## Langkah berikutnya (Fase 4)
+## Langkah berikutnya (Fase 5)
 
 1. Finalkan matriks peran dan alur undangan anggota.
 2. Rancang tabel `products`, `sales`, `sale_items`, `expenses` dengan `workspace_id` dan indeks
-   komposit, mengikuti pola `clients`.
+   komposit, mengikuti pola `clients` dan `projects`.
 3. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk pola
    arsip berbasis `status` bila relevan.
-4. Bangun UI penjualan/keuangan/inventori yang konsisten dengan design system Fase 1–3.
+4. Bangun UI penjualan/keuangan/inventori yang konsisten dengan design system Fase 1–4.
 5. Tambahkan audit log untuk aksi sensitif dan rate limit registrasi.
 6. Perbarui `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, dan dokumen ini.
 

@@ -3,8 +3,12 @@
 namespace App\Providers;
 
 use App\Models\Client;
+use App\Models\Project;
+use App\Models\Task;
 use App\Models\Workspace;
 use App\Policies\ClientPolicy;
+use App\Policies\ProjectPolicy;
+use App\Policies\TaskPolicy;
 use App\Policies\WorkspacePolicy;
 use App\Support\WorkspaceContext;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::policy(Workspace::class, WorkspacePolicy::class);
         Gate::policy(Client::class, ClientPolicy::class);
+        Gate::policy(Project::class, ProjectPolicy::class);
+        Gate::policy(Task::class, TaskPolicy::class);
 
         PasswordRule::defaults(
             fn (): PasswordRule => PasswordRule::min(8)->letters()->numbers(),
