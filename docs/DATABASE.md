@@ -29,9 +29,10 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Fase 4 memiliki **14 tabel dan 10 migrasi**: 9 tabel bawaan Laravel dan 5 tabel/kolom domain
-(3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, serta `projects` dan `tasks`
-dari Fase 4).
+Fase 5 memiliki **19 tabel dan 15 migrasi**: 9 tabel bawaan Laravel dan 10 tabel/kolom domain
+(3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
+serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari
+Fase 5).
 
 ### Tabel bawaan Laravel
 
@@ -186,6 +187,115 @@ Catatan perilaku:
 - Task memakai global scope `WorkspaceScope` fail-closed dan SoftDeletes, pola yang sama dengan
   `Client` dan `Project`.
 
+### Tabel domain Fase 5
+
+#### `invoices`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `client_id` | bigint unsigned, nullable | FK `clients.id`, `nullOnDelete`; klien tetap tersimpan sebagai snapshot |
+| `invoice_number` | varchar(30) | format `INV/{YYYYMM}/{urutan}`, unik per workspace |
+| `status` | varchar(20), default `draft` | `draft`, `issued`, `partially_paid`, `paid` (enum `InvoiceStatus`) |
+| `issue_date` | date, nullable | diisi saat penerbitan |
+| `due_date` | date, nullable | tidak boleh mendahului `issue_date` saat terbit |
+| `client_name` | varchar(120) | snapshot wajib |
+| `client_email` | varchar(190), nullable | snapshot |
+| `client_phone` | varchar(32), nullable | snapshot |
+| `client_address` | varchar(255), nullable | snapshot |
+| `notes` | text, nullable | catatan pembayaran/instruksi |
+| `subtotal` | decimal(18,2), default 0 | jumlah `invoice_items.line_total` |
+| `tax_rate` | decimal(5,2), default 0 | persen pajak (contoh `11.00`) |
+| `tax_amount` | decimal(18,2), default 0 | `Money::percent(subtotal, tax_rate)` |
+| `total` | decimal(18,2), default 0 | subtotal + pajak |
+| `paid_amount` | decimal(18,2), default 0 | jumlah pembayaran aktif |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+| `deleted_at` | timestamp, nullable | soft delete (hanya draf) |
+
+Indeks dan constraint:
+
+- `unique (workspace_id, invoice_number)` — nomor tidak boleh berulang dalam satu workspace.
+- `index (workspace_id, status)`, `index (workspace_id, client_id)`,
+  `index (workspace_id, due_date)`.
+
+Catatan perilaku:
+
+- Hanya draf yang dapat diubah atau dihapus (`InvoicePolicy` memeriksa `isDraft()`); invoice
+  terbit bersifat tetap dan hanya menerima pembayaran.
+- `status`, `invoice_number`, `subtotal`, `tax_amount`, `total`, `paid_amount`, dan snapshot
+  diisi server; tidak pernah berasal dari input.
+- `Invoice::recalculatePaymentState()` menetapkan status dari total pembayaran aktif dan
+  melewati scope tenant dengan `withoutGlobalScope(WorkspaceScope::class)` agar soft delete
+  tetap berlaku.
+- Saldo tersedia lewat `Invoice::balanceDue()` = `total` − `paid_amount`, dihitung dengan
+  `Money::sub`.
+
+#### `invoice_items`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `invoice_id` | bigint unsigned | FK `invoices.id`, cascade delete |
+| `description` | varchar(190) | wajib |
+| `quantity` | decimal(12,3), default 1 | mendukung pecahan (contoh jam kerja) |
+| `unit_price` | decimal(18,2), default 0 | harga satuan |
+| `line_total` | decimal(18,2), default 0 | `Money::mul(quantity, unit_price)` |
+| `sort_order` | unsigned smallint, default 0 | urutan tampil |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Tidak ada `workspace_id`: isolasi mengikuti invoice induk melalui relasi dan route binding.
+Item diganti seluruhnya saat draf diperbarui, di dalam transaksi yang sama dengan rekalkulasi
+total.
+
+#### `payments`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `invoice_id` | bigint unsigned | FK `invoices.id`, cascade delete |
+| `amount` | decimal(18,2) | wajib > 0 dan ≤ sisa tagihan |
+| `paid_at` | date | tidak boleh di masa depan |
+| `method` | varchar(20), default `bank_transfer` | enum `PaymentMethod` |
+| `reference` | varchar(120), nullable | nomor referensi transfer |
+| `notes` | text, nullable | |
+| `recorded_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+| `deleted_at` | timestamp, nullable | soft delete; pembayaran terhapus tidak dihitung |
+
+Indeks: `index (workspace_id, paid_at)` dan `index (invoice_id)`.
+
+#### `invoice_sequences`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `period` | varchar(6) | `YYYYMM` |
+| `last_number` | unsigned int, default 0 | nomor terakhir yang dipakai |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+`unique (workspace_id, period)`. Baris dikunci `lockForUpdate` di dalam transaksi pembuatan
+invoice; nomor berikutnya adalah `last_number + 1` dengan padding 4 digit.
+
+#### `audit_logs`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `user_id` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `action` | varchar(60) | mis. `invoice.created`, `invoice.payment_recorded` |
+| `subject_type` | varchar(120) | morph class subjek |
+| `subject_id` | bigint unsigned | id subjek |
+| `properties` | json, nullable | konteks tambahan (total, jumlah item, dll.) |
+| `created_at` | timestamp | `useCurrent()`; tidak ada `updated_at` |
+
+Indeks: `index (workspace_id, created_at)`, `index (subject_type, subject_id)`.
+Tabel bersifat **append-only**: aplikasi tidak pernah memperbarui atau menghapus barisnya.
+
 ### Ringkasan migrasi
 
 | Migrasi | Isi |
@@ -200,6 +310,11 @@ Catatan perilaku:
 | `2026_11_17_000001_rename_customers_to_clients` | rename `customers` → `clients`, kolom klien baru, `softDeletes`, indeks komposit |
 | `2026_11_17_100001_create_projects_table` | `projects` + FK klien/pengguna, indeks `(workspace_id,status)` dan `(workspace_id,client_id)` |
 | `2026_11_17_100002_create_tasks_table` | `tasks` + FK proyek/penanggung jawab, indeks `(workspace_id,status)`, `(workspace_id,priority)`, `(workspace_id,assignee_id)` |
+| `2026_11_18_100001_create_invoices_table` | `invoices` + FK klien, snapshot billing, kolom uang desimal, unique `(workspace_id, invoice_number)` |
+| `2026_11_18_100002_create_invoice_items_table` | `invoice_items` + FK invoice cascade, kuantitas dan harga desimal |
+| `2026_11_18_100003_create_payments_table` | `payments` + FK invoice/workspace, `softDeletes`, indeks `(workspace_id, paid_at)` |
+| `2026_11_18_100004_create_invoice_sequences_table` | `invoice_sequences` + unique `(workspace_id, period)` |
+| `2026_11_18_100005_create_audit_logs_table` | `audit_logs` append-only + indeks workspace/waktu dan subjek |
 
 ## 3. Konvensi skema
 
@@ -219,10 +334,14 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 
 - Semua timestamp disimpan UTC; konversi zona waktu dilakukan di lapisan tampilan.
 - Gunakan `timestamps()` dan `softDeletes()` bila data perlu dipertahankan setelah dihapus.
-- Nominal uang disimpan sebagai **integer rupiah** (`bigInteger`), bukan float. Jika mata uang
-  lain ditambahkan, simpan kode mata uang dan minor unit secara eksplisit.
-- Persentase/diskon disimpan sebagai integer basis poin (contoh 12,5% = 1250) atau `decimal`
-  dengan presisi tetap; jangan memakai float.
+- Nominal uang disimpan sebagai **`DECIMAL(18,2)`**, bukan float dan bukan integer rupiah.
+  Seluruh aritmetika melewati `App\Support\Money` (bcmath) dengan pembulatan half-up hanya pada
+  skala akhir. Kuantitas memakai `DECIMAL(12,3)`.
+- Cast decimal Eloquent mengembalikan string; jangan memakai operator aritmetika PHP biasa pada
+  nilai tersebut.
+- Tarif pajak disimpan sebagai `DECIMAL(5,2)` dalam persen (contoh `11.00`), bukan basis poin.
+  Diskon belum didukung; jika ditambahkan, gunakan kolom `DECIMAL(18,2)` eksplisit dan hitung
+  lewat `Money`.
 
 ### Indeks
 
@@ -249,7 +368,6 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 | `sales` / `sale_items` | Transaksi penjualan dan barisnya |
 | `expenses` | Pengeluaran dan kategori |
 | `stock_movements` | Mutasi stok masuk/keluar |
-| `audit_logs` | Jejak aksi sensitif |
 
 Tabel-tabel tersebut adalah rencana, bukan skema aktif. Jangan menganggapnya tersedia.
 

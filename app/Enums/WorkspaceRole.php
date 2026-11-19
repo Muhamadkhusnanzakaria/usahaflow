@@ -31,4 +31,12 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Financial mutations (invoices, payments) are limited to owner and admin.
+     */
+    public function canManageInvoices(): bool
+    {
+        return $this !== self::Member;
+    }
 }

@@ -122,7 +122,7 @@ D:\tools\php84\php.exe artisan test --compact --filter=test_cross_workspace_upda
 Test memakai database `usahaflow_test` dan `RefreshDatabase`. Jangan mengubah `phpunit.xml`
 menunjuk ke database pengembangan.
 
-Cakupan Fase 2–4:
+Cakupan Fase 2–5:
 
 | File | Fokus |
 | --- | --- |
@@ -140,10 +140,19 @@ Cakupan Fase 2–4:
 | `TaskManagementTest` | CRUD tugas, penugasan anggota, tenggat ≤ proyek, status cepat, filter, soft delete |
 | `ProjectIsolationTest` | akses proyek lintas workspace ditolak (`404`), scope fail-closed, daftar & dashboard |
 | `TaskIsolationTest` | akses tugas lintas workspace ditolak (`404`), proyek asing, scope fail-closed |
+| `Unit/MoneyTest` | aritmetika desimal, persen, pembulatan half-up, normalisasi |
+| `InvoiceNumberTest` | penomoran per workspace/periode, format, independensi antar workspace |
+| `InvoiceManagementTest` | CRUD draf, snapshot, perhitungan total, terbit, validasi, render halaman |
+| `InvoicePaymentTest` | pembayaran parsial/penuh/lebih, hapus, rekalkulasi status, validasi |
+| `InvoiceIsolationTest` | invoice, pembayaran, dan PDF lintas workspace ditolak (`404`) |
+| `InvoicePdfTest` | unduhan PDF, header konten, nama file, akses member |
+| `AuditTrailTest` | penulisan entri, query per subjek, perilaku tanpa workspace |
 | `Policies/WorkspacePolicyTest` | matriks peran workspace |
 | `Policies/ClientPolicyTest` | matriks peran klien dan konteks kosong |
 | `Policies/ProjectPolicyTest` | matriks peran proyek dan konteks kosong |
 | `Policies/TaskPolicyTest` | matriks peran tugas dan konteks kosong |
+| `Policies/InvoicePolicyTest` | matriks peran invoice, draf vs terbit, lintas workspace |
+| `Policies/PaymentPolicyTest` | matriks peran pembayaran dan lintas workspace |
 
 Menambah test:
 
@@ -181,9 +190,17 @@ Catatan penting: middleware `workspace` diprioritaskan sebelum `SubstituteBindin
 `bootstrap/app.php`. Jika urutan ini diubah, implicit route model binding akan berjalan sebelum
 konteks tersedia dan scope fail-closed menolak record yang sah.
 
+Catatan keuangan: nominal uang wajib `DECIMAL(18,2)` dan aritmetika lewat `App\Support\Money`.
+Jangan memakai operator `+`, `-`, atau `*` langsung pada cast decimal Eloquent karena hasilnya
+string. Untuk melewati scope tenant secara sengaja, gunakan
+`withoutGlobalScope(WorkspaceScope::class)`; `withoutGlobalScopes()` juga melepas SoftDeletes
+sehingga pembayaran terhapus dapat ikut terhitung. Dokumen bernomor (invoice) dibuat di dalam
+transaksi dengan lock pada counter, dan aksi keuangan sensitif menulis `AuditTrail::record()`.
+
 Catatan factory: `TaskFactory` otomatis menyelaraskan `workspace_id` tugas dengan workspace
 proyeknya (dibaca lewat `withoutGlobalScopes()`), sehingga factory aman dipakai tanpa konteks
-workspace aktif.
+workspace aktif. Factory invoice mengikuti pola yang sama untuk `workspace_id` dan mengisi
+snapshot dari klien.
 
 ## 8. Gaya kode
 
@@ -266,6 +283,8 @@ tidak ikut ke build produksi dan tidak memengaruhi test.
 | Email verifikasi tidak diterima | Driver mail `log` | Buka `storage/logs/laravel.log` |
 | Selalu diarahkan ke verifikasi | Email belum diverifikasi | Buka tautan verifikasi dari log |
 | Data workspace lain terlihat | Scope/policy salah atau `withoutGlobalScopes()` | Periksa model, policy, dan test isolasi; anggap bug kritis |
+| Pembayaran terhapus masih dihitung | `withoutGlobalScopes()` melepas SoftDeletes | Ganti dengan `withoutGlobalScope(WorkspaceScope::class)` |
+| Total invoice meleset | Cast decimal dijumlahkan sebagai float/string | Gunakan `App\Support\Money` |
 | `404` untuk data sendiri | Middleware workspace berjalan setelah binding | Periksa prioritas middleware di `bootstrap/app.php` |
 | MySQL gagal start setelah reboot | Server tidak otomatis berjalan | Jalankan manual; belum dipasang sebagai service |
 

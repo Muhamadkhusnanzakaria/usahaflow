@@ -51,6 +51,14 @@ class Workspace extends Model
         return $this->hasMany(Project::class);
     }
 
+    /**
+     * @return HasMany<Invoice, $this>
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
     public function membershipFor(User $user): ?WorkspaceRole
     {
         $role = $this->members()

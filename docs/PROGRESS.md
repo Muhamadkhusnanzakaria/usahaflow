@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **18 November 2026**
+Terakhir diperbarui: **19 November 2026**
 
 ## Status fase
 
@@ -10,8 +10,9 @@ Terakhir diperbarui: **18 November 2026**
 | 2 | Autentikasi, verifikasi email, reset sandi, workspace, peran, isolasi tenant | **Selesai** |
 | 3 | Modul manajemen klien (CRUD, pencarian, filter, detail, arsip, isolasi) | **Selesai** |
 | 4 | Modul manajemen proyek & tugas (CRUD, filter, penugasan, progres, isolasi) | **Selesai** |
-| 5 | Penjualan, keuangan, dan inventori | Belum dimulai |
-| 6 | Laporan, audit, integrasi | Belum dimulai |
+| 5 | Invoice & pembayaran (item, snapshot, pajak, PDF, pembayaran parsial, audit) | **Selesai** |
+| 6 | Penjualan & inventori (produk, transaksi penjualan, stok) | Belum dimulai |
+| 7 | Laporan, audit lanjutan, dan integrasi | Belum dimulai |
 
 ## Checklist Fase 1
 
@@ -116,40 +117,76 @@ operasi.
 | Pemeriksaan visual | Desktop 1440 px + mobile 390 px, light/dark, 25 screenshot, tanpa overflow | Selesai |
 | Dokumentasi | README + 6 dokumen diperbarui untuk Fase 4 | Selesai |
 
+## Checklist Fase 5
+
+Modul invoice & pembayaran disetujui pengguna dengan PRD Fase 5: invoice item, nomor unik per
+workspace, snapshot billing, perhitungan desimal, alur draf/terbit, ekspor PDF, pembayaran
+parsial, saldo, status otomatis, audit trail, transaksi database, serta unit dan feature test
+untuk seluruh skenario keuangan. Dependensi PDF `barryvdh/laravel-dompdf` disetujui pengguna.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Tabel & migrasi | 5 migrasi reversibel: `invoices`, `invoice_items`, `payments`, `invoice_sequences`, `audit_logs`, seluruhnya dengan `workspace_id` dan indeks komposit | Selesai |
+| Enum | `InvoiceStatus` (`draft`, `issued`, `partially_paid`, `paid`) dan `PaymentMethod` dengan label Indonesia | Selesai |
+| Aritmetika uang | `App\Support\Money` berbasis bcmath; `DECIMAL(18,2)` untuk nominal dan `DECIMAL(12,3)` untuk kuantitas; pembulatan half-up hanya di skala akhir; tanpa float | Selesai |
+| Nomor invoice | Format `INV/{YYYYMM}/{seq}` unik per workspace; counter `invoice_sequences` dikunci `lockForUpdate` di dalam transaksi pembuatan | Selesai |
+| Snapshot billing | `client_name`, `client_email`, `client_phone`, `client_address` dibekukan saat invoice dibuat; tidak dapat ditimpa payload dan tidak berubah saat klien diubah | Selesai |
+| Invoice item | Baris item dengan deskripsi, kuantitas, harga satuan, dan `line_total` terhitung server; subtotal, pajak (`tax_rate` persen), dan total dihitung ulang di server | Selesai |
+| Alur draf/terbit | Draf dapat diubah dan dihapus; penerbitan mengisi `issue_date`, menolak total nol dan tenggat sebelum tanggal terbit; invoice terbit tidak dapat diubah/dihapus | Selesai |
+| Pembayaran manual | Pencatatan pembayaran (nominal, tanggal, metode, referensi, catatan) hanya untuk invoice terbit/parsial; kelebihan bayar ditolak | Selesai |
+| Saldo & status otomatis | `paid_amount` dan `balanceDue()` dihitung dari pembayaran aktif; status berpindah otomatis `issued` → `partially_paid` → `paid` dan kembali saat pembayaran dihapus | Selesai |
+| Hapus pembayaran | Soft delete pembayaran + rekalkulasi invoice dalam satu transaksi; scope soft delete tetap aktif agar pembayaran terhapus tidak terhitung | Selesai |
+| Transaksi database | Pembuatan/ubah invoice, penerbitan, pencatatan, dan penghapusan pembayaran dibungkus `DB::transaction()` dengan penguncian baris | Selesai |
+| Audit trail | `audit_logs` append-only; aksi `invoice.created/updated/issued/deleted`, `invoice.payment_recorded`, `invoice.payment_deleted` menyimpan aktor, workspace, subjek, dan properti | Selesai |
+| PDF | Ekspor PDF via dompdf, nama file dari nomor invoice (`/` → `-`), dapat diunduh owner/admin/member di workspace yang sama | Selesai |
+| Policy & peran | Semua anggota dapat melihat invoice dan PDF; buat/ubah/terbit/hapus invoice dan catat/hapus pembayaran hanya owner/admin (`canManageInvoices()`) | Selesai |
+| Isolasi tenant | Detail, edit, ubah, hapus, terbit, PDF, pembayaran, dan hapus pembayaran lintas workspace → `404`; klien asing ditolak validasi | Selesai |
+| Dashboard | Kartu keuangan: total belum dibayar, jumlah invoice aktif, jumlah invoice lunas, dan daftar invoice terbaru | Selesai |
+| UI responsif light/dark | Daftar invoice (filter status/pencarian), detail dengan item/pembayaran/riwayat audit, form tambah/ubah, empty state, konfirmasi aksi | Selesai |
+| Integrasi UI | Sidebar "Invoice", penanda fase Fase 5/Fase 6, kartu fase 5 aktif, ikon `receipt`/`wallet`/`percent` | Selesai |
+| Pengujian | 190 test, 838 assertion, semua lolos; 52 test / 264 assertion baru untuk Fase 5 | Selesai |
+| Unit test keuangan | `MoneyTest`: penjumlahan, pengurangan, perkalian, pembagian, persen, pembulatan half-up, perbandingan, normalisasi, penolakan input non-desimal | Selesai |
+| Feature test keuangan | Buat/ubah/terbit/hapus invoice, snapshot, penomoran, pembayaran parsial/penuh/lebih, hapus pembayaran, validasi, isolasi, PDF, audit, policy | Selesai |
+| Gaya kode | Pint lolos (`--dirty` memperbaiki 11 file) | Selesai |
+| Build asset | `npm run build` berhasil | Selesai |
+| Pemeriksaan UI | Halaman index, detail, form, dashboard, dan PDF dirender melalui feature test HTTP; audit visual screenshot belum dijalankan pada fase ini | Sebagian |
+| Dokumentasi | README + 6 dokumen diperbarui untuk Fase 5 | Selesai |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 18 November 2026:
+Dijalankan pada 19 November 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 138 test, 138 passed, 574 assertions, ±16 detik
+→ 190 test, 190 passed, 838 assertions, ±45 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
-→ fixed 4 file, rerun test tetap hijau
+→ fixed 11 file, rerun test tetap hijau
 
 npm run build
 → built; font lokal di public/build
 
 D:\tools\php84\php.exe artisan migrate
-→ 10 migrasi; 14 tabel di database usahaflow
+→ 15 migrasi; 19 tabel di database usahaflow
 ```
 
-Pemeriksaan visual dilakukan dengan headless Chrome pada lebar 1440 px dan 390 px, tema terang
-dan gelap, untuk dashboard (terang/gelap/mobile), daftar proyek (terang/gelap/mobile, filter
-status, pencarian, filter klien), detail proyek (terang/gelap/mobile, filter tugas, filter
-kosong), form tambah/ubah proyek, form tambah tugas, dan form ubah tugas. Tidak ditemukan
-overflow horizontal (`offenders` kosong) di seluruh halaman. Data demo yang dipakai untuk
-pemeriksaan dihapus kembali setelah selesai; screenshot tidak di-commit.
+Fase 5 diverifikasi melalui feature test HTTP untuk daftar invoice, form tambah/ubah, halaman
+detail, dashboard keuangan, dan unduhan PDF (memeriksa header `application/pdf` serta awalan
+`%PDF`). Audit visual screenshot seperti pada Fase 4 **belum dijalankan** untuk halaman invoice;
+jangan menganggapnya sudah dilakukan.
 
 ## Yang belum ada
 
 - Undangan anggota, pengelolaan peran lewat UI, transfer kepemilikan.
-- Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
+- Modul penjualan, inventori, laporan, dan integrasi pembayaran (Fase 6–7).
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
-- 2FA, audit log, pembatasan sesi per perangkat, dan alur perubahan email.
+- Diskon per invoice, pajak bertingkat, dan multi-mata uang.
+- 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - Rate limit registrasi dan pembatasan tambahan pada endpoint workspace.
 - CI/CD, remote GitHub, dan environment staging/produksi.
-- Audit keamanan formal, uji beban, dan security header produksi.## Risiko dan catatan
+- Audit keamanan formal, uji beban, dan security header produksi.
+
+## Risiko dan catatan
 
 1. **Toolchain tidak ada di `PATH`.** `php`, `composer`, `git`, dan `mysql` harus dipanggil
    dengan path lengkap. Jika lupa, perintah akan memakai PHP 8.2 XAMPP dan gagal.
@@ -164,16 +201,23 @@ pemeriksaan dihapus kembali setelah selesai; screenshot tidak di-commit.
 8. **Identitas Git lokal.** Commit memakai identitas lokal proyek; ganti sebelum mendorong.
 9. **Belum ada remote.** Repository masih lokal di `D:\usahaflow`.
 10. **Email lokal memakai driver `log`.** Jangan menganggap email benar-benar terkirim.
+11. **Nominal uang wajib lewat `App\Support\Money`.** Jangan menjumlahkan kolom decimal dengan
+    operator PHP biasa; hasil cast Eloquent berupa string dan harus diproses bcmath.
+12. **Scope tenant dan soft delete berbeda.** Untuk melewati scope workspace, gunakan
+    `withoutGlobalScope(WorkspaceScope::class)`, bukan `withoutGlobalScopes()`, agar pembayaran
+    yang sudah di-soft-delete tidak ikut terhitung.
+13. **Audit trail append-only.** Jangan menambah update/delete pada `audit_logs`; koreksi
+    dilakukan dengan entri baru.
 
-## Langkah berikutnya (Fase 5)
+## Langkah berikutnya (Fase 6)
 
-1. Finalkan matriks peran dan alur undangan anggota.
-2. Rancang tabel `products`, `sales`, `sale_items`, `expenses` dengan `workspace_id` dan indeks
-   komposit, mengikuti pola `clients` dan `projects`.
-3. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk pola
-   arsip berbasis `status` bila relevan.
-4. Bangun UI penjualan/keuangan/inventori yang konsisten dengan design system Fase 1–4.
-5. Tambahkan audit log untuk aksi sensitif dan rate limit registrasi.
+1. Finalkan matriks peran untuk modul penjualan dan inventori.
+2. Rancang tabel `products`, `sales`, `sale_items`, `stock_movements` dengan `workspace_id` dan
+   indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
+3. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang
+   tidak boleh negatif dan mutasi stok dalam transaksi.
+4. Hubungkan penjualan ke invoice Fase 5 tanpa menduplikasi logika perhitungan uang.
+5. Bangun UI penjualan/inventori yang konsisten dengan design system Fase 1–5.
 6. Perbarui `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, dan dokumen ini.
 
 ## Riwayat

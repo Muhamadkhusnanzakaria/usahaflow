@@ -5,7 +5,60 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
-Belum ada perubahan setelah Fase 4.
+Belum ada perubahan setelah Fase 5.
+
+## [0.5.0] — 2026-11-19
+
+### Added
+
+- Modul invoice: daftar dengan pagination, pencarian nomor/nama klien, filter status, halaman
+  detail berisi item, ringkasan pembayaran, saldo, dan riwayat audit.
+- Form tambah/ubah invoice dengan item dinamis (deskripsi, kuantitas, harga satuan), tarif pajak
+  persen, tenggat, dan catatan. Subtotal, pajak, serta total selalu dihitung ulang di server.
+- Nomor invoice unik per workspace dengan format `INV/{YYYYMM}/{urutan}`. Counter disimpan di
+  `invoice_sequences` dan dikunci `lockForUpdate` di dalam transaksi pembuatan sehingga dua
+  invoice tidak pernah berbagi nomor.
+- Snapshot billing (`client_name`, `client_email`, `client_phone`, `client_address`) dibekukan
+  saat invoice dibuat sehingga riwayat tidak berubah ketika data klien diubah atau dihapus.
+- Alur draf → terbit: draf bebas diubah/dihapus, penerbitan mengisi `issue_date`, menolak total
+  nol dan tenggat sebelum tanggal terbit. Invoice terbit bersifat tetap.
+- Pembayaran manual: nominal, tanggal bayar, metode, referensi, dan catatan, dengan validasi
+  nominal > 0 dan tidak melebihi sisa tagihan.
+- Status invoice otomatis: `draft`, `issued`, `partially_paid`, `paid`, dihitung ulang dari
+  pembayaran aktif setiap kali pembayaran dicatat atau dihapus.
+- Ekspor PDF invoice (dompdf) dengan unduhan aman per workspace dan nama file dari nomor invoice.
+- Audit trail append-only pada `audit_logs` untuk `invoice.created`, `invoice.updated`,
+  `invoice.issued`, `invoice.deleted`, `invoice.payment_recorded`, dan
+  `invoice.payment_deleted`, lengkap dengan aktor, workspace, subjek, dan properti.
+- Dukungan UI: sidebar "Invoice", kartu keuangan dashboard (belum dibayar, invoice aktif,
+  lunas, invoice terbaru), ikon `receipt`, `wallet`, dan `percent`.
+- Dependensi `barryvdh/laravel-dompdf` untuk ekspor PDF.
+
+### Changed
+
+- Nominal uang kini disimpan sebagai `DECIMAL(18,2)` (bukan integer rupiah) dan seluruh
+  aritmetika melewati `App\Support\Money` berbasis bcmath dengan pembulatan half-up di skala
+  akhir. Kuantitas memakai `DECIMAL(12,3)`.
+- Penanda fase UI naik ke Fase 5; modul penjualan dan inventori ditandai Fase 6.
+- Dokumentasi (README, arsitektur, database, keamanan, progres) disesuaikan untuk Fase 5.
+
+### Fixed
+
+- Nomor invoice tidak lagi dibuang saat pembuatan: kolom server-owned diisi dengan `forceFill`
+  setelah snapshot klien tersedia, sehingga insert memenuhi kolom `client_name` NOT NULL.
+- Rekalkulasi pembayaran hanya melepas scope workspace, bukan seluruh global scope, agar
+  pembayaran yang sudah di-soft-delete tidak ikut dijumlahkan.
+- Template PDF tidak lagi memakai `display: block` pada tabel yang memicu
+  `Parent table not found for table cell` di dompdf.
+
+### Security
+
+- Melihat invoice dan mengunduh PDF terbuka untuk seluruh anggota workspace; membuat, mengubah,
+  menerbitkan, menghapus invoice, serta mencatat dan menghapus pembayaran hanya untuk
+  owner/admin melalui `WorkspaceRole::canManageInvoices()`.
+- Isolasi tenant diuji untuk detail, edit, ubah, hapus, terbit, PDF, pencatatan pembayaran, dan
+  penghapusan pembayaran lintas workspace (respons `404`), serta penolakan `client_id` asing.
+- `invoice_number`, `status`, total, dan snapshot tidak pernah diambil dari input pengguna.
 
 ## [0.4.0] — 2026-11-18
 

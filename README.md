@@ -3,11 +3,11 @@
 Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
 modular monolith Laravel dengan isolasi data per workspace.
 
-> **Status: Fase 4 selesai.** Fase 2 (registrasi, login, verifikasi email, reset kata sandi,
+> **Status: Fase 5 selesai.** Fase 2 (registrasi, login, verifikasi email, reset kata sandi,
 > workspace otomatis, perpindahan workspace, isolasi data antar workspace), Fase 3 (modul
-> manajemen klien: CRUD, pencarian, filter, detail, catatan, arsip/pulihkan, soft delete), dan
-> Fase 4 (modul manajemen proyek & tugas: CRUD, pencarian, filter, penugasan, progres terhitung,
-> soft delete) sudah berjalan dan diuji. Fase 5 (penjualan, keuangan, inventori) belum dimulai.
+> manajemen klien), Fase 4 (modul manajemen proyek & tugas), dan Fase 5 (invoice, pembayaran
+> manual, pajak, PDF, audit trail) sudah berjalan dan diuji. Fase 6 (penjualan & inventori)
+> belum dimulai.
 
 ## Stack
 
@@ -20,6 +20,7 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Interaksi | Alpine.js | 3.17 |
 | Font | Inter Variable, Plus Jakarta Sans Variable | fontsource (lokal) |
 | Pengujian | PHPUnit | 12.5 |
+| PDF | barryvdh/laravel-dompdf | 3.1.2 |
 
 ## URL lokal
 
@@ -38,10 +39,14 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Proyek (detail) | `http://127.0.0.1:8000/projects/{id}` | Login + terverifikasi |
 | Tugas (tambah) | `http://127.0.0.1:8000/projects/{id}/tasks/create` | Login + terverifikasi |
 | Tugas (edit) | `http://127.0.0.1:8000/tasks/{id}/edit` | Login + terverifikasi |
+| Invoice (daftar) | `http://127.0.0.1:8000/invoices` | Login + terverifikasi |
+| Invoice (tambah) | `http://127.0.0.1:8000/invoices/create` | Login + terverifikasi |
+| Invoice (detail) | `http://127.0.0.1:8000/invoices/{id}` | Login + terverifikasi |
+| Invoice (PDF) | `http://127.0.0.1:8000/invoices/{id}/pdf` | Login + terverifikasi |
 | Design system | `http://127.0.0.1:8000/design` | Login + terverifikasi |
 | Health check | `http://127.0.0.1:8000/up` | Publik |
 
-Dashboard dan halaman klien/proyek hanya menampilkan data dari workspace aktif. Tidak ada data
+Dashboard, klien, proyek, dan invoice hanya menampilkan data dari workspace aktif. Tidak ada data
 bisnis contoh yang dibuat otomatis.
 
 ## Mulai cepat
@@ -88,45 +93,57 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil Fase 4: **138 test, 574 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi registrasi,
-login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace otomatis,
-resolusi dan perpindahan workspace, manajemen klien (CRUD, pencarian, filter tipe, tab arsip,
-detail, archive/restore, soft delete), manajemen proyek (CRUD, pencarian, filter status/klien,
-relasi klien, validasi tanggal, progres dari tugas, soft delete), manajemen tugas (CRUD,
-penugasan anggota, perubahan status cepat, prioritas, tenggat, filter status/prioritas/penanggung
-jawab, soft delete), kebijakan peran, serta penolakan akses lintas workspace (detail, edit,
-update, hapus, archive, restore, daftar, dashboard, tambah tugas di proyek asing) dengan respons
-`404`.
+Hasil Fase 5: **190 test, 838 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
+otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
+invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
+validasi, soft delete), pembayaran manual (parsial, penuh, kelebihan bayar ditolak, hapus dan
+rekalkulasi status), ekspor PDF, audit trail, kebijakan peran, serta penolakan akses lintas
+workspace untuk seluruh operasi dengan respons `404`. Unit test `Money` memverifikasi aritmetika
+desimal, persentase, dan pembulatan half-up.
 
 ## Struktur singkat
 
 ```text
 app/
   Actions/ProvisionUserWorkspace.php   # workspace + membership owner dalam transaksi
+  Actions/IssueInvoiceAction.php       # terbitkan draf + audit
+  Actions/RecordInvoicePaymentAction.php
+  Actions/DeleteInvoicePaymentAction.php
   Enums/                               # WorkspaceRole, ClientType, ClientStatus,
-                                       # ProjectStatus, TaskStatus, TaskPriority
+                                       # ProjectStatus, TaskStatus, TaskPriority,
+                                       # InvoiceStatus, PaymentMethod
   Http/Controllers/Auth/               # registrasi, login, verifikasi, reset sandi
   Http/Controllers/ClientController.php
   Http/Controllers/ProjectController.php
   Http/Controllers/TaskController.php
+  Http/Controllers/InvoiceController.php
+  Http/Controllers/InvoicePaymentController.php
   Http/Middleware/ResolveWorkspaceContext.php
-  Http/Requests/                       # validasi registrasi, login, klien, proyek, tugas
-  Models/                              # User, Workspace, Client, Project, Task, scope workspace
-  Policies/                            # WorkspacePolicy, ClientPolicy, ProjectPolicy, TaskPolicy
-  Support/                             # SystemStatus, WorkspaceContext
+  Http/Requests/                       # validasi registrasi, login, klien, proyek,
+                                       # tugas, invoice, pembayaran
+  Models/                              # User, Workspace, Client, Project, Task,
+                                       # Invoice, InvoiceItem, Payment, InvoiceSequence,
+                                       # AuditLog, scope workspace
+  Policies/                            # Workspace, Client, Project, Task, Invoice, Payment
+  Support/                             # Money, Formatter, InvoiceNumberGenerator,
+                                       # InvoiceTotals, AuditTrail, SystemStatus,
+                                       # WorkspaceContext
 resources/
   css/app.css                          # token desain + Tailwind 4
   js/app.js                            # Alpine + store tema/UI
   views/
     auth/                              # login, register, lupa/reset, verifikasi
     components/                        # button, card, badge, input, alert, layout
-    pages/                             # dashboard, klien, proyek, tugas, design system
-routes/web.php                         # rute auth, workspace, klien, proyek, tugas
-tests/Feature/                         # 138 test termasuk isolasi tenant
+    pages/                             # dashboard, klien, proyek, tugas, invoice, design system
+    pdf/invoice.blade.php              # template dompdf mandiri
+routes/web.php                         # rute auth, workspace, klien, proyek, tugas, invoice
+tests/Unit/MoneyTest.php               # aritmetika desimal
+tests/Feature/                         # 190 test termasuk isolasi tenant dan PDF
 docs/                                  # dokumentasi proyek
 ```
 
-## Cakupan Fase 2–4
+## Cakupan Fase 2–5
 
 Sudah ada:
 
@@ -155,15 +172,24 @@ Sudah ada:
   manual) dan ditampilkan di dashboard, daftar proyek, dan detail proyek.
 - Global scope fail-closed, policy, validasi unique per workspace, dan route model binding
   yang mengembalikan `404` untuk data workspace lain.
+- Modul invoice: item dinamis, nomor `INV/{YYYYMM}/{urutan}` unik per workspace dengan counter
+  terkunci, snapshot billing beku, pajak persen, total dihitung server, alur draf/terbit, serta
+  soft delete draf.
+- Pembayaran manual: pembayaran parsial dan penuh, saldo, penolakan kelebihan bayar, status
+  otomatis `issued` → `partially_paid` → `paid`, dan rekalkulasi saat pembayaran dihapus.
+- Ekspor PDF invoice dan audit trail append-only untuk aksi keuangan sensitif.
+- Semua nominal memakai `DECIMAL(18,2)` dengan aritmetika bcmath (`App\Support\Money`), tanpa
+  float.
 - Pengujian isolasi tenant untuk detail, ubah, hapus, archive, restore, daftar, dashboard,
-  tambah tugas di proyek asing, dan policy.
+  tambah tugas di proyek asing, invoice, pembayaran, PDF, dan policy.
 
-Belum ada (Fase 5+):
+Belum ada (Fase 6+):
 
 - Undangan anggota, pengelolaan peran lewat UI, dan transfer kepemilikan.
-- Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
+- Modul penjualan, inventori, laporan, dan integrasi pembayaran.
+- Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Tugas lintas proyek (daftar tugas global) dan dependensi antar tugas.
-- 2FA, audit log, dan pembatasan sesi per perangkat.
+- 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi.
 
 ## Dokumentasi
@@ -178,4 +204,4 @@ Belum ada (Fase 5+):
 ## Catatan keamanan
 
 `.env` tidak di-commit dan berisi kredensial lokal. Jangan menyalin kata sandi database ke
-dokumentasi atau commit. Detail kebijakan dan batas Fase 3 ada di [docs/SECURITY.md](docs/SECURITY.md).
+dokumentasi atau commit. Detail kebijakan dan batas Fase 5 ada di [docs/SECURITY.md](docs/SECURITY.md).

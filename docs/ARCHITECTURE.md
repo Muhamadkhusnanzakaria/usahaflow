@@ -1,6 +1,6 @@
 # Arsitektur UsahaFlow
 
-Dokumen ini menjelaskan bentuk sistem setelah Fase 4, keputusan yang sudah ditetapkan, dan batas
+Dokumen ini menjelaskan bentuk sistem setelah Fase 5, keputusan yang sudah ditetapkan, dan batas
 yang harus dijaga saat modul bisnis ditambahkan.
 
 ## 1. Tujuan dan batasan
@@ -12,8 +12,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
 - Server-rendered Blade + Tailwind CSS + Alpine.js; tanpa SPA React/Vue.
 - Isolasi data ditegakkan di lapisan aplikasi (scope, policy, validasi), bukan di lapisan infra.
 - Fase 2 mencakup identitas dan workspace; Fase 3 menambahkan modul klien; Fase 4 menambahkan
-  modul proyek dan tugas sebagai bukti isolasi tenant yang dapat direplikasi. Modul penjualan,
-  keuangan, dan inventori belum ada.
+  modul proyek dan tugas sebagai bukti isolasi tenant yang dapat direplikasi; Fase 5 menambahkan
+  invoice, pembayaran manual, dan audit trail keuangan. Modul penjualan dan inventori belum ada.
 
 ## 2. Gaya arsitektur
 
@@ -62,26 +62,36 @@ untuk session, cache, dan queue. Email lokal memakai driver `log`; test memakai 
 ```text
 app/
   Actions/ProvisionUserWorkspace.php   # buat workspace + membership owner
+  Actions/IssueInvoiceAction.php       # terbitkan draf (validasi + audit)
+  Actions/RecordInvoicePaymentAction.php
+  Actions/DeleteInvoicePaymentAction.php
   Enums/                               # WorkspaceRole, ClientType, ClientStatus,
-                                       # ProjectStatus, TaskStatus, TaskPriority
+                                       # ProjectStatus, TaskStatus, TaskPriority,
+                                       # InvoiceStatus, PaymentMethod
   Http/
     Controllers/
       Auth/                            # registrasi, login, verifikasi, reset sandi
       ClientController.php             # index/show/create/store/edit/update/archive/restore/destroy
       ProjectController.php            # index/show/create/store/edit/update/destroy
       TaskController.php               # create/store/edit/update/updateStatus/destroy
-      DashboardController.php          # kartu statistik, proyek & tugas terbaru
+      InvoiceController.php            # index/show/create/store/edit/update/issue/pdf/destroy
+      InvoicePaymentController.php     # store/destroy pembayaran manual
+      DashboardController.php          # kartu statistik, proyek & tugas, ringkasan keuangan
       WorkspaceSwitchController.php
     Middleware/ResolveWorkspaceContext.php
-    Requests/                          # RegisterRequest, LoginRequest, client/project/task requests
+    Requests/                          # RegisterRequest, LoginRequest, client/project/task,
+                                       # invoice, dan payment requests
   Models/
     User.php, Workspace.php, Client.php, Project.php, Task.php
+    Invoice.php, InvoiceItem.php, Payment.php, InvoiceSequence.php, AuditLog.php
     Scopes/WorkspaceScope.php
   Policies/
-    WorkspacePolicy.php, ClientPolicy.php, ProjectPolicy.php, TaskPolicy.php
+    WorkspacePolicy.php, ClientPolicy.php, ProjectPolicy.php, TaskPolicy.php,
+    InvoicePolicy.php, PaymentPolicy.php
   Providers/AppServiceProvider.php     # policy, password default, scoped context
   Support/
-    SystemStatus.php, WorkspaceContext.php
+    Money.php, Formatter.php, InvoiceNumberGenerator.php, InvoiceTotals.php,
+    AuditTrail.php, SystemStatus.php, WorkspaceContext.php
 resources/
   css/app.css                          # token + Tailwind
   js/app.js                            # Alpine store
@@ -89,10 +99,14 @@ resources/
     auth/                              # login, register, forgot/reset, verify
     components/                        # komponen UI anonim
     components/layouts/                # layout guest dan app
-    pages/                             # dashboard, clients, projects, tasks, design system
+    pages/                             # dashboard, clients, projects, tasks, invoices,
+                                       # design system
+    pdf/invoice.blade.php              # template dompdf mandiri (CSS inline)
 routes/web.php
-database/migrations/                   # 10 migrasi (3 bawaan + 4 Fase 2 + 1 Fase 3 + 2 Fase 4)
-tests/Feature/                         # 138 test termasuk isolasi tenant
+database/migrations/                   # 15 migrasi (3 bawaan + 4 Fase 2 + 1 Fase 3 +
+                                       # 2 Fase 4 + 5 Fase 5)
+tests/Feature/                         # 190 test termasuk isolasi tenant dan PDF
+tests/Unit/                            # unit test aritmetika Money
 ```
 
 Rencana penambahan saat modul bisnis dibangun (belum dibuat):
@@ -156,12 +170,12 @@ Perpindahan workspace: `POST /workspaces/{workspace}/switch` memeriksa policy `s
 
 ## 7. Isolasi tenant
 
-`Client`, `Project`, dan `Task` memiliki global scope `WorkspaceScope`:
+`Client`, `Project`, `Task`, `Invoice`, dan `Payment` memiliki global scope `WorkspaceScope`:
 
 - Dengan konteks: `where <tabel>.workspace_id = <workspace aktif>`.
 - Tanpa konteks: `where 1 = 0` (fail-closed, bukan menampilkan semua data).
 
-`ClientPolicy`, `ProjectPolicy`, dan `TaskPolicy` menambahkan:
+`ClientPolicy`, `ProjectPolicy`, `TaskPolicy`, `InvoicePolicy`, dan `PaymentPolicy` menambahkan:
 
 | Aksi | Syarat |
 | --- | --- |
@@ -169,6 +183,8 @@ Perpindahan workspace: `POST /workspaces/{workspace}/switch` memeriksa policy `s
 | `view`, `update` | record `workspace_id` sama dengan workspace aktif dan user anggota |
 | `delete` proyek | Syarat di atas + peran owner/admin |
 | `delete` tugas | Syarat di atas (semua anggota) |
+| `create`/`update`/`delete`/`issue` invoice | Syarat di atas + peran owner/admin |
+| `create`/`delete` pembayaran | Syarat di atas + peran owner/admin |
 
 Route model binding berjalan di dalam scope, sehingga ID milik workspace lain menghasilkan `404`
 sebelum policy dijalankan. Ini mencegah kebocoran keberadaan record (IDOR). Validasi unique email
@@ -189,16 +205,42 @@ berstatus `done` melalui query yang hanya melewati scope workspace (`withoutGlob
 WorkspaceScope::class)`), sedangkan scope soft delete tetap aktif sehingga tugas terhapus tidak
 lagi dihitung. Hasilnya deterministik meskipun konteks workspace tidak tersedia.
 
+### Inti keuangan Fase 5
+
+- **Uang**: kolom `subtotal`, `tax_amount`, `total`, `paid_amount`, `unit_price`, `line_total`,
+  dan `amount` memakai `DECIMAL(18,2)`; `quantity` memakai `DECIMAL(12,3)`. Semua operasi
+  melewati `App\Support\Money` (bcmath) dan dibulatkan half-up hanya pada skala akhir. Cast
+  Eloquent mengembalikan string, jadi jangan menjumlahkan langsung dengan operator PHP.
+- **Nomor invoice**: `InvoiceNumberGenerator::next()` mengunci baris `invoice_sequences` untuk
+  `(workspace_id, periode YYYYMM)` dengan `lockForUpdate` di dalam transaksi pembuatan dan
+  menghasilkan `INV/{YYYYMM}/{urutan}`. Unique `(workspace_id, invoice_number)` menjadi jaring
+  pengaman terakhir.
+- **Snapshot billing**: nama, email, telepon, dan alamat klien disalin ke invoice saat dibuat.
+  Snapshot diisi dengan `forceFill` (bukan `fillable`) sehingga payload tidak dapat menimpanya.
+- **Mesin status**: `Invoice::recalculatePaymentState()` menjumlahkan pembayaran aktif dan
+  menetapkan `issued`/`partially_paid`/`paid`; draf tidak pernah diubah otomatis. Pembayaran
+  hanya diterima pada invoice terbit atau parsial dan ditolak bila melebihi sisa tagihan.
+- **Transaksi**: pembuatan/ubah invoice, penerbitan, pencatatan pembayaran, dan penghapusan
+  pembayaran dibungkus `DB::transaction()`. Untuk melewati scope tenant secara sengaja gunakan
+  `withoutGlobalScope(WorkspaceScope::class)`, bukan `withoutGlobalScopes()`, agar scope soft
+  delete tetap aktif.
+- **Audit trail**: `AuditTrail::record()` menulis ke `audit_logs` (append-only) berisi workspace,
+  aktor, aksi, subjek morf, dan properti JSON. Aksi yang dicatat: pembuatan, perubahan,
+  penerbitan, penghapusan invoice, pencatatan, dan penghapusan pembayaran.
+- **PDF**: `resources/views/pdf/invoice.blade.php` adalah template mandiri dengan CSS inline
+  (tanpa aset Vite) agar dapat dirender dompdf di luar siklus request browser. Nama unduhan
+  berasal dari nomor invoice dengan `/` diganti `-`.
+
 ## 8. Peran
 
-| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya |
-| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya |
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Tidak | Tidak |
 
-Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Fase 2 belum memiliki
-UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
+Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Belum ada UI undangan
+anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
 
 ## 9. Frontend dan design system
 
@@ -222,19 +264,24 @@ UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
 | Shared database + `workspace_id` | Biaya operasional rendah, migrasi sederhana | Setiap query wajib ter-scope; kebocoran data = bug kritis |
 | Auth manual (tanpa Breeze) | Memakai design system yang sudah ada | Controller/request harus dirawat sendiri |
 | Workspace di sesi + kolom user | Cepat, tahan restart sesi, mendukung multi-tab | Perlu validasi keanggotaan setiap resolusi |
-| Global scope fail-closed | Kesalahan lupa konteks tidak membocorkan data | Query lintas tenant harus eksplisit `withoutGlobalScopes()` |
+| Global scope fail-closed | Kesalahan lupa konteks tidak membocorkan data | Query lintas tenant harus eksplisit `withoutGlobalScope(WorkspaceScope::class)` |
+| Uang `DECIMAL` + bcmath | Hasil deterministik tanpa galat float | Aritmetika wajib lewat `Money`; cast Eloquent berupa string |
+| Nomor invoice per periode | Urutan mudah dibaca dan direset bulanan | Perlu tabel counter dan lock di dalam transaksi |
+| Audit trail di tabel sendiri | Jejak tidak dapat diubah bersama data bisnis | Penulisan audit harus disiplin di setiap aksi sensitif |
 | Blade + Alpine | Cepat dibangun, SEO baik, bundel kecil | Interaksi kompleks perlu Alpine yang tertata |
 | Tailwind 4 CSS-first | Token dan dark mode satu sumber | Tim harus paham sintaks `@theme` |
 | MySQL | Familiar, transaksional, tooling matang | Perlu backup dan migrasi yang disiplin |
 | PHPUnit | Standar Laravel, stabil | Tidak memakai Pest |
 
-## 11. Non-goals Fase 4
+## 11. Non-goals Fase 5
 
 - Undangan anggota, transfer kepemilikan, dan pengelolaan peran lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
-- 2FA, audit log, dan pembatasan sesi per perangkat.
-- Modul penjualan, keuangan, inventori, laporan, dan integrasi pembayaran.
+- 2FA dan pembatasan sesi per perangkat. Audit trail baru mencakup aksi keuangan, belum seluruh
+  aplikasi.
+- Modul penjualan dan inventori, laporan, serta integrasi pembayaran (Fase 6–7).
+- Diskon per invoice, pajak bertingkat, multi-mata uang, dan pembayaran otomatis.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).
 

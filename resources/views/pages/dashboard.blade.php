@@ -14,7 +14,7 @@
             <div class="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-2xl">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-badge variant="brand" dot>Fase 4 · Workspace aktif</x-badge>
+                        <x-badge variant="brand" dot>Fase 5 · Workspace aktif</x-badge>
                         <x-badge variant="outline" icon="shield">{{ $role?->label() ?? 'Anggota' }}</x-badge>
                     </div>
 
@@ -24,7 +24,7 @@
 
                     <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
                         Anda bekerja di <span class="font-semibold text-ink">{{ $workspace->name }}</span>.
-                        Kelola klien, proyek, dan tugas dari satu ruang kerja yang terisolasi.
+                        Kelola klien, proyek, tugas, dan tagihan dari satu ruang kerja yang terisolasi.
                     </p>
 
                     <div class="mt-6 flex flex-wrap items-center gap-2.5">
@@ -254,6 +254,87 @@
                             <p class="mt-1.5 text-[0.6875rem] text-muted">
                                 {{ $percent }}% · {{ $project->tasks_done_count }}/{{ $project->tasks_count }} tugas selesai
                             </p>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-card>
+
+        {{-- Finance --}}
+        <x-card
+            title="Keuangan"
+            description="Saldo tagihan dan invoice terbaru di workspace ini. Semua nominal dihitung dengan aritmetika desimal presisi."
+        >
+            <x-slot:header>
+                <x-button :href="route('invoices.index')" variant="ghost" size="sm" icon="arrow-right" icon-position="right">
+                    Semua
+                </x-button>
+            </x-slot:header>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <x-stat-card
+                    label="Belum dibayar"
+                    :value="'Rp '.\App\Support\Formatter::money($outstandingAmount)"
+                    hint="Sisa tagihan invoice aktif"
+                    icon="wallet"
+                    tone="warning"
+                />
+
+                <x-stat-card
+                    label="Invoice aktif"
+                    :value="$unpaidInvoicesCount"
+                    hint="Diterbitkan dan belum lunas"
+                    icon="receipt"
+                    tone="brand"
+                />
+
+                <x-stat-card
+                    label="Lunas"
+                    :value="$paidInvoicesCount"
+                    hint="Terbayar penuh"
+                    icon="check-circle"
+                    tone="success"
+                />
+            </div>
+
+            @if ($recentInvoices->isEmpty())
+                <div class="mt-4 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-muted/40 px-5 py-8 text-center">
+                    <span class="inline-flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                        <x-icon name="receipt" class="size-5" />
+                    </span>
+
+                    <p class="mt-3 text-sm font-semibold text-ink">Belum ada invoice</p>
+                    <p class="mt-1 max-w-xs text-xs leading-relaxed text-muted">
+                        Buat invoice pertama sebagai draf, lengkapi item tagihan, lalu terbitkan untuk mulai mencatat pembayaran.
+                    </p>
+
+                    @can('create', \App\Models\Invoice::class)
+                        <x-button :href="route('invoices.create')" size="sm" class="mt-4" icon="plus">
+                            Tambah invoice
+                        </x-button>
+                    @endcan
+                </div>
+            @else
+                <ul class="mt-4 divide-y divide-line/80">
+                    @foreach ($recentInvoices as $invoice)
+                        <li class="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="min-w-0">
+                                <a href="{{ route('invoices.show', $invoice) }}" class="truncate text-sm font-semibold text-ink transition hover:text-brand">
+                                    {{ $invoice->invoice_number }}
+                                    <span class="font-normal text-muted">· {{ $invoice->client_name }}</span>
+                                </a>
+                                <p class="text-[0.6875rem] text-muted">
+                                    Jatuh tempo {{ \App\Support\Formatter::date($invoice->due_date?->toDateString()) }}
+                                    @if ($invoice->status !== \App\Enums\InvoiceStatus::Draft)
+                                        · Sisa Rp {{ \App\Support\Formatter::money($invoice->balanceDue()) }}
+                                    @endif
+                                </p>
+                            </div>
+
+                            <div class="flex items-center gap-3">
+                                <p class="text-sm font-semibold text-ink">Rp {{ \App\Support\Formatter::money($invoice->total) }}</p>
+                                <x-badge :variant="$invoice->status->tone()" dot>{{ $invoice->status->label() }}</x-badge>
+                            </div>
                         </li>
                     @endforeach
                 </ul>

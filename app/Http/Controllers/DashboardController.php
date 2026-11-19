@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\InvoiceStatus;
 use App\Enums\ProjectStatus;
 use App\Enums\TaskStatus;
 use App\Models\Client;
+use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\Task;
+use App\Support\Money;
 use App\Support\SystemStatus;
 use App\Support\WorkspaceContext;
 use Illuminate\View\View;
@@ -43,6 +46,18 @@ class DashboardController extends Controller
                 ->latest('id')
                 ->limit(4)
                 ->get(),
+            'outstandingAmount' => Invoice::query()
+                ->whereIn('status', [InvoiceStatus::Issued, InvoiceStatus::PartiallyPaid])
+                ->get()
+                ->reduce(
+                    fn (string $carry, Invoice $invoice) => Money::add($carry, $invoice->balanceDue()),
+                    '0.00',
+                ),
+            'unpaidInvoicesCount' => Invoice::query()
+                ->whereIn('status', [InvoiceStatus::Issued, InvoiceStatus::PartiallyPaid])
+                ->count(),
+            'paidInvoicesCount' => Invoice::query()->where('status', InvoiceStatus::Paid)->count(),
+            'recentInvoices' => Invoice::query()->latest('id')->limit(4)->get(),
             'status' => $status,
             'checklist' => $systemStatus->checklist($status),
         ]);

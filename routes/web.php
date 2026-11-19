@@ -7,6 +7,8 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceSwitchController;
@@ -67,6 +69,15 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::patch('tasks/{task}/status', [TaskController::class, 'updateStatus'])->name('tasks.status');
     Route::patch('tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
     Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
+
+    Route::resource('invoices', InvoiceController::class);
+    Route::post('invoices/{invoice}/issue', [InvoiceController::class, 'issue'])->name('invoices.issue');
+    Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
+
+    Route::post('invoices/{invoice}/payments', [InvoicePaymentController::class, 'store'])
+        ->name('invoices.payments.store');
+    Route::delete('payments/{payment}', [InvoicePaymentController::class, 'destroy'])
+        ->name('payments.destroy');
 
     Route::post('/workspaces/{workspace}/switch', WorkspaceSwitchController::class)
         ->name('workspaces.switch');

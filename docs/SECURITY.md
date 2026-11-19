@@ -1,9 +1,9 @@
 # Keamanan
 
-Dokumen ini memisahkan **kondisi nyata Fase 4** dari **kebijakan yang wajib diterapkan** saat
+Dokumen ini memisahkan **kondisi nyata Fase 5** dari **kebijakan yang wajib diterapkan** saat
 modul bisnis ditambahkan. Jangan menganggap fitur yang belum ada sebagai perlindungan.
 
-## 1. Postur Fase 4
+## 1. Postur Fase 5
 
 Yang sudah berlaku:
 
@@ -21,16 +21,20 @@ Yang sudah berlaku:
 - `.env` diabaikan Git; hanya `.env.example` yang di-commit dan tidak memuat rahasia.
 - `APP_DEBUG=true` hanya untuk lingkungan lokal; produksi wajib `false`.
 - Isolasi tenant diterapkan dan diuji (lihat bagian 3).
-- Aksi klien dan proyek destruktif (hapus) dibatasi peran owner/admin, konfirmasi di UI, dan
-  soft delete sehingga baris tetap dapat dipulihkan dari database. Archive/restore klien tidak
-  menghapus apa pun: hanya mengubah kolom `status` dan tetap tunduk pada policy serta scope
-  workspace. Penghapusan tugas lembut dan terbuka untuk semua anggota workspace.
+- Aksi klien, proyek, dan invoice yang destruktif (hapus) dibatasi peran owner/admin, konfirmasi
+  di UI, dan soft delete sehingga baris tetap dapat dipulihkan dari database. Archive/restore
+  klien tidak menghapus apa pun: hanya mengubah kolom `status` dan tetap tunduk pada policy serta
+  scope workspace. Penghapusan tugas lembut dan terbuka untuk semua anggota workspace.
+- Invoice terbit bersifat tetap; hanya draf yang dapat diubah atau dihapus. Pembayaran hanya
+  dapat dicatat dan dihapus oleh owner/admin, dan pembayaran berlebih ditolak.
+- Aksi keuangan sensitif dicatat di `audit_logs` append-only (aktor, workspace, subjek, properti).
 
 Keterbatasan yang harus disadari:
 
 - **Registrasi belum memiliki rate limit khusus.** Endpoint `POST /register` hanya dilindungi
   validasi dan unique email. Pertimbangkan `throttle` sebelum produksi.
-- **Belum ada 2FA**, audit log, atau pembatasan sesi per perangkat.
+- **Belum ada 2FA** atau pembatasan sesi per perangkat. Audit trail baru mencakup aksi keuangan,
+  belum seluruh aplikasi.
 - **Reset kata sandi tidak mengakhiri sesi lain.** `remember_token` diperbarui, tetapi cookie
   sesi yang masih aktif di perangkat lain tidak langsung dicabut.
 - Belum ada alur perubahan email dengan verifikasi ulang.
@@ -107,22 +111,41 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat/menambah/mengubah proyek | Ya | Ya | Ya |
 | Menghapus proyek (soft delete) | Ya | Ya | Tidak |
 | Melihat/menambah/mengubah/hapus tugas | Ya | Ya | Ya |
+| Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
+| Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
+| Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 
 - Hak akses diperiksa di server melalui policy; UI hanya menyembunyikan tombol.
-- Aksi destruktif tetap memerlukan konfirmasi di UI dan sebaiknya audit log pada fase lanjutan.
+- Aksi destruktif tetap memerlukan konfirmasi di UI. Aksi keuangan (invoice dan pembayaran)
+  menulis entri `audit_logs`; aksi klien, proyek, dan tugas belum memiliki audit trail.
 - Owner terakhir tidak boleh dihapus atau diturunkan tanpa proses transfer kepemilikan. Alur
   transfer belum diimplementasikan pada Fase 2.
+- Audit trail bersifat append-only; jangan menambahkan update atau delete pada `audit_logs`.
+  Koreksi dilakukan dengan entri baru yang menjelaskan perubahan.
 
 ## 6. Validasi dan penyimpanan
 
-- Input auth, klien, proyek, dan tugas melalui Form Request; aturan `exists` untuk `client_id`
-  dan `assignee_id` selalu menambahkan klausa `workspace_id` agar referensi lintas workspace
-  ditolak. Mass assignment dibatasi atribut yang eksplisit; `created_by`, `workspace_id`, dan
-  `status` awal diisi server, bukan dari form. `workspace_id` tidak pernah berasal dari input
-  pengguna.
+- Input auth, klien, proyek, tugas, invoice, dan pembayaran melalui Form Request; aturan `exists`
+  untuk `client_id` dan `assignee_id` selalu menambahkan klausa `workspace_id` agar referensi
+  lintas workspace ditolak. Mass assignment dibatasi atribut yang eksplisit; `created_by`,
+  `workspace_id`, nomor invoice, status, total, dan snapshot diisi server, bukan dari form.
+  `workspace_id` tidak pernah berasal dari input pengguna.
 - Validasi antar-tabel: `deadline` proyek tidak boleh mendahului `start_date`; `due_date` tugas
-  tidak boleh melewati `deadline` proyek bila keduanya terisi.
-- Nominal uang (fase berikutnya) memakai integer; validasi rentang dan tanda sebelum menyimpan.
+  tidak boleh melewati `deadline` proyek bila keduanya terisi; invoice hanya dapat diterbitkan
+  bila total > 0 dan `due_date` tidak mendahului tanggal terbit.
+- Nominal uang divalidasi sebagai desimal maksimal 2 angka di belakang koma dan disimpan sebagai
+  `DECIMAL(18,2)`; kuantitas maksimal 3 angka desimal. Pembayaran wajib > 0, tidak melebihi sisa
+  tagihan, dan `paid_at` tidak boleh di masa depan. Seluruh aritmetika memakai
+  `App\Support\Money` (bcmath), bukan float.
+- Snapshot billing (`client_name`, `client_email`, `client_phone`, `client_address`) diisi dengan
+  `forceFill` setelah nomor invoice dibuat; kolom ini tidak `fillable` sehingga payload tidak
+  dapat menimpanya. Perubahan data klien tidak mengubah invoice historis.
+- Nomor invoice dibuat di dalam transaksi dengan `lockForUpdate` pada `invoice_sequences`; unique
+  `(workspace_id, invoice_number)` mencegah duplikasi meskipun terjadi percobaan paralel.
+- Pencatatan dan penghapusan pembayaran, penerbitan invoice, serta perubahan invoice berjalan di
+  `DB::transaction()`. Saat melewati scope tenant, gunakan
+  `withoutGlobalScope(WorkspaceScope::class)` agar pembayaran yang sudah di-soft-delete tetap
+  dikecualikan dari perhitungan saldo.
 - Upload file (fase berikutnya): validasi MIME/ukuran, simpan di disk non-publik, dan sajikan
   melalui controller yang memeriksa otorisasi.
 - Jangan menyimpan HTML mentah dari pengguna. Jika dibutuhkan, sanitasi dengan allowlist.
