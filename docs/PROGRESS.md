@@ -11,8 +11,8 @@ Terakhir diperbarui: **19 November 2026**
 | 3 | Modul manajemen klien (CRUD, pencarian, filter, detail, arsip, isolasi) | **Selesai** |
 | 4 | Modul manajemen proyek & tugas (CRUD, filter, penugasan, progres, isolasi) | **Selesai** |
 | 5 | Invoice & pembayaran (item, snapshot, pajak, PDF, pembayaran parsial, audit) | **Selesai** |
-| 6 | Penjualan & inventori (produk, transaksi penjualan, stok) | Belum dimulai |
-| 7 | Laporan, audit lanjutan, dan integrasi | Belum dimulai |
+| 6 | Dashboard & laporan (metrik aktual, filter periode, tren, piutang, jatuh tempo) | **Selesai** |
+| 7 | Penjualan, inventori, dan pengaturan workspace | Belum dimulai |
 
 ## Checklist Fase 1
 
@@ -152,33 +152,68 @@ untuk seluruh skenario keuangan. Dependensi PDF `barryvdh/laravel-dompdf` disetu
 | Pemeriksaan UI | Halaman index, detail, form, dashboard, dan PDF dirender melalui feature test HTTP; audit visual screenshot belum dijalankan pada fase ini | Sebagian |
 | Dokumentasi | README + 6 dokumen diperbarui untuk Fase 5 | Selesai |
 
+## Checklist Fase 6
+
+Fase 6 berfokus pada dashboard dan laporan berbasis data nyata. Tidak ada modul penjualan,
+inventori, atau pengaturan yang dikerjakan pada fase ini.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Sumber angka tunggal | `App\Support\WorkspaceMetrics` memusatkan seluruh agregasi dashboard dan laporan; controller tidak menghitung ulang nominal | Selesai |
+| Metrik dashboard | Total klien, proyek aktif, pendapatan, piutang, jatuh tempo, proyek terbaru, tugas mendatang, dan invoice terbaru dari database workspace aktif | Selesai |
+| Halaman laporan | Route `GET /reports` (`reports.index`) dengan ringkasan periode, tren pendapatan bulanan, klien teratas, sebaran status invoice/proyek, dan daftar invoice jatuh tempo | Selesai |
+| Filter periode | `ReportPeriod`: `this_month`, `last_month`, `last_30_days`, `this_quarter`, `this_year`, `all`, dan `custom` (`from`/`to` `Y-m-d`) | Selesai |
+| Validasi periode | Preset tak dikenal, tanggal tidak valid/overflow, parameter array, dan rentang terbalik jatuh kembali ke `this_month` | Selesai |
+| Semantik filter | Pendapatan, jumlah pembayaran, tren, dan klien teratas mengikuti periode; piutang, jatuh tempo, klien, dan proyek adalah kondisi saat ini; dijelaskan di UI | Selesai |
+| Definisi pendapatan | `SUM(payments.amount)` pembayaran non-soft-deleted dengan `paid_at` di dalam periode | Selesai |
+| Definisi piutang | `SUM(total - paid_amount)` invoice `issued` dan `partially_paid` melalui agregasi SQL | Selesai |
+| Definisi jatuh tempo | Invoice payable dengan `due_date` sebelum hari ini; jumlah dan nominal ditampilkan | Selesai |
+| Tugas mendatang | Status bukan `done`, `due_date` hari ini atau setelahnya, urut tenggat terdekat; tugas lewat tenggat dihitung terpisah | Selesai |
+| Mata uang | Semua nominal dashboard, laporan, invoice, dan PDF memakai `Formatter::rupiah()` (`Rp 1.250.000,00`) dan aritmetika `Money` | Selesai |
+| Optimasi query | Agregasi `COUNT`/`SUM`/`GROUP BY`, eager loading `client`/`project`, dan `withCount`; test memastikan daftar proyek terbaru tidak N+1 | Selesai |
+| Isolasi tenant | Klien, proyek, invoice, pembayaran, dan laporan lintas workspace tidak terlihat; scope fail-closed tetap berlaku | Selesai |
+| Akses laporan | Semua anggota workspace dapat melihat dashboard dan laporan (read-only); tidak ada aksi tulis di halaman laporan | Selesai |
+| UI responsif light/dark | Kartu metrik, filter periode, tren batang, tabel status, daftar jatuh tempo, empty state, dan catatan semantik filter | Selesai |
+| Integrasi UI | Sidebar "Laporan" + ikon `chart`, penanda Fase 6 aktif, modul mendatang ditandai Fase 7, footer dan layout tamu diperbarui | Selesai |
+| Pengujian | 200 test, 978 assertion, semua lolos; 10 test / 140 assertion baru untuk Fase 6 | Selesai |
+| Unit test periode | `ReportPeriodTest`: batas setiap preset, rentang khusus, validasi, fallback, dan `applyTo()` | Selesai |
+| Feature test dashboard | `DashboardReportTest`: angka aktual, filter periode, isolasi tenant, soft-deleted payment, tugas mendatang, query tanpa N+1 | Selesai |
+| Feature test laporan | `ReportsPageTest`: akses member, tren, klien teratas, sebaran status, jatuh tempo, filter, isolasi | Selesai |
+| Gaya kode | Pint lolos pada seluruh file PHP yang diubah | Selesai |
+| Build asset | `npm run build` berhasil; Blade berhasil di-cache | Selesai |
+| Pemeriksaan UI | Dashboard dan laporan dirender melalui feature test HTTP; audit visual screenshot belum dijalankan pada fase ini | Sebagian |
+| Dokumentasi | README, ARCHITECTURE, SECURITY, DEVELOPMENT, PROGRESS, dan CHANGELOG diperbarui untuk Fase 6 | Selesai |
+
 ## Verifikasi terakhir
 
 Dijalankan pada 19 November 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 190 test, 190 passed, 838 assertions, ±45 detik
+→ 200 test, 200 passed, 978 assertions, ±24 detik
 
-D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
-→ fixed 11 file, rerun test tetap hijau
+D:\tools\php84\php.exe vendor\bin\pint --format agent <file yang diubah>
+→ passed; opsi --dirty tidak tersedia karena direktori kerja tidak dikenali sebagai repo Git
+
+D:\tools\php84\php.exe artisan view:cache
+→ Blade templates cached successfully
 
 npm run build
-→ built; font lokal di public/build
+→ built; font lokal dan manifest di public/build
 
 D:\tools\php84\php.exe artisan migrate
-→ 15 migrasi; 19 tabel di database usahaflow
+→ 15 migrasi; 19 tabel di database usahaflow (tidak ada migrasi baru pada Fase 6)
 ```
 
-Fase 5 diverifikasi melalui feature test HTTP untuk daftar invoice, form tambah/ubah, halaman
-detail, dashboard keuangan, dan unduhan PDF (memeriksa header `application/pdf` serta awalan
-`%PDF`). Audit visual screenshot seperti pada Fase 4 **belum dijalankan** untuk halaman invoice;
-jangan menganggapnya sudah dilakukan.
+Fase 6 diverifikasi melalui feature test HTTP untuk dashboard, filter periode, dan halaman laporan,
+termasuk isolasi tenant dan angka aktual. Audit visual screenshot seperti pada Fase 4 **belum
+dijalankan** untuk dashboard/laporan baru; jangan menganggapnya sudah dilakukan.
 
 ## Yang belum ada
 
 - Undangan anggota, pengelolaan peran lewat UI, transfer kepemilikan.
-- Modul penjualan, inventori, laporan, dan integrasi pembayaran (Fase 6–7).
+- Modul penjualan, inventori, dan pengaturan workspace (Fase 7).
+- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengiriman email otomatis.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
@@ -208,17 +243,22 @@ jangan menganggapnya sudah dilakukan.
     yang sudah di-soft-delete tidak ikut terhitung.
 13. **Audit trail append-only.** Jangan menambah update/delete pada `audit_logs`; koreksi
     dilakukan dengan entri baru.
+14. **Dua semantik angka laporan.** Pendapatan dan peringkat mengikuti periode, sedangkan piutang,
+    jatuh tempo, klien, dan proyek adalah kondisi saat ini. Jangan mencampur keduanya tanpa
+    menjelaskan label di UI.
+15. **Tren bulanan memakai `DATE_FORMAT` MySQL.** Jika database diganti, query agregasi di
+    `WorkspaceMetrics::revenueByMonth()` perlu disesuaikan.
 
-## Langkah berikutnya (Fase 6)
+## Langkah berikutnya (Fase 7)
 
-1. Finalkan matriks peran untuk modul penjualan dan inventori.
-2. Rancang tabel `products`, `sales`, `sale_items`, `stock_movements` dengan `workspace_id` dan
-   indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
+1. Finalkan matriks peran dan alur kerja modul penjualan, inventori, serta pengaturan workspace.
+2. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
+   serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 3. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang
    tidak boleh negatif dan mutasi stok dalam transaksi.
 4. Hubungkan penjualan ke invoice Fase 5 tanpa menduplikasi logika perhitungan uang.
-5. Bangun UI penjualan/inventori yang konsisten dengan design system Fase 1–5.
-6. Perbarui `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, dan dokumen ini.
+5. Bangun UI penjualan/inventori/pengaturan yang konsisten dengan design system Fase 1–6.
+6. Perbarui `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, dan dokumen ini setelah verifikasi.
 
 ## Riwayat
 

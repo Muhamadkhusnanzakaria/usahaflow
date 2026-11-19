@@ -122,7 +122,7 @@ D:\tools\php84\php.exe artisan test --compact --filter=test_cross_workspace_upda
 Test memakai database `usahaflow_test` dan `RefreshDatabase`. Jangan mengubah `phpunit.xml`
 menunjuk ke database pengembangan.
 
-Cakupan Fase 2–5:
+Cakupan Fase 2–6:
 
 | File | Fokus |
 | --- | --- |
@@ -146,6 +146,9 @@ Cakupan Fase 2–5:
 | `InvoicePaymentTest` | pembayaran parsial/penuh/lebih, hapus, rekalkulasi status, validasi |
 | `InvoiceIsolationTest` | invoice, pembayaran, dan PDF lintas workspace ditolak (`404`) |
 | `InvoicePdfTest` | unduhan PDF, header konten, nama file, akses member |
+| `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
+| `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
+| `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
 | `AuditTrailTest` | penulisan entri, query per subjek, perilaku tanpa workspace |
 | `Policies/WorkspacePolicyTest` | matriks peran workspace |
 | `Policies/ClientPolicyTest` | matriks peran klien dan konteks kosong |

@@ -188,8 +188,8 @@
                     <tr>
                         <td>{{ $item->description }}</td>
                         <td class="num">{{ \App\Support\Money::trim((string) $item->quantity) }}</td>
-                        <td class="num">Rp {{ \App\Support\Formatter::money($item->unit_price) }}</td>
-                        <td class="num"><strong>Rp {{ \App\Support\Formatter::money($item->line_total) }}</strong></td>
+                        <td class="num">{{ \App\Support\Formatter::rupiah($item->unit_price) }}</td>
+                        <td class="num"><strong>{{ \App\Support\Formatter::rupiah($item->line_total) }}</strong></td>
                     </tr>
                 @endforeach
             </tbody>
@@ -198,24 +198,24 @@
         <table class="totals">
             <tr>
                 <td class="row-label">Subtotal</td>
-                <td class="row-value">Rp {{ \App\Support\Formatter::money($invoice->subtotal) }}</td>
+                <td class="row-value">{{ \App\Support\Formatter::rupiah($invoice->subtotal) }}</td>
             </tr>
             <tr>
                 <td class="row-label">Pajak ({{ \App\Support\Money::trim((string) $invoice->tax_rate) }}%)</td>
-                <td class="row-value">Rp {{ \App\Support\Formatter::money($invoice->tax_amount) }}</td>
+                <td class="row-value">{{ \App\Support\Formatter::rupiah($invoice->tax_amount) }}</td>
             </tr>
             <tr class="grand">
                 <td>Total</td>
-                <td>Rp {{ \App\Support\Formatter::money($invoice->total) }}</td>
+                <td>{{ \App\Support\Formatter::rupiah($invoice->total) }}</td>
             </tr>
             @if ($invoice->status !== \App\Enums\InvoiceStatus::Draft)
                 <tr>
                     <td class="row-label">Sudah dibayar</td>
-                    <td class="row-value">Rp {{ \App\Support\Formatter::money($invoice->paid_amount) }}</td>
+                    <td class="row-value">{{ \App\Support\Formatter::rupiah($invoice->paid_amount) }}</td>
                 </tr>
                 <tr class="grand">
                     <td>Sisa tagihan</td>
-                    <td>Rp {{ \App\Support\Formatter::money($invoice->balanceDue()) }}</td>
+                    <td>{{ \App\Support\Formatter::rupiah($invoice->balanceDue()) }}</td>
                 </tr>
             @endif
         </table>

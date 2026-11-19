@@ -354,7 +354,7 @@ class InvoiceManagementTest extends TestCase
 
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Keuangan')
+            ->assertSee('Invoice terbaru')
             ->assertSee($invoice->invoice_number);
     }
 

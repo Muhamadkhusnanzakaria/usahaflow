@@ -1,6 +1,6 @@
 # Arsitektur UsahaFlow
 
-Dokumen ini menjelaskan bentuk sistem setelah Fase 5, keputusan yang sudah ditetapkan, dan batas
+Dokumen ini menjelaskan bentuk sistem setelah Fase 6, keputusan yang sudah ditetapkan, dan batas
 yang harus dijaga saat modul bisnis ditambahkan.
 
 ## 1. Tujuan dan batasan
@@ -13,7 +13,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
 - Isolasi data ditegakkan di lapisan aplikasi (scope, policy, validasi), bukan di lapisan infra.
 - Fase 2 mencakup identitas dan workspace; Fase 3 menambahkan modul klien; Fase 4 menambahkan
   modul proyek dan tugas sebagai bukti isolasi tenant yang dapat direplikasi; Fase 5 menambahkan
-  invoice, pembayaran manual, dan audit trail keuangan. Modul penjualan dan inventori belum ada.
+  invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
+  yang dihitung dari data aktual. Modul penjualan dan inventori belum ada.
 
 ## 2. Gaya arsitektur
 
@@ -22,7 +23,7 @@ melalui namespace, folder, dan kontrak internal. Tujuannya mendapatkan kesederha
 monolith tanpa mencampur logika penjualan, keuangan, dan inventori dalam satu lapisan global.
 
 **Shared schema multi-tenancy**: semua tenant memakai skema yang sama. Setiap tabel domain wajib
-memiliki `workspace_id`. Fase 2–4 menerapkan tiga lapis pertahanan:
+memiliki `workspace_id`. Fase 2–6 menerapkan tiga lapis pertahanan:
 
 1. **Global scope** Eloquent pada `Client`, `Project`, dan `Task` yang menyaring `workspace_id`
    dan menutup query (`1 = 0`) bila tidak ada workspace aktif.
@@ -42,12 +43,14 @@ Browser
 Laravel 13 (PHP 8.4)
   ├── Routing web          routes/web.php
   ├── Middleware auth       login, verified, workspace
-  ├── Controllers           Auth/*, Dashboard, Client, Project, Task, WorkspaceSwitch
+  ├── Controllers           Auth/*, Dashboard, Report, Client, Project, Task, WorkspaceSwitch
   ├── Actions               ProvisionUserWorkspace
   ├── Enums                 WorkspaceRole, ClientType, ClientStatus,
-  │                         ProjectStatus, TaskStatus, TaskPriority
-  ├── Policies              WorkspacePolicy, ClientPolicy, ProjectPolicy, TaskPolicy
-  ├── Support               WorkspaceContext, SystemStatus
+  │                         ProjectStatus, TaskStatus, TaskPriority,
+  │                         InvoiceStatus, PaymentMethod
+  ├── Policies              WorkspacePolicy, ClientPolicy, ProjectPolicy, TaskPolicy,
+  │                         InvoicePolicy, PaymentPolicy
+  ├── Support               WorkspaceContext, SystemStatus, ReportPeriod, WorkspaceMetrics
   ├── Blade components      resources/views
   └── Eloquent             MySQL 8.4 (schema usahaflow)
                               │
@@ -76,7 +79,8 @@ app/
       TaskController.php               # create/store/edit/update/updateStatus/destroy
       InvoiceController.php            # index/show/create/store/edit/update/issue/pdf/destroy
       InvoicePaymentController.php     # store/destroy pembayaran manual
-      DashboardController.php          # kartu statistik, proyek & tugas, ringkasan keuangan
+      DashboardController.php          # metrik live workspace + filter periode
+      ReportController.php             # laporan pendapatan, piutang, dan operasional
       WorkspaceSwitchController.php
     Middleware/ResolveWorkspaceContext.php
     Requests/                          # RegisterRequest, LoginRequest, client/project/task,
@@ -91,22 +95,23 @@ app/
   Providers/AppServiceProvider.php     # policy, password default, scoped context
   Support/
     Money.php, Formatter.php, InvoiceNumberGenerator.php, InvoiceTotals.php,
-    AuditTrail.php, SystemStatus.php, WorkspaceContext.php
+    AuditTrail.php, SystemStatus.php, WorkspaceContext.php,
+    ReportPeriod.php, WorkspaceMetrics.php
 resources/
   css/app.css                          # token + Tailwind
   js/app.js                            # Alpine store
   views/
     auth/                              # login, register, forgot/reset, verify
-    components/                        # komponen UI anonim
+    components/                        # komponen UI anonim, termasuk period-filter
     components/layouts/                # layout guest dan app
     pages/                             # dashboard, clients, projects, tasks, invoices,
-                                       # design system
+                                       # reports, design system
     pdf/invoice.blade.php              # template dompdf mandiri (CSS inline)
 routes/web.php
 database/migrations/                   # 15 migrasi (3 bawaan + 4 Fase 2 + 1 Fase 3 +
                                        # 2 Fase 4 + 5 Fase 5)
-tests/Feature/                         # 190 test termasuk isolasi tenant dan PDF
-tests/Unit/                            # unit test aritmetika Money
+tests/Feature/                         # 200 test termasuk isolasi tenant, PDF, dan laporan
+tests/Unit/                            # unit test aritmetika Money dan batas ReportPeriod
 ```
 
 Rencana penambahan saat modul bisnis dibangun (belum dibuat):
@@ -231,6 +236,29 @@ lagi dihitung. Hasilnya deterministik meskipun konteks workspace tidak tersedia.
   (tanpa aset Vite) agar dapat dirender dompdf di luar siklus request browser. Nama unduhan
   berasal dari nomor invoice dengan `/` diganti `-`.
 
+### Dashboard dan laporan Fase 6
+
+- **Sumber angka tunggal**: `App\Support\WorkspaceMetrics` menjadi satu-satunya tempat agregasi
+  dashboard dan laporan. Controller tidak menghitung ulang nominal dan tidak menyimpan statistik.
+- **Scope tenant**: seluruh metrik memakai model dengan `WorkspaceScope`, sehingga angka otomatis
+  mengikuti workspace aktif dan gagal tertutup tanpa konteks. Laporan tidak menerima
+  `workspace_id` dari request.
+- **Agregasi SQL**: total klien/proyek, pendapatan, piutang, jatuh tempo, tren bulanan, peringkat
+  klien, dan sebaran status dihitung dengan `COUNT`/`SUM`/`GROUP BY`; daftar terbaru memakai
+  eager loading dan `withCount` agar tidak terjadi N+1.
+- **Periode**: `App\Support\ReportPeriod` memetakan preset `this_month`, `last_month`,
+  `last_30_days`, `this_quarter`, `this_year`, `all`, dan `custom` (`from`/`to` format `Y-m-d`).
+  Input tidak valid atau rentang terbalik jatuh kembali ke `this_month`, sehingga query string
+  yang rusak tidak menghasilkan laporan tidak stabil.
+- **Semantik filter**: pendapatan (`SUM(payments.amount)` pembayaran aktif dengan `paid_at` dalam
+  periode), jumlah pembayaran, tren bulanan, dan klien teratas mengikuti periode. Piutang
+  (`total - paid_amount` untuk invoice `issued`/`partially_paid`), jatuh tempo (`due_date` lampau
+  dengan sisa tagihan), klien, dan proyek adalah kondisi saat ini. Perbedaan ini dijelaskan di UI.
+- **Uang**: seluruh nominal melewati `Money` dan ditampilkan dengan `Formatter::rupiah()` agar
+  format rupiah konsisten di dashboard, laporan, invoice, dan PDF.
+- **Tugas mendatang**: status bukan `done`, `due_date` hari ini atau setelahnya, diurutkan dari
+  tenggat terdekat; tugas lewat tenggat dihitung terpisah.
+
 ## 8. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
@@ -239,8 +267,9 @@ lagi dihitung. Hasilnya deterministik meskipun konteks workspace tidak tersedia.
 | `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
 | `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Tidak | Tidak |
 
-Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Belum ada UI undangan
-anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
+Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
+dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
+Belum ada UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
 
 ## 9. Frontend dan design system
 
@@ -273,14 +302,15 @@ anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
 | MySQL | Familiar, transaksional, tooling matang | Perlu backup dan migrasi yang disiplin |
 | PHPUnit | Standar Laravel, stabil | Tidak memakai Pest |
 
-## 11. Non-goals Fase 5
+## 11. Non-goals Fase 6
 
 - Undangan anggota, transfer kepemilikan, dan pengelolaan peran lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
 - 2FA dan pembatasan sesi per perangkat. Audit trail baru mencakup aksi keuangan, belum seluruh
   aplikasi.
-- Modul penjualan dan inventori, laporan, serta integrasi pembayaran (Fase 6–7).
+- Modul penjualan, inventori, dan pengaturan workspace (Fase 7).
+- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengiriman email otomatis.
 - Diskon per invoice, pajak bertingkat, multi-mata uang, dan pembayaran otomatis.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).

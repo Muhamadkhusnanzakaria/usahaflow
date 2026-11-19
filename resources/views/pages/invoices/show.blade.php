@@ -83,8 +83,8 @@
                                         <tr>
                                             <td class="px-5 py-3 text-ink sm:px-6">{{ $item->description }}</td>
                                             <td class="px-3 py-3 text-right text-ink-soft">{{ \App\Support\Money::trim((string) $item->quantity) }}</td>
-                                            <td class="px-3 py-3 text-right text-ink-soft">Rp {{ \App\Support\Formatter::money($item->unit_price) }}</td>
-                                            <td class="px-5 py-3 text-right font-semibold text-ink sm:px-6">Rp {{ \App\Support\Formatter::money($item->line_total) }}</td>
+                                            <td class="px-3 py-3 text-right text-ink-soft">{{ \App\Support\Formatter::rupiah($item->unit_price) }}</td>
+                                            <td class="px-5 py-3 text-right font-semibold text-ink sm:px-6">{{ \App\Support\Formatter::rupiah($item->line_total) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -94,17 +94,17 @@
                         <div class="space-y-1.5 border-t border-line/80 px-5 py-4 text-sm sm:px-6">
                             <div class="flex items-center justify-between gap-4 text-muted">
                                 <span>Subtotal</span>
-                                <span class="font-semibold text-ink-soft">Rp {{ \App\Support\Formatter::money($invoice->subtotal) }}</span>
+                                <span class="font-semibold text-ink-soft">{{ \App\Support\Formatter::rupiah($invoice->subtotal) }}</span>
                             </div>
 
                             <div class="flex items-center justify-between gap-4 text-muted">
                                 <span>Pajak ({{ \App\Support\Money::trim((string) $invoice->tax_rate) }}%)</span>
-                                <span class="font-semibold text-ink-soft">Rp {{ \App\Support\Formatter::money($invoice->tax_amount) }}</span>
+                                <span class="font-semibold text-ink-soft">{{ \App\Support\Formatter::rupiah($invoice->tax_amount) }}</span>
                             </div>
 
                             <div class="flex items-center justify-between gap-4 border-t border-line/80 pt-2 text-base font-bold text-ink">
                                 <span>Total</span>
-                                <span>Rp {{ \App\Support\Formatter::money($invoice->total) }}</span>
+                                <span>{{ \App\Support\Formatter::rupiah($invoice->total) }}</span>
                             </div>
                         </div>
                     @endif
@@ -137,7 +137,7 @@
                                     required
                                     inputmode="decimal"
                                     placeholder="500000.00"
-                                    hint="Sisa tagihan: Rp {{ \App\Support\Formatter::money($invoice->balanceDue()) }}"
+                                    hint="Sisa tagihan: {{ \App\Support\Formatter::rupiah($invoice->balanceDue()) }}"
                                 />
 
                                 <x-input
@@ -196,7 +196,7 @@
                             @foreach ($invoice->payments as $payment)
                                 <li class="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                                     <div>
-                                        <p class="text-sm font-semibold text-ink">Rp {{ \App\Support\Formatter::money($payment->amount) }}</p>
+                                        <p class="text-sm font-semibold text-ink">{{ \App\Support\Formatter::rupiah($payment->amount) }}</p>
                                         <p class="mt-0.5 text-[0.6875rem] text-muted">
                                             {{ $payment->paid_at->translatedFormat('d M Y') }} · {{ $payment->method->label() }}
                                             @if ($payment->reference)
@@ -252,8 +252,8 @@
                                             @php
                                                 $detail = $audit->properties ?? [];
                                             @endphp
-                                            @if (isset($detail['amount'])) · Rp {{ \App\Support\Formatter::money($detail['amount']) }} @endif
-                                            @if (isset($detail['total'])) · Total Rp {{ \App\Support\Formatter::money($detail['total']) }} @endif
+                                            @if (isset($detail['amount'])) · {{ \App\Support\Formatter::rupiah($detail['amount']) }} @endif
+                                            @if (isset($detail['total'])) · Total {{ \App\Support\Formatter::rupiah($detail['total']) }} @endif
                                         </p>
                                     </div>
 
@@ -273,17 +273,17 @@
                     <div class="mt-4 space-y-3">
                         <div class="flex items-center justify-between gap-3 text-sm">
                             <span class="text-muted">Total tagihan</span>
-                            <span class="font-semibold text-ink">Rp {{ \App\Support\Formatter::money($invoice->total) }}</span>
+                            <span class="font-semibold text-ink">{{ \App\Support\Formatter::rupiah($invoice->total) }}</span>
                         </div>
 
                         <div class="flex items-center justify-between gap-3 text-sm">
                             <span class="text-muted">Sudah dibayar</span>
-                            <span class="font-semibold text-success">Rp {{ \App\Support\Formatter::money($invoice->paid_amount) }}</span>
+                            <span class="font-semibold text-success">{{ \App\Support\Formatter::rupiah($invoice->paid_amount) }}</span>
                         </div>
 
                         <div class="flex items-center justify-between gap-3 border-t border-line/80 pt-3">
                             <span class="text-sm text-muted">Sisa tagihan</span>
-                            <span class="font-display text-lg font-bold text-ink">Rp {{ \App\Support\Formatter::money($invoice->balanceDue()) }}</span>
+                            <span class="font-display text-lg font-bold text-ink">{{ \App\Support\Formatter::rupiah($invoice->balanceDue()) }}</span>
                         </div>
                     </div>
                 </x-card>

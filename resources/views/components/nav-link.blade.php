@@ -25,7 +25,7 @@
 
         <span class="min-w-0 flex-1 truncate">{{ $slot }}</span>
 
-        <x-badge variant="outline" class="!px-1.5 !py-0.5 !text-[0.625rem]">{{ $badge ?? 'Fase 6' }}</x-badge>
+        <x-badge variant="outline" class="!px-1.5 !py-0.5 !text-[0.625rem]">{{ $badge ?? 'Fase 7' }}</x-badge>
     </span>
 @else
     <a href="{{ $href }}" @if ($active) aria-current="page" @endif {{ $attributes->merge(['class' => $classes.' '.$state]) }}>

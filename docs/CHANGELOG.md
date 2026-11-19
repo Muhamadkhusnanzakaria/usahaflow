@@ -5,7 +5,58 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
-Belum ada perubahan setelah Fase 5.
+Belum ada perubahan setelah Fase 6.
+
+## [0.6.0] — 2026-11-19
+
+### Added
+
+- Dashboard workspace berbasis data aktual: total klien, proyek aktif, pendapatan dari pembayaran
+  sah, piutang, invoice jatuh tempo, proyek terbaru dengan progres, tugas mendatang, dan invoice
+  terbaru. Tidak ada statistik hardcoded atau data contoh.
+- Halaman laporan `GET /reports` (`reports.index`) berisi ringkasan periode, tren pendapatan
+  bulanan, klien teratas, sebaran status invoice, sebaran status proyek, dan daftar invoice
+  jatuh tempo.
+- `App\Support\ReportPeriod` dengan preset `this_month` (default), `last_month`, `last_30_days`,
+  `this_quarter`, `this_year`, `all`, dan `custom` (`from`/`to` format `Y-m-d`). Input tidak
+  valid, parameter array, tanggal overflow, atau rentang terbalik jatuh kembali ke `this_month`.
+- `App\Support\WorkspaceMetrics` sebagai sumber tunggal agregasi: pendapatan, jumlah pembayaran,
+  piutang, jatuh tempo, tren bulanan, peringkat klien, sebaran status, proyek/tugas terbaru, dan
+  daftar terbaru. Semua query ter-scope ke workspace aktif.
+- Komponen `period-filter` yang dipakai bersama dashboard dan laporan, plus penjelasan semantik
+  filter di UI.
+- `App\Support\Formatter::rupiah()` untuk format rupiah konsisten (`Rp 1.250.000,00`) di seluruh
+  tampilan.
+- Ikon `chart`, menu sidebar "Laporan", penanda Fase 6, dan penanda modul mendatang Fase 7.
+- Test baru: `ReportPeriodTest`, `DashboardReportTest`, dan `ReportsPageTest`.
+
+### Changed
+
+- `DashboardController` memakai `WorkspaceMetrics` dan `ReportPeriod`; perhitungan get/reduce di
+  controller diganti agregasi SQL agar biaya halaman tidak tumbuh mengikuti jumlah baris.
+- Kartu dashboard lama diganti lima metrik utama dan bagian keuangan menjadi "Invoice terbaru"
+  tanpa kartu duplikat.
+- Penanda fase di sidebar, layout aplikasi, layout tamu, dan footer naik ke Fase 6. Penjualan,
+  inventori, dan pengaturan ditandai Fase 7.
+- Seluruh tampilan nominal invoice/index/detail/PDF memakai `Formatter::rupiah()`.
+- Dokumentasi (README, arsitektur, database, keamanan, pengembangan, progres) diperbarui untuk
+  Fase 6.
+
+### Fixed
+
+- Tautan periode tidak lagi membawa query string lama; preset dan rentang khusus membangun URL
+  sendiri dari `route()`.
+- Input `period` non-string (array) tidak lagi dipaksa menjadi string, sehingga tidak memicu
+  warning dan selalu jatuh ke default.
+
+### Security
+
+- Dashboard dan laporan hanya membaca data workspace aktif melalui global scope; tidak menerima
+  `workspace_id` dari request dan tidak menambah jalur tulis.
+- Isolasi tenant diuji untuk angka laporan, klien teratas, tren, invoice jatuh tempo, dan daftar
+  terbaru. Pembayaran yang sudah di-soft-delete tetap dikecualikan dari pendapatan.
+- Laporan dapat dilihat semua anggota workspace (read-only); aksi tulis tetap mengikuti policy
+  invoice/pembayaran yang sudah ada.
 
 ## [0.5.0] — 2026-11-19
 

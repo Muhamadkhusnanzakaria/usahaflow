@@ -34,6 +34,14 @@ final class Formatter
     }
 
     /**
+     * Format a decimal money string as Indonesian rupiah, e.g. "Rp 1.250.000,50".
+     */
+    public static function rupiah(string|int|float $amount, int $scale = 2): string
+    {
+        return 'Rp '.self::money($amount, $scale);
+    }
+
+    /**
      * Human date: "18 Nov 2026".
      */
     public static function date(?string $date): string

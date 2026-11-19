@@ -32,7 +32,8 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 Fase 5 memiliki **19 tabel dan 15 migrasi**: 9 tabel bawaan Laravel dan 10 tabel/kolom domain
 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari
-Fase 5).
+Fase 5). Fase 6 tidak menambahkan tabel maupun migrasi: dashboard dan laporan membaca agregasi
+dari tabel yang sudah ada, dengan indeks `(workspace_id, status)` yang tersedia.
 
 ### Tabel bawaan Laravel
 

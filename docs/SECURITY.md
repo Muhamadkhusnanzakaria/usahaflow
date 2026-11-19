@@ -1,9 +1,9 @@
 # Keamanan
 
-Dokumen ini memisahkan **kondisi nyata Fase 5** dari **kebijakan yang wajib diterapkan** saat
+Dokumen ini memisahkan **kondisi nyata Fase 6** dari **kebijakan yang wajib diterapkan** saat
 modul bisnis ditambahkan. Jangan menganggap fitur yang belum ada sebagai perlindungan.
 
-## 1. Postur Fase 5
+## 1. Postur Fase 6
 
 Yang sudah berlaku:
 
@@ -28,6 +28,10 @@ Yang sudah berlaku:
 - Invoice terbit bersifat tetap; hanya draf yang dapat diubah atau dihapus. Pembayaran hanya
   dapat dicatat dan dihapus oleh owner/admin, dan pembayaran berlebih ditolak.
 - Aksi keuangan sensitif dicatat di `audit_logs` append-only (aktor, workspace, subjek, properti).
+- Dashboard dan laporan menampilkan angka yang dihitung dari database workspace aktif melalui
+  `WorkspaceMetrics`; tidak ada statistik hardcoded dan tidak ada `workspace_id` dari request.
+- Filter periode laporan hanya menerima preset yang dikenal atau rentang `Y-m-d` yang valid dan
+  berurutan; input rusak jatuh kembali ke `this_month` tanpa menyentuh data workspace lain.
 
 Keterbatasan yang harus disadari:
 
@@ -56,7 +60,7 @@ Keterbatasan yang harus disadari:
 
 ## 3. Isolasi tenant
 
-Setiap tabel domain memiliki `workspace_id`. Fase 2–4 menerapkan pertahanan berlapis:
+Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan berlapis:
 
 1. **Workspace aktif** diresolusikan server-side dari sesi, lalu kolom
    `users.current_workspace_id`, lalu keanggotaan tertua. Input pengguna tidak dapat menunjuk
@@ -72,8 +76,8 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–4 menerapkan pertahanan be
 7. **Relasi terikat tenant**: tugas hanya dapat dibuat di proyek workspace aktif; klien proyek
    dan penanggung jawab tugas wajib berasal dari workspace yang sama (`exists` dengan klausa
    `workspace_id` eksplisit, bukan `Rule::exists()` polos yang melewati global scope).
-8. **Test negatif** mencakup detail, ubah, hapus, archive, restore, daftar, dashboard, tambah
-   tugas di proyek asing, dan policy lintas workspace.
+8. **Test negatif** mencakup detail, ubah, hapus, archive, restore, daftar, dashboard, laporan,
+   tambah tugas di proyek asing, invoice, pembayaran, PDF, dan policy lintas workspace.
 
 Aturan untuk modul berikutnya:
 
@@ -112,6 +116,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Menghapus proyek (soft delete) | Ya | Ya | Tidak |
 | Melihat/menambah/mengubah/hapus tugas | Ya | Ya | Ya |
 | Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
+| Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 
@@ -142,6 +147,9 @@ Peran aktif: `owner`, `admin`, `member`.
   dapat menimpanya. Perubahan data klien tidak mengubah invoice historis.
 - Nomor invoice dibuat di dalam transaksi dengan `lockForUpdate` pada `invoice_sequences`; unique
   `(workspace_id, invoice_number)` mencegah duplikasi meskipun terjadi percobaan paralel.
+- Periode laporan divalidasi di `ReportPeriod`: preset harus dikenal, `custom` wajib berisi dua
+  tanggal `Y-m-d` yang valid dan berurutan. Nilai array/format bebas/rentang terbalik tidak pernah
+  masuk ke query dan jatuh kembali ke `this_month`.
 - Pencatatan dan penghapusan pembayaran, penerbitan invoice, serta perubahan invoice berjalan di
   `DB::transaction()`. Saat melewati scope tenant, gunakan
   `withoutGlobalScope(WorkspaceScope::class)` agar pembayaran yang sudah di-soft-delete tetap

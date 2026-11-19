@@ -157,11 +157,11 @@
 
                             <div class="flex flex-wrap items-center gap-3 sm:justify-end">
                                 <div class="text-right">
-                                    <p class="text-sm font-semibold text-ink">Rp {{ \App\Support\Formatter::money($invoice->total) }}</p>
+                                    <p class="text-sm font-semibold text-ink">{{ \App\Support\Formatter::rupiah($invoice->total) }}</p>
 
                                     @if ($invoice->status !== \App\Enums\InvoiceStatus::Draft)
                                         <p class="text-[0.6875rem] text-muted">
-                                            Sisa Rp {{ \App\Support\Formatter::money($invoice->balanceDue()) }}
+                                            Sisa {{ \App\Support\Formatter::rupiah($invoice->balanceDue()) }}
                                         </p>
                                     @endif
                                 </div>

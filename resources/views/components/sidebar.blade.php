@@ -16,16 +16,17 @@
         [
             'label' => 'Modul bisnis',
             'items' => [
-                ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Fase 6'],
+                ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Fase 7'],
                 ['route' => 'invoices.index', 'label' => 'Invoice', 'icon' => 'receipt', 'active' => request()->routeIs('invoices.*') || request()->routeIs('payments.*')],
-                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Fase 6'],
+                ['route' => 'reports.index', 'label' => 'Laporan', 'icon' => 'chart', 'active' => request()->routeIs('reports.*')],
+                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Fase 7'],
             ],
         ],
         [
             'label' => 'Sistem',
             'items' => [
                 ['route' => 'design-system', 'label' => 'Design System', 'icon' => 'palette', 'active' => request()->routeIs('design-system')],
-                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Fase 6'],
+                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Fase 7'],
             ],
         ],
     ];
@@ -116,12 +117,12 @@
     <div class="rounded-2xl border border-line bg-surface p-3.5">
         <div class="flex items-center gap-2">
             <span class="size-2 rounded-full bg-success"></span>
-            <p class="text-xs font-semibold text-ink">Fase 5 — Aktif</p>
+            <p class="text-xs font-semibold text-ink">Fase 6 — Aktif</p>
         </div>
 
         <p class="mt-1.5 text-[0.6875rem] leading-relaxed text-muted">
-            Modul invoice aktif: nomor unik per workspace, item tagihan, perhitungan desimal presisi,
-            penerbitan, PDF, pembayaran manual, dan jejak audit keuangan.
+            Dashboard dan laporan langsung: pendapatan, piutang, jatuh tempo, proyek aktif, dan tugas
+            mendatang dihitung dari data nyata workspace.
         </p>
 
         <a href="{{ route('design-system') }}" class="mt-2.5 inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-brand hover:underline">
