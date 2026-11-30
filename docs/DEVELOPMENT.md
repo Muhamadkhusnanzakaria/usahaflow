@@ -59,6 +59,8 @@ Isi `.env`:
 - `DB_USERNAME=usahaflow` dan `DB_PASSWORD` sesuai kredensial lokal (jangan di-commit).
 - `APP_URL=http://localhost:8000` (atau `http://127.0.0.1:8000`).
 - `MAIL_MAILER=log` untuk lokal; email verifikasi/reset ditulis ke `storage/logs/laravel.log`.
+- `APP_TIMEZONE=Asia/Jakarta` (default konfigurasi). Set eksplisit bila ingin zona lain; tanggal
+  jatuh tempo dan laporan mengikuti nilai ini.
 
 Database dan user dibuat sekali; lihat [DATABASE.md](DATABASE.md) bagian bootstrap.
 
@@ -238,7 +240,22 @@ Font tidak diambil dari CDN. Paket `@fontsource-variable/inter` dan
 `@fontsource-variable/plus-jakarta-sans` diimpor dari `resources/css/app.css`, sehingga build
 menghasilkan file `.woff2` di `public/build/assets`.
 
-## 10. Struktur kerja dan Git
+## 10. Hardening, backup, dan deploy
+
+Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
+
+- `App\Http\Middleware\SecurityHeaders` terdaftar pada grup `web` di `bootstrap/app.php`. Jika
+  menambah skrip eksternal atau mengubah CSP, sesuaikan middleware tersebut dan uji halaman di
+  browser (bukan hanya feature test).
+- `APP_FORCE_HTTPS` dan `TRUSTED_PROXIES` dibaca di `AppServiceProvider::configureHttps()`.
+  Jangan aktifkan `APP_FORCE_HTTPS` di lokal tanpa TLS.
+- `APP_TIMEZONE` menggantikan UTC hardcoded. Perubahan zona dapat menggeser hasil test tanggal;
+  jalankan ulang seluruh suite setelah mengubahnya.
+- Backup database: `scripts/backup-database.ps1`; restore: `scripts/restore-database.ps1`.
+  Keduanya membaca kredensial dari `.env` dan menolak berjalan bila file tidak ada.
+- Prosedur produksi lengkap ada di [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## 11. Struktur kerja dan Git
 
 Repository belum memiliki remote. Konfigurasi identitas lokal:
 
@@ -263,7 +280,7 @@ fix(tenant): resolve workspace before route model binding
 docs(security): document phase 2 isolation guarantees
 ```
 
-## 11. Laravel Boost
+## 12. Laravel Boost
 
 `laravel/boost` terpasang sebagai dev dependency dan menghasilkan `AGENTS.md` serta skill di
 `.ai`/`.opencode`. Boost menyediakan MCP tool untuk inspeksi skema, query baca, dokumentasi
@@ -272,7 +289,7 @@ Laravel, dan log browser. Manfaatkan `database-schema`/`database-query` sebelum 
 Pada mode `local` dengan Boost aktif, layout menerima script browser logger tambahan. Script itu
 tidak ikut ke build produksi dan tidak memengaruhi test.
 
-## 12. Troubleshooting
+## 13. Troubleshooting
 
 | Gejala | Penyebab umum | Tindakan |
 | --- | --- | --- |
@@ -290,8 +307,10 @@ tidak ikut ke build produksi dan tidak memengaruhi test.
 | Total invoice meleset | Cast decimal dijumlahkan sebagai float/string | Gunakan `App\Support\Money` |
 | `404` untuk data sendiri | Middleware workspace berjalan setelah binding | Periksa prioritas middleware di `bootstrap/app.php` |
 | MySQL gagal start setelah reboot | Server tidak otomatis berjalan | Jalankan manual; belum dipasang sebagai service |
+| Tanggal jatuh tempo bergeser | Zona waktu server/aplikasi berbeda | Set `APP_TIMEZONE` dan `date.timezone` PHP secara konsisten |
+| Aset/CSP diblokir browser | CSP baseline menolak sumber eksternal | Tambahkan sumber yang sah di `SecurityHeaders`, jangan melemahkan tanpa alasan |
 
-## 13. Checklist sebelum menyerahkan pekerjaan
+## 14. Checklist sebelum menyerahkan pekerjaan
 
 - [ ] `php artisan test --compact` lolos.
 - [ ] `vendor\bin\pint --format agent` bersih.

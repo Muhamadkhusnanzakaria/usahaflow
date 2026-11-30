@@ -33,6 +33,12 @@
             >
                 <option value="">Tanpa klien</option>
 
+                @if ($project?->client && $project->client->trashed())
+                    <option value="{{ $project->client_id }}" selected>
+                        {{ $project->client->name }} (klien dihapus)
+                    </option>
+                @endif
+
                 @foreach ($clients as $client)
                     <option value="{{ $client->id }}" @selected((string) old('client_id', $project?->client_id) === (string) $client->id)>
                         {{ $client->name }}

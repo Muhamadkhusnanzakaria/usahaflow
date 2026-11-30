@@ -31,7 +31,7 @@
                     </x-button>
 
                     @can('delete', $project)
-                        <form method="POST" action="{{ route('projects.destroy', $project) }}" onsubmit="return confirm('Hapus proyek {{ $project->name }}?')">
+                        <form method="POST" action="{{ route('projects.destroy', $project) }}" onsubmit="return confirm(@js('Hapus proyek '.$project->name.'?'))">
                             @csrf
                             @method('DELETE')
 
@@ -52,7 +52,7 @@
             >
                 @php
                     $deadlinePassed = $project->deadline !== null
-                        && $project->deadline->isPast()
+                        && $project->deadline->lt(today())
                         && \in_array($project->status, [\App\Enums\ProjectStatus::Planning, \App\Enums\ProjectStatus::Active, \App\Enums\ProjectStatus::OnHold], true);
                 @endphp
 
@@ -200,7 +200,7 @@
                     @foreach ($tasks as $task)
                         @php
                             $taskOverdue = $task->due_date !== null
-                                && $task->due_date->isPast()
+                                && $task->due_date->lt(today())
                                 && ! $task->status->isDone();
                         @endphp
 
@@ -266,7 +266,7 @@
                                         Edit
                                     </x-button>
 
-                                    <form method="POST" action="{{ route('tasks.destroy', $task) }}" onsubmit="return confirm('Hapus tugas {{ $task->title }}?')">
+                                    <form method="POST" action="{{ route('tasks.destroy', $task) }}" onsubmit="return confirm(@js('Hapus tugas '.$task->title.'?'))">
                                         @csrf
                                         @method('DELETE')
 

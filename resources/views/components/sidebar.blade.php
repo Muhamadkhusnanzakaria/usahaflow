@@ -16,17 +16,17 @@
         [
             'label' => 'Modul bisnis',
             'items' => [
-                ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Fase 7'],
+                ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Segera'],
                 ['route' => 'invoices.index', 'label' => 'Invoice', 'icon' => 'receipt', 'active' => request()->routeIs('invoices.*') || request()->routeIs('payments.*')],
                 ['route' => 'reports.index', 'label' => 'Laporan', 'icon' => 'chart', 'active' => request()->routeIs('reports.*')],
-                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Fase 7'],
+                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Segera'],
             ],
         ],
         [
             'label' => 'Sistem',
             'items' => [
                 ['route' => 'design-system', 'label' => 'Design System', 'icon' => 'palette', 'active' => request()->routeIs('design-system')],
-                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Fase 7'],
+                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Segera'],
             ],
         ],
     ];
@@ -117,7 +117,7 @@
     <div class="rounded-2xl border border-line bg-surface p-3.5">
         <div class="flex items-center gap-2">
             <span class="size-2 rounded-full bg-success"></span>
-            <p class="text-xs font-semibold text-ink">Fase 6 — Aktif</p>
+            <p class="text-xs font-semibold text-ink">MVP — Aktif</p>
         </div>
 
         <p class="mt-1.5 text-[0.6875rem] leading-relaxed text-muted">

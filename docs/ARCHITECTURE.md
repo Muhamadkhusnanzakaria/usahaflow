@@ -1,7 +1,7 @@
 # Arsitektur UsahaFlow
 
-Dokumen ini menjelaskan bentuk sistem setelah Fase 6, keputusan yang sudah ditetapkan, dan batas
-yang harus dijaga saat modul bisnis ditambahkan.
+Dokumen ini menjelaskan bentuk sistem setelah audit dan pengerasan Fase 7, keputusan yang sudah
+ditetapkan, dan batas yang harus dijaga saat modul bisnis ditambahkan.
 
 ## 1. Tujuan dan batasan
 
@@ -14,7 +14,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
 - Fase 2 mencakup identitas dan workspace; Fase 3 menambahkan modul klien; Fase 4 menambahkan
   modul proyek dan tugas sebagai bukti isolasi tenant yang dapat direplikasi; Fase 5 menambahkan
   invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
-  yang dihitung dari data aktual. Modul penjualan dan inventori belum ada.
+  yang dihitung dari data aktual; Fase 7 adalah audit dan pengerasan MVP tanpa modul bisnis baru.
+  Modul penjualan dan inventori belum ada.
 
 ## 2. Gaya arsitektur
 
@@ -23,10 +24,10 @@ melalui namespace, folder, dan kontrak internal. Tujuannya mendapatkan kesederha
 monolith tanpa mencampur logika penjualan, keuangan, dan inventori dalam satu lapisan global.
 
 **Shared schema multi-tenancy**: semua tenant memakai skema yang sama. Setiap tabel domain wajib
-memiliki `workspace_id`. Fase 2–6 menerapkan tiga lapis pertahanan:
+memiliki `workspace_id`. Fase 2–7 menerapkan tiga lapis pertahanan:
 
-1. **Global scope** Eloquent pada `Client`, `Project`, dan `Task` yang menyaring `workspace_id`
-   dan menutup query (`1 = 0`) bila tidak ada workspace aktif.
+1. **Global scope** Eloquent pada `Client`, `Project`, `Task`, `Invoice`, dan `Payment` yang
+   menyaring `workspace_id` dan menutup query (`1 = 0`) bila tidak ada workspace aktif.
 2. **Policy** yang memeriksa keanggotaan, kecocokan workspace, dan peran untuk setiap aksi.
 3. **Route model binding + validasi** yang berjalan setelah konteks workspace tersedia, serta
    unique constraint yang menyertakan `workspace_id`.
@@ -43,7 +44,9 @@ Browser
 Laravel 13 (PHP 8.4)
   ├── Routing web          routes/web.php
   ├── Middleware auth       login, verified, workspace
-  ├── Controllers           Auth/*, Dashboard, Report, Client, Project, Task, WorkspaceSwitch
+  ├── Middleware keamanan   SecurityHeaders (CSP, HSTS, nosniff, frame, referrer)
+  ├── Controllers           Auth/*, Dashboard, Report, Client, Project, Task, Invoice,
+  │                         InvoicePayment, WorkspaceSwitch
   ├── Actions               ProvisionUserWorkspace
   ├── Enums                 WorkspaceRole, ClientType, ClientStatus,
   │                         ProjectStatus, TaskStatus, TaskPriority,
@@ -83,6 +86,7 @@ app/
       ReportController.php             # laporan pendapatan, piutang, dan operasional
       WorkspaceSwitchController.php
     Middleware/ResolveWorkspaceContext.php
+    Middleware/SecurityHeaders.php      # CSP baseline, HSTS (HTTPS), nosniff, frame, referrer
     Requests/                          # RegisterRequest, LoginRequest, client/project/task,
                                        # invoice, dan payment requests
   Models/
@@ -105,12 +109,15 @@ resources/
     components/                        # komponen UI anonim, termasuk period-filter
     components/layouts/                # layout guest dan app
     pages/                             # dashboard, clients, projects, tasks, invoices,
-                                       # reports, design system
+                                       # reports, privacy, design system
     pdf/invoice.blade.php              # template dompdf mandiri (CSS inline)
 routes/web.php
 database/migrations/                   # 15 migrasi (3 bawaan + 4 Fase 2 + 1 Fase 3 +
-                                       # 2 Fase 4 + 5 Fase 5)
-tests/Feature/                         # 200 test termasuk isolasi tenant, PDF, dan laporan
+                                       # 2 Fase 4 + 5 Fase 5); Fase 6–7 tanpa migrasi
+scripts/                               # backup-database.ps1, restore-database.ps1
+docs/                                  # arsitektur, database, keamanan, deployment, progres
+tests/Feature/                         # 214 test termasuk isolasi tenant, PDF, laporan,
+                                       # dan regression suite Phase7HardeningTest
 tests/Unit/                            # unit test aritmetika Money dan batas ReportPeriod
 ```
 
@@ -151,7 +158,9 @@ memverifikasi email diarahkan ke `verification.notice`; tautan verifikasi memaka
 `EmailVerificationRequest` untuk mencocokkan id dan hash email.
 
 Reset kata sandi memakai password broker Laravel: token disimpan di `password_reset_tokens`,
-masa berlaku mengikuti `config/auth.php`, dan permintaan dibatasi `throttle:6,1`.
+masa berlaku mengikuti `config/auth.php`, dan permintaan dibatasi `throttle:6,1`. Registrasi
+dibatasi `throttle:10,1`; login dibatasi `5/menit` per kombinasi email dan IP. Email dinormalisasi
+(`trim` + lowercase) sebelum validasi dan pencarian.
 
 ## 6. Alur resolusi workspace
 
@@ -200,6 +209,10 @@ perubahan kolom `status` (`archived`/`active`) sehingga data dan riwayatnya tida
 permanen; untuk proyek, status `on_hold`/`cancelled` menggantikan arsip. Penghapusan proyek
 (`destroy`) melakukan soft delete dan terbatas pada owner/admin; penghapusan tugas dibolehkan
 untuk semua anggota.
+
+Soft-delete klien tidak menghapus proyek yang merujuknya. `Project::client()` memakai
+`withTrashed()` agar label klien historis tetap tampil; form hanya menawarkan klien aktif/arsip,
+dan invoice menyimpan snapshot identitas sendiri.
 
 Relasi tugas terikat proyek: membuat tugas di proyek workspace lain menghasilkan `404`, dan
 `Task` selalu mewarisi `workspace_id` dari proyeknya (ditentukan server, bukan input). Penanggung
@@ -259,7 +272,39 @@ lagi dihitung. Hasilnya deterministik meskipun konteks workspace tidak tersedia.
 - **Tugas mendatang**: status bukan `done`, `due_date` hari ini atau setelahnya, diurutkan dari
   tenggat terdekat; tugas lewat tenggat dihitung terpisah.
 
-## 8. Peran
+## 8. Pengerasan Fase 7
+
+Audit Fase 7 tidak menambah modul bisnis. Perubahan berfokus pada temuan yang memengaruhi keamanan,
+kebenaran data, dan kejelasan UI:
+
+- **Keamanan output**: dialog konfirmasi hapus proyek/tugas memakai `@js(...)`, bukan interpolasi
+  mentah, sehingga nama berisi kutip atau tag tidak dapat mengeksekusi JavaScript (stored XSS).
+- **Header respons**: `SecurityHeaders` menambahkan `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, CSP baseline, dan HSTS saat
+  request HTTPS. CSP masih mengizinkan `'unsafe-inline'`/`'unsafe-eval'` karena Alpine dan skrip
+  tema pra-paint; ini batasan yang didokumentasikan, bukan CSP ketat berbasis nonce.
+- **HTTPS dan proxy**: `APP_FORCE_HTTPS` memaksa skema URL di produksi dan `TRUSTED_PROXIES`
+  membatasi proxy yang dipercaya untuk header `X-Forwarded-*`.
+- **Zona waktu**: `APP_TIMEZONE` default `Asia/Jakarta`; tanggal jatuh tempo dan laporan mengikuti
+  zona aplikasi, bukan asumsi UTC.
+- **Jatuh tempo**: hanya tanggal sebelum hari ini yang ditandai lewat tenggat; jatuh tempo hari ini
+  atau tanpa tenggat tidak diberi label "telah jatuh tempo".
+- **Integritas invoice**: counter `invoice_sequences` memakai `insertOrIgnore` + `lockForUpdate`
+  agar pembuatan paralel tidak gagal pada unique `(workspace_id, period)`. Draf boleh menyimpan
+  tenggat lampau, tetapi penerbitan menolak tenggat sebelum tanggal terbit.
+- **Umpan balik error**: error aksi penerbitan/pembayaran invoice ditampilkan di halaman detail,
+  bukan hanya pada field form pembayaran. Form pembayaran tetap terbuka saat validasi gagal.
+- **Relasi historis**: `Project::client()` memakai `withTrashed()` sehingga proyek tetap
+  menampilkan nama klien yang sudah di-soft-delete; invoice tetap memakai snapshot sendiri.
+- **Diagnostik**: informasi versi Laravel/PHP/MySQL hanya tersedia untuk owner/admin di dashboard;
+  footer publik tidak mencetak versi framework.
+- **Rate limit dan privasi**: registrasi dibatasi 10/menit, login 5/menit, reset sandi 6/menit, dan
+  halaman `/privasi` tersedia publik.
+- **Operasional**: `.env.production.example`, `docs/DEPLOYMENT.md`, dan skrip PowerShell
+  backup/restore menjadi acuan go-live. Staging, SMTP nyata, dan audit visual manual belum
+  dijalankan, sehingga status produksi belum diklaim.
+
+## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -271,7 +316,7 @@ Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dash
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
 Belum ada UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
 
-## 9. Frontend dan design system
+## 10. Frontend dan design system
 
 - **Tailwind 4** memakai konfigurasi CSS-first. Tidak ada `tailwind.config.js`.
 - Token mentah `--ui-*` didefinisikan pada `:root` dan dioverride di `.dark`.
@@ -285,7 +330,7 @@ Belum ada UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat k
   verifikasi, serta theme toggle.
 - Alpine dipakai untuk state klien kecil (tema, drawer); bukan untuk mengambil data.
 
-## 10. Keputusan arsitektur
+## 11. Keputusan arsitektur
 
 | Keputusan | Alasan | Konsekuensi |
 | --- | --- | --- |
@@ -302,18 +347,20 @@ Belum ada UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat k
 | MySQL | Familiar, transaksional, tooling matang | Perlu backup dan migrasi yang disiplin |
 | PHPUnit | Standar Laravel, stabil | Tidak memakai Pest |
 
-## 11. Non-goals Fase 6
+## 12. Non-goals dan batas Fase 7
 
 - Undangan anggota, transfer kepemilikan, dan pengelolaan peran lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
 - 2FA dan pembatasan sesi per perangkat. Audit trail baru mencakup aksi keuangan, belum seluruh
   aplikasi.
-- Modul penjualan, inventori, dan pengaturan workspace (Fase 7).
+- Modul penjualan, inventori, dan pengaturan workspace (belum dimulai; Fase 7 adalah audit MVP).
 - Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengiriman email otomatis.
 - Diskon per invoice, pajak bertingkat, multi-mata uang, dan pembayaran otomatis.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).
+- Staging/produksi nyata, verifikasi SMTP, dan audit visual/aksesibilitas manual menyeluruh.
+  Karena itu aplikasi belum dinyatakan production ready.
 
 Lihat [DATABASE.md](DATABASE.md) untuk skema dan [SECURITY.md](SECURITY.md) untuk kebijakan
 isolasi serta batas keamanan yang masih terbuka.

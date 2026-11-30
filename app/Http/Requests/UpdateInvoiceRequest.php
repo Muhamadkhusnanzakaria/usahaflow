@@ -27,7 +27,7 @@ class UpdateInvoiceRequest extends FormRequest
                 Rule::exists('clients', 'id')->where('workspace_id', $workspaceId),
             ],
             'tax_rate' => ['nullable', 'string', 'regex:/^(100|\d{1,2})(\.\d{1,2})?$/'],
-            'due_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'due_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.description' => ['required', 'string', 'max:190'],

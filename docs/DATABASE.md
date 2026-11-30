@@ -1,7 +1,8 @@
 # Database
 
 UsahaFlow memakai satu instance MySQL 8.4 dengan dua database: `usahaflow` untuk pengembangan dan
-`usahaflow_test` untuk pengujian otomatis.
+`usahaflow_test` untuk pengujian otomatis. Fase 6 dan audit Fase 7 **tidak menambahkan tabel atau
+migrasi**; seluruh skema aktif berasal dari Fase 2–5.
 
 ## 1. Konfigurasi lokal
 
@@ -11,7 +12,7 @@ UsahaFlow memakai satu instance MySQL 8.4 dengan dua database: `usahaflow` untuk
 | Driver | `mysql` |
 | Charset | `utf8mb4` |
 | Collation | `utf8mb4_unicode_ci` |
-| Zona waktu | UTC (`+00:00`) |
+| Zona waktu | `Asia/Jakarta` (`APP_TIMEZONE`, dapat diubah per deployment) |
 | Database aplikasi | `usahaflow` |
 | Database test | `usahaflow_test` |
 | User aplikasi | `usahaflow` (kata sandi hanya di `.env`) |
@@ -32,8 +33,8 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 Fase 5 memiliki **19 tabel dan 15 migrasi**: 9 tabel bawaan Laravel dan 10 tabel/kolom domain
 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari
-Fase 5). Fase 6 tidak menambahkan tabel maupun migrasi: dashboard dan laporan membaca agregasi
-dari tabel yang sudah ada, dengan indeks `(workspace_id, status)` yang tersedia.
+Fase 5). Fase 6 dan audit Fase 7 tidak menambahkan tabel maupun migrasi: dashboard dan laporan
+membaca agregasi dari tabel yang sudah ada, dengan indeks `(workspace_id, status)` yang tersedia.
 
 ### Tabel bawaan Laravel
 
@@ -121,7 +122,9 @@ Catatan perilaku:
 
 - **Archive** hanya mengubah `status` menjadi `archived`; `deleted_at` tetap `NULL` dan seluruh
   data tetap utuh. **Restore** mengembalikan `status` ke `active`.
-- **Delete** melakukan soft delete (`deleted_at` terisi); baris tetap ada di database.
+- **Delete** melakukan soft delete (`deleted_at` terisi); baris tetap ada di database. Proyek yang
+  merujuk klien tidak ikut terhapus; `Project::client()` memakai `withTrashed()` sehingga nama
+  klien historis tetap tampil di halaman proyek.
 - Unique email per workspace tetap berlaku untuk klien arsip dan soft-deleted karena berada di
   level database; ini keputusan sadar untuk mencegah duplikasi pada riwayat transaksi masa depan.
 
@@ -164,7 +167,7 @@ Catatan perilaku:
 | `id` | bigint unsigned, PK | auto-increment |
 | `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete; mengikuti workspace proyeknya |
 | `project_id` | bigint unsigned | FK `projects.id`, cascade delete |
-| `title` | varchar(120) | wajib |
+| `title` | varchar(160) | wajib |
 | `description` | text, nullable | |
 | `status` | varchar(20), default `todo` | `todo`, `in_progress`, `review`, `done` (enum `TaskStatus`) |
 | `priority` | varchar(20), default `medium` | `low`, `medium`, `high`, `urgent` (enum `TaskPriority`) |
@@ -278,8 +281,10 @@ Indeks: `index (workspace_id, paid_at)` dan `index (invoice_id)`.
 | `last_number` | unsigned int, default 0 | nomor terakhir yang dipakai |
 | `created_at`, `updated_at` | timestamp | UTC |
 
-`unique (workspace_id, period)`. Baris dikunci `lockForUpdate` di dalam transaksi pembuatan
-invoice; nomor berikutnya adalah `last_number + 1` dengan padding 4 digit.
+`unique (workspace_id, period)`. Baris dibuat dengan `insertOrIgnore` lalu dikunci
+`lockForUpdate` di dalam transaksi pembuatan invoice; nomor berikutnya adalah `last_number + 1`
+dengan padding 4 digit. Kombinasi ini mencegah kegagalan balapan saat dua invoice dibuat paralel
+pada periode yang sama.
 
 #### `audit_logs`
 
@@ -333,7 +338,9 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 
 ### Waktu dan uang
 
-- Semua timestamp disimpan UTC; konversi zona waktu dilakukan di lapisan tampilan.
+- Semua timestamp disimpan sebagai waktu lokal aplikasi (`APP_TIMEZONE`, default `Asia/Jakarta`)
+  tanpa konversi zona oleh database. Jika deployment memakai zona lain, set `APP_TIMEZONE` sejak
+  awal dan jangan mencampur data dari beberapa zona.
 - Gunakan `timestamps()` dan `softDeletes()` bila data perlu dipertahankan setelah dihapus.
 - Nominal uang disimpan sebagai **`DECIMAL(18,2)`**, bukan float dan bukan integer rupiah.
   Seluruh aritmetika melewati `App\Support\Money` (bcmath) dengan pembulatan half-up hanya pada
@@ -405,8 +412,17 @@ Aturan:
 ```
 
 Test memakai `RefreshDatabase`, sehingga migrasi dijalankan sekali lalu setiap test dibungkus
-transaksi. Kredensial user diambil dari `.env`; user `usahaflow` memiliki grant pada
+transaksi. Kredensial user diambil dari `.env`; user `usahaflow` harus memiliki grant pada
 `usahaflow_test`. Jangan mengarahkan `DB_DATABASE` test ke database pengembangan.
+
+Jika database test belum ada, buat sekali sebagai root MySQL (bukan operasi destruktif):
+
+```sql
+CREATE DATABASE IF NOT EXISTS usahaflow_test
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+GRANT ALL PRIVILEGES ON usahaflow_test.* TO 'usahaflow'@'localhost';
+FLUSH PRIVILEGES;
+```
 
 Test isolasi memakai data dari dua workspace berbeda dan memeriksa bahwa record workspace asing
 tidak dapat dibaca, diubah, atau dihapus. Jangan melemahkan scope hanya agar test mudah ditulis.
@@ -423,7 +439,10 @@ CREATE DATABASE IF NOT EXISTS usahaflow
 CREATE DATABASE IF NOT EXISTS usahaflow_test
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
+CREATE USER IF NOT EXISTS 'usahaflow'@'localhost' IDENTIFIED BY '<password-kuat>';
 CREATE USER IF NOT EXISTS 'usahaflow'@'127.0.0.1' IDENTIFIED BY '<password-kuat>';
+GRANT ALL PRIVILEGES ON usahaflow.* TO 'usahaflow'@'localhost';
+GRANT ALL PRIVILEGES ON usahaflow_test.* TO 'usahaflow'@'localhost';
 GRANT ALL PRIVILEGES ON usahaflow.* TO 'usahaflow'@'127.0.0.1';
 GRANT ALL PRIVILEGES ON usahaflow_test.* TO 'usahaflow'@'127.0.0.1';
 FLUSH PRIVILEGES;
@@ -433,17 +452,14 @@ Simpan kata sandi hanya di `.env`; `.env` sudah diabaikan Git.
 
 ## 8. Backup dan restore
 
-Backup pengembangan:
+Gunakan skrip PowerShell yang membaca kredensial dari `.env` dan membuat file opsi sementara
+(sehingga kata sandi tidak muncul di riwayat perintah):
 
-```bat
-D:\tools\mysql84\bin\mysqldump.exe -u usahaflow -p --single-transaction usahaflow > usahaflow-backup.sql
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/backup-database.ps1
+powershell -ExecutionPolicy Bypass -File scripts/restore-database.ps1 -File usahaflow-backup.sql
 ```
 
-Restore (hati-hati, menimpa data):
-
-```bat
-D:\tools\mysql84\bin\mysql.exe -u usahaflow -p usahaflow < usahaflow-backup.sql
-```
-
-Lakukan backup sebelum migrasi besar atau perubahan skema manual. Untuk produksi, gunakan backup
-terjadwal dan uji proses restore, bukan hanya keberhasilan dump.
+Restore **menimpa** database aktif; minta konfirmasi dan backup terlebih dahulu. Untuk produksi,
+gunakan backup terjadwal, simpan di luar server, dan uji proses restore, bukan hanya keberhasilan
+dump. Lihat [DEPLOYMENT.md](DEPLOYMENT.md) untuk checklist go-live.

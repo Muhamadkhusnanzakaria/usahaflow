@@ -24,19 +24,22 @@ final class InvoiceNumberGenerator
     {
         $period = ($date ?? now())->format('Ym');
 
+        // Create the counter row if it does not exist yet. `insertOrIgnore`
+        // tolerates a concurrent transaction inserting the same workspace and
+        // period, which the unique index guards, instead of throwing.
+        InvoiceSequence::query()->insertOrIgnore([
+            'workspace_id' => $workspaceId,
+            'period' => $period,
+            'last_number' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $sequence = InvoiceSequence::query()
             ->where('workspace_id', $workspaceId)
             ->where('period', $period)
             ->lockForUpdate()
-            ->first();
-
-        if ($sequence === null) {
-            $sequence = InvoiceSequence::query()->create([
-                'workspace_id' => $workspaceId,
-                'period' => $period,
-                'last_number' => 0,
-            ]);
-        }
+            ->firstOrFail();
 
         $sequence->last_number = $sequence->last_number + 1;
         $sequence->save();

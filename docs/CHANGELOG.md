@@ -5,7 +5,65 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
-Belum ada perubahan setelah Fase 6.
+### Audit Phase 7 — hardening MVP (30 November 2026)
+
+Fase 7 pada MVP ini adalah audit menyeluruh dan hardening produksi, bukan penambahan modul
+penjualan/inventori/pengaturan. Aplikasi **belum diklaim production ready** karena audit visual
+manual, staging deployment, dan uji email produksi masih terbuka.
+
+### Added
+
+- Regression suite `Phase7HardeningTest` (14 test, 61 assertion) untuk XSS, logika jatuh tempo,
+  edit draf invoice, task pada proyek terhapus, header keamanan, rate limit registrasi, halaman
+  privasi, gating diagnostik, field tenggat tugas, error penerbitan invoice, dan label klien
+  setelah soft delete.
+- Middleware `App\Http\Middleware\SecurityHeaders` dengan `X-Content-Type-Options`,
+  `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, CSP baseline, dan HSTS pada HTTPS
+  produksi.
+- Konfigurasi `APP_FORCE_HTTPS` dan `TRUSTED_PROXIES` yang terhubung ke `URL::forceScheme()` dan
+  `TrustProxies::at()`.
+- Konfigurasi `APP_TIMEZONE` dengan default `Asia/Jakarta`.
+- Halaman kebijakan privasi publik `GET /privasi` beserta tautan di footer tamu dan aplikasi.
+- `.env.production.example` dengan default produksi (debug off, HTTPS, secure cookie, log harian).
+- `scripts/backup-database.ps1` dan `scripts/restore-database.ps1` dengan kredensial dari `.env`,
+  file opsi sementara, dan retensi backup.
+- `docs/DEPLOYMENT.md`: kebutuhan server, HTTPS/proxy, queue, scheduler, backup/restore, rollback,
+  checklist go-live, dan batasan yang masih terbuka.
+- Throttle `10/menit` pada `POST /register`.
+
+### Fixed
+
+- **Stored XSS (kritis):** dialog konfirmasi hapus proyek dan tugas memakai `@js(...)` sehingga nama
+  yang berisi kutip/tag tidak dapat menyuntikkan JavaScript.
+- Invoice tanpa `due_date` dan invoice yang jatuh tempo hari ini tidak lagi ditandai
+  "telah jatuh tempo"; hanya tanggal sebelum hari ini yang dihitung lewat tenggat.
+- Draf invoice dengan tenggat lampau dapat disunting tanpa gagal validasi `after_or_equal:today`;
+  penerbitan tetap menolak tenggat sebelum tanggal terbit.
+- Counter nomor invoice periode pertama dibuat dengan `insertOrIgnore` + `lockForUpdate` sehingga
+  pembuatan paralel tidak gagal karena unique `(workspace_id, period)`.
+- Edit task pada proyek yang sudah di-soft-delete mengembalikan `404`; update/hapus mengarah ke
+  daftar proyek alih-alih error karena relasi `project` null.
+- Form pembayaran invoice tetap terbuka saat validasi gagal sehingga pesan error terlihat.
+- **Field tenggat tugas tidak dirender:** `@if` di dalam tag `<x-input>` membuat komponen gagal
+  dikompilasi; hint sekarang dihitung di `@php` dan field `due_date` tampil di form tambah/edit.
+- Error aksi penerbitan invoice (`due_date`, `total`, `status`) ditampilkan di halaman detail,
+  tidak lagi hanya tersimpan di session.
+- Proyek tetap menampilkan nama klien yang sudah di-soft-delete melalui `withTrashed()` pada
+  relasi `Project::client()`.
+- Footer layout tamu tidak lagi mencetak versi Laravel/PHP.
+- Label "Fase 6" yang basi di sidebar, dashboard, laporan, dan panel tamu diganti menjadi penanda
+  MVP yang netral.
+- Komponen alert memakai `role="status"`/`role="alert"` dan `aria-live` yang sesuai varian.
+- Diagnostik platform (versi Laravel/PHP/MySQL) hanya dirender untuk owner/admin; footer tidak lagi
+  mencetak versi framework/PHP.
+- Label sidebar modul yang belum ada diubah dari "Fase 7" menjadi "Segera" agar tidak menyiratkan
+  modul sudah dikirim.
+
+### Changed
+
+- Default timezone aplikasi menjadi `Asia/Jakarta` (dapat diubah lewat `APP_TIMEZONE`).
+- Dokumentasi keamanan, progres, dan pengembangan diperbarui untuk mencerminkan audit Fase 7 dan
+  batasan yang masih terbuka.
 
 ## [0.6.0] — 2026-11-19
 

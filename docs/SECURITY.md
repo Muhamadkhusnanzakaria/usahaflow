@@ -1,9 +1,10 @@
 # Keamanan
 
-Dokumen ini memisahkan **kondisi nyata Fase 6** dari **kebijakan yang wajib diterapkan** saat
-modul bisnis ditambahkan. Jangan menganggap fitur yang belum ada sebagai perlindungan.
+Dokumen ini memisahkan **kondisi nyata setelah audit Fase 7** dari **kebijakan yang wajib
+diterapkan** saat modul bisnis ditambahkan. Jangan menganggap fitur yang belum ada sebagai
+perlindungan.
 
-## 1. Postur Fase 6
+## 1. Postur Fase 7
 
 Yang sudah berlaku:
 
@@ -18,6 +19,9 @@ Yang sudah berlaku:
 - Semua form web memakai CSRF middleware; layout menyediakan meta `csrf-token`.
 - Session memakai driver `database`, cookie `HttpOnly`, dan `SameSite=Lax` (default konfigurasi).
 - Semua output Blade di-escape secara default (`{{ }}`); tidak ada `{!! !!}` pada data pengguna.
+  Dialog konfirmasi hapus untuk proyek dan tugas memakai `@js(...)` sehingga nama yang berisi
+  tanda kutip atau tag tidak dapat menyuntikkan JavaScript (celah stored XSS yang ditemukan dan
+  diperbaiki pada audit Fase 7).
 - `.env` diabaikan Git; hanya `.env.example` yang di-commit dan tidak memuat rahasia.
 - `APP_DEBUG=true` hanya untuk lingkungan lokal; produksi wajib `false`.
 - Isolasi tenant diterapkan dan diuji (lihat bagian 3).
@@ -35,16 +39,24 @@ Yang sudah berlaku:
 
 Keterbatasan yang harus disadari:
 
-- **Registrasi belum memiliki rate limit khusus.** Endpoint `POST /register` hanya dilindungi
-  validasi dan unique email. Pertimbangkan `throttle` sebelum produksi.
+- **Rate limit registrasi sudah ditambahkan** (`throttle:10,1` pada `POST /register`), tetapi
+  belum ada pembatasan tambahan seperti verifikasi email sebelum membuat workspace baru.
 - **Belum ada 2FA** atau pembatasan sesi per perangkat. Audit trail baru mencakup aksi keuangan,
   belum seluruh aplikasi.
 - **Reset kata sandi tidak mengakhiri sesi lain.** `remember_token` diperbarui, tetapi cookie
   sesi yang masih aktif di perangkat lain tidak langsung dicabut.
 - Belum ada alur perubahan email dengan verifikasi ulang.
-- Belum ada security header produksi (CSP/HSTS), HTTPS lokal, atau nonce untuk skrip tema inline.
+- Security header baseline sudah dikirim (`X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, CSP, dan HSTS saat HTTPS). CSP masih mengizinkan
+  inline script/style dan `unsafe-eval` karena tema pra-paint dan Alpine.js; CSP ketat dengan
+  nonce/hash belum diterapkan.
+- Diagnostik platform (versi Laravel/PHP/MySQL dan checklist runtime) kini hanya dirender untuk
+  owner/admin, bukan seluruh anggota workspace; footer tamu dan aplikasi tidak mencetak versi
+  framework/PHP.
 - Belum ada audit dependensi formal, uji beban, atau pengujian penetrasi.
 - Peran hanya dapat diubah lewat kode/database; belum ada UI undangan atau manajemen anggota.
+- Kebijakan privasi sudah tersedia di `/privasi`, tetapi masih berupa draf operasional yang
+  perlu ditinjau penasihat hukum sebelum peluncuran komersial.
 
 ## 2. Rahasia dan konfigurasi
 
@@ -145,8 +157,10 @@ Peran aktif: `owner`, `admin`, `member`.
 - Snapshot billing (`client_name`, `client_email`, `client_phone`, `client_address`) diisi dengan
   `forceFill` setelah nomor invoice dibuat; kolom ini tidak `fillable` sehingga payload tidak
   dapat menimpanya. Perubahan data klien tidak mengubah invoice historis.
-- Nomor invoice dibuat di dalam transaksi dengan `lockForUpdate` pada `invoice_sequences`; unique
-  `(workspace_id, invoice_number)` mencegah duplikasi meskipun terjadi percobaan paralel.
+- Nomor invoice dibuat di dalam transaksi dengan `lockForUpdate` pada `invoice_sequences`; baris
+  counter periode dibuat dengan `insertOrIgnore` agar dua permintaan paralel pada invoice pertama
+  suatu periode tidak gagal karena unique `(workspace_id, period)`. Unique
+  `(workspace_id, invoice_number)` menjadi pertahanan terakhir terhadap duplikasi.
 - Periode laporan divalidasi di `ReportPeriod`: preset harus dikenal, `custom` wajib berisi dua
   tanggal `Y-m-d` yang valid dan berurutan. Nilai array/format bebas/rentang terbalik tidak pernah
   masuk ke query dan jatuh kembali ke `this_month`.
@@ -161,13 +175,25 @@ Peran aktif: `owner`, `admin`, `member`.
 
 ## 7. Header dan transport produksi
 
+Sejak Fase 7, `App\Http\Middleware\SecurityHeaders` mengirim header berikut pada setiap respons
+web:
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()`
+- `Content-Security-Policy: default-src 'self'; ...; frame-ancestors 'none'` (inline
+  script/style dan `unsafe-eval` masih diizinkan karena tema pra-paint dan Alpine.js)
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains` hanya pada HTTPS di
+  lingkungan produksi
+
 Konfigurasi minimum saat deploy:
 
 - HTTPS wajib, redirect HTTP → HTTPS, HSTS setelah domain stabil.
+- `APP_FORCE_HTTPS=true` dan `TRUSTED_PROXIES` diisi bila TLS diterminasi proxy.
+- `SESSION_SECURE_COOKIE=true` pada produksi.
 - Content-Security-Policy yang kompatibel dengan bundle Vite (hindari `unsafe-inline` untuk
   script baru; skrip tema saat ini inline sehingga perlu nonce/hash bila CSP ketat diterapkan).
-- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
-  `X-Frame-Options: DENY` atau CSP `frame-ancestors 'none'`.
 - Cache control yang tepat untuk halaman berisi data pengguna (`no-store`).
 
 ## 8. Dependensi dan operasional

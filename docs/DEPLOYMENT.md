@@ -1,0 +1,283 @@
+# Deployment Produksi
+
+Dokumen ini menjelaskan cara menyiapkan UsahaFlow di server produksi. Isinya adalah
+**prosedur yang sudah disiapkan**, bukan bukti bahwa aplikasi sudah diuji di server nyata.
+
+> **Status Fase 7:** audit MVP dan hardening produksi. Modul penjualan, inventori, dan
+> pengaturan workspace belum dibangun. Aplikasi **belum boleh disebut production ready**
+> sebelum seluruh item di bagian [Checklist go-live](#checklist-go-live) terpenuhi dan
+> diverifikasi di lingkungan staging/produksi.
+
+## 1. Kebutuhan server
+
+| Komponen | Kebutuhan minimum |
+| --- | --- |
+| PHP | 8.4 dengan ekstensi `bcmath`, `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `dom`, `xml`, `gd` |
+| Database | MySQL 8.4 (atau kompatibel) |
+| Composer | 2.8+ |
+| Node/npm | Hanya untuk build aset (Vite 8) |
+| Web server | Nginx atau Apache dengan HTTPS |
+| Proses latar | Queue worker + scheduler Laravel |
+
+Ekstensi `bcmath` wajib karena seluruh perhitungan uang memakai `App\Support\Money`.
+
+## 2. Persiapan kode dan dependensi
+
+```bash
+git clone <repository> /var/www/usahaflow
+cd /var/www/usahaflow
+
+composer install --no-dev --optimize-autoloader --no-interaction
+npm ci
+npm run build
+```
+
+Salin konfigurasi produksi lalu isi nilai rahasia:
+
+```bash
+cp .env.production.example .env
+php artisan key:generate --force
+```
+
+Jangan commit `.env`, `.env.production`, atau kredensial apa pun. File tersebut sudah
+diabaikan `.gitignore`.
+
+## 3. Konfigurasi `.env` produksi
+
+Nilai penting yang wajib diperiksa:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://domain-anda.example
+APP_TIMEZONE=Asia/Jakarta
+APP_FORCE_HTTPS=true
+TRUSTED_PROXIES=*
+
+LOG_CHANNEL=stack
+LOG_STACK=daily
+LOG_LEVEL=warning
+LOG_DAILY_DAYS=14
+
+SESSION_DRIVER=database
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=lax
+
+QUEUE_CONNECTION=database
+CACHE_STORE=database
+```
+
+- `APP_DEBUG=false` mencegah stack trace dan query bocor ke pengguna.
+- `APP_FORCE_HTTPS=true` memaksa URL dan redirect memakai HTTPS. Hanya aktifkan bila TLS
+  benar-benar tersedia, jika tidak pengguna akan terjebak pada redirect.
+- `TRUSTED_PROXIES` diisi `*` bila alamat proxy tidak diketahui (misalnya Laravel Cloud),
+  atau daftar IP proxy dipisahkan koma. Tanpa ini, `X-Forwarded-Proto` diabaikan dan
+  aplikasi mengira koneksi masih HTTP.
+- Timezone `Asia/Jakarta` mencegah tanggal jatuh tempo, pembayaran, dan laporan bergeser
+  satu hari. Ubah bila bisnis beroperasi di zona waktu lain.
+
+## 4. Database
+
+```bash
+php artisan migrate --force
+```
+
+- Tidak ada migrasi baru pada Fase 7; 15 migrasi dan 19 tabel sama seperti Fase 6.
+- Jangan memakai `migrate:fresh` di produksi.
+- Buat user MySQL khusus aplikasi dengan hak minimum pada database `usahaflow` (bukan
+  `root`).
+- Pastikan `DB_PASSWORD` kuat dan hanya dapat dibaca proses aplikasi.
+
+## 5. Izin direktori
+
+```bash
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R ug+rwx storage bootstrap/cache
+```
+
+`storage/backups` dipakai skrip backup dan harus dapat ditulis oleh user yang menjalankan
+skrip.
+
+## 6. Optimasi Laravel
+
+```bash
+php artisan optimize
+```
+
+Perintah ini menjalankan cache konfigurasi, route, event, dan view. Setelah mengubah `.env`
+atau konfigurasi, jalankan ulang `php artisan optimize` (atau `php artisan optimize:clear`
+saat debugging).
+
+## 7. HTTPS dan reverse proxy
+
+Opsi yang didukung:
+
+1. **TLS langsung di web server** (Nginx/Apache) dengan sertifikat dari Let's Encrypt.
+2. **TLS diterminasi load balancer** (Laravel Cloud, Cloudflare, ALB). Aktifkan
+   `APP_FORCE_HTTPS=true` dan isi `TRUSTED_PROXIES`.
+
+Contoh inti Nginx:
+
+```nginx
+server {
+    listen 80;
+    server_name domain-anda.example;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name domain-anda.example;
+    root /var/www/usahaflow/public;
+
+    ssl_certificate     /etc/letsencrypt/live/domain-anda.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/domain-anda.example/privkey.pem;
+
+    index index.php;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}
+```
+
+Middleware `App\Http\Middleware\SecurityHeaders` menambahkan header berikut pada setiap
+respons web:
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy` membatasi kamera, mikrofon, dan geolokasi
+- `Content-Security-Policy` baseline (inline script/style dan `unsafe-eval` masih diizinkan karena
+  tema dan Alpine.js)
+- `Strict-Transport-Security` hanya dikirim pada HTTPS di lingkungan produksi
+
+Verifikasi setelah deploy:
+
+```bash
+curl -I https://domain-anda.example/login
+```
+
+## 8. Queue worker dan scheduler
+
+Antrean memakai driver `database`. Jalankan worker di bawah process manager (systemd,
+Supervisor, atau fitur worker platform):
+
+```ini
+[program:usahaflow-worker]
+command=php /var/www/usahaflow/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+directory=/var/www/usahaflow
+autostart=true
+autorestart=true
+user=www-data
+numprocs=2
+stdout_logfile=/var/www/usahaflow/storage/logs/worker.log
+```
+
+Scheduler di crontab:
+
+```cron
+* * * * * cd /var/www/usahaflow && php artisan schedule:run >> /dev/null 2>&1
+```
+
+## 9. Logging dan monitoring
+
+- Log aplikasi: `storage/logs/laravel-YYYY-MM-DD.log` (kanal `daily`, retensi
+  `LOG_DAILY_DAYS`).
+- Log worker dan web server sebaiknya dikirim ke agregator log (mis. Loki, CloudWatch).
+- Health check tersedia di `GET /up` (status 200 bila aplikasi hidup).
+- Pantau setidaknya: error rate, latensi, ruang disk `storage`, koneksi database, dan
+  kegagalan queue.
+- Jangan mengaktifkan `APP_DEBUG=true` di produksi, termasuk saat investigasi insiden.
+  Gunakan log dan staging.
+
+## 10. Backup dan restore database
+
+Skrip tersedia di `scripts/backup-database.ps1` dan `scripts/restore-database.ps1`
+(PowerShell, untuk server Windows). Untuk server Linux, jalankan perintah `mysqldump`
+setara atau port skrip ke bash.
+
+Contoh backup manual:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\backup-database.ps1
+powershell -ExecutionPolicy Bypass -File scripts\backup-database.ps1 -RetentionDays 30
+```
+
+Hasil berupa `storage/backups/usahaflow-YYYYMMDD-HHMMSS.sql.zip`. Skrip:
+
+- membaca kredensial dari `.env` (bukan argumen baris perintah),
+- memakai file opsi MySQL sementara yang dihapus otomatis,
+- menjalankan `mysqldump --single-transaction --quick --routines --triggers`,
+- menghapus backup lebih lama dari `RetentionDays`.
+
+Jadwalkan harian, misalnya Task Scheduler Windows:
+
+```powershell
+schtasks /create /tn "UsahaFlow Backup" /tr "powershell -ExecutionPolicy Bypass -File D:\usahaflow\scripts\backup-database.ps1" /sc daily /st 02:00
+```
+
+Restore:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\restore-database.ps1 `
+    -BackupFile storage\backups\usahaflow-20261121-020000.sql.zip
+```
+
+Restore menimpa database tujuan. Simpan salinan backup di lokasi terpisah dari server
+aplikasi (object storage atau server backup) dan uji restore secara berkala.
+
+## 11. Rollback
+
+1. Aktifkan maintenance mode: `php artisan down --retry=60`.
+2. Kembalikan kode ke rilis sebelumnya (`git checkout <tag>`).
+3. `composer install --no-dev --optimize-autoloader`.
+4. Jalankan `php artisan migrate --force` hanya bila rilis sebelumnya membutuhkan migrasi;
+   jangan rollback migrasi destruktif tanpa backup.
+5. `php artisan optimize`.
+6. Nonaktifkan maintenance mode: `php artisan up`.
+
+Jika perubahan merusak data, restore dari backup terakhir **setelah** memastikan backup
+tersebut valid.
+
+## 12. Checklist go-live
+
+- [ ] `php artisan test --compact` lulus di lingkungan staging.
+- [ ] `npm run build` berhasil dan manifest aset ada di `public/build`.
+- [ ] `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` terisi.
+- [ ] HTTPS aktif; HTTP mengarah ke HTTPS; `APP_FORCE_HTTPS=true`.
+- [ ] `TRUSTED_PROXIES` benar bila di belakang proxy.
+- [ ] `SESSION_SECURE_COOKIE=true` dan `SESSION_SAME_SITE=lax`.
+- [ ] Password database bukan default dan user database berhak minimum.
+- [ ] Migrasi dijalankan dengan `--force`.
+- [ ] Queue worker berjalan dan scheduler terdaftar.
+- [ ] Backup harian berjalan serta restore sudah diuji.
+- [ ] Log produksi terisi dan tidak ada `APP_DEBUG` bocor.
+- [ ] Health check `/up` mengembalikan 200.
+- [ ] Email transaksional (verifikasi/reset) teruji dengan penyedia SMTP nyata.
+- [ ] Kebijakan privasi ditinjau dan kontak privasi aktif.
+- [ ] Audit akses peran owner/admin/member diverifikasi di staging.
+- [ ] Tidak ada bug kritis yang masih terbuka.
+
+## 13. Batasan yang masih terbuka
+
+Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran komersial:
+
+- Belum ada CI/CD, environment staging otomatis, atau remote repository resmi.
+- Belum ada 2FA, manajemen sesi per perangkat, atau alur perubahan email.
+- Belum ada UI undangan anggota dan pengelolaan peran.
+- Email produksi bergantung pada penyedia SMTP yang harus dikonfigurasi dan diuji.
+- CSP masih mengizinkan inline script/style dan `unsafe-eval` demi kompatibilitas Alpine.js; ini
+  bukan CSP ketat.
+- Modul penjualan, inventori, dan pengaturan workspace belum ada.

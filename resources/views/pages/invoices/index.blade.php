@@ -149,7 +149,7 @@
 
                                 <p class="mt-0.5 text-[0.6875rem] text-muted">
                                     Jatuh tempo {{ \App\Support\Formatter::date($invoice->due_date?->toDateString()) }}
-                                    @if ($invoice->status !== \App\Enums\InvoiceStatus::Draft && !$invoice->due_date?->isFuture())
+                                    @if ($invoice->status !== \App\Enums\InvoiceStatus::Draft && $invoice->due_date?->lt(today()))
                                         · <span class="font-semibold text-danger">telah jatuh tempo</span>
                                     @endif
                                 </p>

@@ -56,6 +56,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | HTTPS & Proxy Handling
+    |--------------------------------------------------------------------------
+    |
+    | When the app runs behind a TLS-terminating proxy, enable force_https so
+    | every generated URL and redirect uses HTTPS. TRUSTED_PROXIES accepts a
+    | comma-separated list of proxy IPs or "*" when the proxy address is not
+    | known (for example Laravel Cloud).
+    |
+    */
+
+    'force_https' => (bool) env('APP_FORCE_HTTPS', false),
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |
@@ -65,7 +81,7 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
 
     /*
     |--------------------------------------------------------------------------

@@ -46,11 +46,14 @@ class Project extends Model
     }
 
     /**
+     * Optional client link. Soft-deleted clients stay resolvable so a project
+     * keeps its historical client label after the client row is removed.
+     *
      * @return BelongsTo<Client, $this>
      */
     public function client(): BelongsTo
     {
-        return $this->belongsTo(Client::class);
+        return $this->belongsTo(Client::class)->withTrashed();
     }
 
     /**

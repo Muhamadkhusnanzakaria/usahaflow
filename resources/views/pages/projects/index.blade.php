@@ -139,7 +139,7 @@
                                 : 0;
 
                             $isOverdue = $project->deadline !== null
-                                && $project->deadline->isPast()
+                                && $project->deadline->lt(today())
                                 && in_array($project->status, [\App\Enums\ProjectStatus::Planning, \App\Enums\ProjectStatus::Active, \App\Enums\ProjectStatus::OnHold], true);
                         @endphp
 

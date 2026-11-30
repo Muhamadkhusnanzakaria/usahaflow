@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **19 November 2026**
+Terakhir diperbarui: **21 November 2026**
 
 ## Status fase
 
@@ -12,7 +12,7 @@ Terakhir diperbarui: **19 November 2026**
 | 4 | Modul manajemen proyek & tugas (CRUD, filter, penugasan, progres, isolasi) | **Selesai** |
 | 5 | Invoice & pembayaran (item, snapshot, pajak, PDF, pembayaran parsial, audit) | **Selesai** |
 | 6 | Dashboard & laporan (metrik aktual, filter periode, tren, piutang, jatuh tempo) | **Selesai** |
-| 7 | Penjualan, inventori, dan pengaturan workspace | Belum dimulai |
+| 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Berjalan** |
 
 ## Checklist Fase 1
 
@@ -184,16 +184,49 @@ inventori, atau pengaturan yang dikerjakan pada fase ini.
 | Pemeriksaan UI | Dashboard dan laporan dirender melalui feature test HTTP; audit visual screenshot belum dijalankan pada fase ini | Sebagian |
 | Dokumentasi | README, ARCHITECTURE, SECURITY, DEVELOPMENT, PROGRESS, dan CHANGELOG diperbarui untuk Fase 6 | Selesai |
 
+## Checklist Fase 7 — Audit & hardening
+
+Fase 7 pada MVP ini adalah **audit menyeluruh dan hardening produksi**, bukan pembangunan modul
+penjualan/inventori/pengaturan. Modul bisnis baru tetap belum dikerjakan.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Audit seluruh kode | Controller, request, policy, model, action, support, view, route, config, dan migrasi ditinjau langsung | Selesai |
+| Baseline pengujian | 200 test / 978 assertion lulus sebelum perubahan Fase 7 | Selesai |
+| Regression test | `Phase7HardeningTest`: 14 test / 61 assertion untuk XSS, tanggal, throttle, header, privasi, task/proyek terhapus, field tenggat tugas, error penerbitan invoice, label klien terhapus, dan gating diagnostik | Selesai |
+| Suite lengkap | 214 test / 1.039 assertion lulus setelah perbaikan | Selesai |
+| Stored XSS | Dialog hapus proyek/tugas memakai `@js(...)`; input berisi kutip/tag tidak lagi menjadi JavaScript | Diperbaiki |
+| Field tenggat tugas | `@if` di dalam tag `<x-input>` dihapus; hint dihitung di `@php` dan field `due_date` benar-benar dirender di form tambah/edit | Diperbaiki |
+| Error penerbitan invoice | Error `due_date`/`total`/`status` dari action ditampilkan pada halaman detail invoice | Diperbaiki |
+| Label klien historis | `Project::client()` memakai `withTrashed()` agar proyek tetap menampilkan klien yang sudah di-soft-delete | Diperbaiki |
+| Logika jatuh tempo | `due_date` null dan jatuh tempo hari ini tidak lagi dilabeli "telah jatuh tempo"; hanya tanggal sebelum hari ini | Diperbaiki |
+| Edit draf invoice | Draf dengan tenggat lampau dapat disunting tanpa gagal validasi; penerbitan tetap menolak tenggat sebelum tanggal terbit | Diperbaiki |
+| Timezone | `APP_TIMEZONE` (default `Asia/Jakarta`) menggantikan UTC hardcoded | Diperbaiki |
+| Nomor invoice paralel | Baris counter periode dibuat dengan `insertOrIgnore` sebelum `lockForUpdate` | Diperbaiki |
+| Task pada proyek terhapus | Edit mengembalikan 404; update/hapus mengarah ke daftar proyek | Diperbaiki |
+| UX form pembayaran | Form tetap terbuka saat validasi gagal sehingga pesan error terlihat | Diperbaiki |
+| Aksesibilitas alert | Komponen alert memakai `role="status"`/`role="alert"` dan `aria-live` | Diperbaiki |
+| Security header | Middleware `SecurityHeaders` mengirim nosniff, frame deny, referrer, permissions, CSP, dan HSTS (HTTPS produksi) | Selesai |
+| HTTPS & proxy | `APP_FORCE_HTTPS` dan `TRUSTED_PROXIES` terhubung ke `URL::forceScheme` dan `TrustProxies` | Selesai |
+| Rate limit registrasi | `POST /register` memakai `throttle:10,1` | Selesai |
+| Info disclosure | Diagnostik platform hanya untuk owner/admin; footer tamu dan aplikasi tidak lagi mencetak versi Laravel/PHP | Diperbaiki |
+| Privacy policy | Route publik `GET /privasi` + tautan footer tamu/aplikasi | Selesai |
+| Template produksi | `.env.production.example` dengan default aman dan panduan proxy/HTTPS/log | Selesai |
+| Backup & restore | `scripts/backup-database.ps1` dan `scripts/restore-database.ps1` | Selesai |
+| Dokumentasi deploy | `docs/DEPLOYMENT.md` berisi langkah, HTTPS, queue, scheduler, backup, rollback, checklist go-live | Selesai |
+| Audit visual | Pemeriksaan screenshot responsif/aksesibilitas manual belum dijalankan menyeluruh | Sebagian |
+| Production ready | Belum diklaim; masih ada batasan yang tercantum di `DEPLOYMENT.md` dan `SECURITY.md` | Belum |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 19 November 2026:
+Dijalankan pada 30 November 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 200 test, 200 passed, 978 assertions, ±24 detik
+→ 214 test, 214 passed, 1.039 assertions, ±43 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --format agent <file yang diubah>
-→ passed; opsi --dirty tidak tersedia karena direktori kerja tidak dikenali sebagai repo Git
+→ passed
 
 D:\tools\php84\php.exe artisan view:cache
 → Blade templates cached successfully
@@ -202,24 +235,24 @@ npm run build
 → built; font lokal dan manifest di public/build
 
 D:\tools\php84\php.exe artisan migrate
-→ 15 migrasi; 19 tabel di database usahaflow (tidak ada migrasi baru pada Fase 6)
+→ 15 migrasi; 19 tabel di database usahaflow (tidak ada migrasi baru pada Fase 7)
 ```
 
-Fase 6 diverifikasi melalui feature test HTTP untuk dashboard, filter periode, dan halaman laporan,
-termasuk isolasi tenant dan angka aktual. Audit visual screenshot seperti pada Fase 4 **belum
-dijalankan** untuk dashboard/laporan baru; jangan menganggapnya sudah dilakukan.
+Fase 7 menambahkan regression test untuk setiap bug yang diperbaiki. Audit visual screenshot
+responsif dan aksesibilitas **belum** dijalankan menyeluruh; temuan aksesibilitas yang sudah
+diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca layar nyata.
 
 ## Yang belum ada
 
 - Undangan anggota, pengelolaan peran lewat UI, transfer kepemilikan.
-- Modul penjualan, inventori, dan pengaturan workspace (Fase 7).
+- Modul penjualan, inventori, dan pengaturan workspace (belum dimulai; Fase 7 MVP ini adalah audit).
 - Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengiriman email otomatis.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
-- Rate limit registrasi dan pembatasan tambahan pada endpoint workspace.
-- CI/CD, remote GitHub, dan environment staging/produksi.
-- Audit keamanan formal, uji beban, dan security header produksi.
+- CI/CD, remote GitHub, dan environment staging/produksi otomatis.
+- Audit keamanan formal, uji beban, dan pengujian penetrasi.
+- Audit visual responsif/aksesibilitas manual menyeluruh dan uji pembaca layar.
 
 ## Risiko dan catatan
 
@@ -231,34 +264,41 @@ dijalankan** untuk dashboard/laporan baru; jangan menganggapnya sudah dilakukan.
 4. **Urutan middleware penting.** `workspace` harus berjalan sebelum `SubstituteBindings`;
    jika tidak, record milik workspace aktif sendiri akan menghasilkan `404`.
 5. **Belum ada UI anggota.** Selain pemilik, anggota hanya dapat ditambahkan lewat kode/test.
-6. **Registrasi belum di-throttle.** Pertimbangkan rate limit sebelum produksi.
+6. **Registrasi memakai throttle 10/menit.** Ini bukan proteksi bot menyeluruh; pertimbangkan
+   verifikasi tambahan bila workspace publik dibuka.
 7. **Reset sandi tidak mencabut sesi lain.** Perlu kebijakan sesi tambahan untuk produksi.
-8. **Identitas Git lokal.** Commit memakai identitas lokal proyek; ganti sebelum mendorong.
-9. **Belum ada remote.** Repository masih lokal di `D:\usahaflow`.
-10. **Email lokal memakai driver `log`.** Jangan menganggap email benar-benar terkirim.
-11. **Nominal uang wajib lewat `App\Support\Money`.** Jangan menjumlahkan kolom decimal dengan
+8. **Timezone harus konsisten.** `APP_TIMEZONE` default `Asia/Jakarta`; jika server atau laporan
+   memakai zona lain, tanggal jatuh tempo/pembayaran dapat bergeser. Set eksplisit di `.env`.
+9. **Identitas Git lokal.** Commit memakai identitas lokal proyek; ganti sebelum mendorong.
+10. **Belum ada remote.** Repository masih lokal di `D:\usahaflow`.
+11. **Email lokal memakai driver `log`.** Jangan menganggap email benar-benar terkirim.
+12. **Nominal uang wajib lewat `App\Support\Money`.** Jangan menjumlahkan kolom decimal dengan
     operator PHP biasa; hasil cast Eloquent berupa string dan harus diproses bcmath.
-12. **Scope tenant dan soft delete berbeda.** Untuk melewati scope workspace, gunakan
+13. **Scope tenant dan soft delete berbeda.** Untuk melewati scope workspace, gunakan
     `withoutGlobalScope(WorkspaceScope::class)`, bukan `withoutGlobalScopes()`, agar pembayaran
     yang sudah di-soft-delete tidak ikut terhitung.
-13. **Audit trail append-only.** Jangan menambah update/delete pada `audit_logs`; koreksi
+14. **Audit trail append-only.** Jangan menambah update/delete pada `audit_logs`; koreksi
     dilakukan dengan entri baru.
-14. **Dua semantik angka laporan.** Pendapatan dan peringkat mengikuti periode, sedangkan piutang,
+15. **Dua semantik angka laporan.** Pendapatan dan peringkat mengikuti periode, sedangkan piutang,
     jatuh tempo, klien, dan proyek adalah kondisi saat ini. Jangan mencampur keduanya tanpa
     menjelaskan label di UI.
-15. **Tren bulanan memakai `DATE_FORMAT` MySQL.** Jika database diganti, query agregasi di
+16. **Tren bulanan memakai `DATE_FORMAT` MySQL.** Jika database diganti, query agregasi di
     `WorkspaceMetrics::revenueByMonth()` perlu disesuaikan.
+17. **CSP masih mengizinkan inline script/style.** Jangan menambah skrip eksternal tanpa
+    memperbarui kebijakan; CSP ketat memerlukan nonce/hash.
 
-## Langkah berikutnya (Fase 7)
+## Langkah berikutnya
 
-1. Finalkan matriks peran dan alur kerja modul penjualan, inventori, serta pengaturan workspace.
-2. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
+1. Selesaikan audit visual responsif dan aksesibilitas manual (keyboard, fokus, pembaca layar).
+2. Jalankan staging deployment nyata dan verifikasi checklist go-live di `DEPLOYMENT.md`.
+3. Tinjau kebijakan privasi bersama penasihat hukum dan aktifkan alamat kontak resmi.
+4. Finalkan matriks peran dan alur kerja modul penjualan, inventori, serta pengaturan workspace.
+5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
-3. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang
+6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang
    tidak boleh negatif dan mutasi stok dalam transaksi.
-4. Hubungkan penjualan ke invoice Fase 5 tanpa menduplikasi logika perhitungan uang.
-5. Bangun UI penjualan/inventori/pengaturan yang konsisten dengan design system Fase 1–6.
-6. Perbarui `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, dan dokumen ini setelah verifikasi.
+7. Hubungkan penjualan ke invoice tanpa menduplikasi logika perhitungan uang.
+8. Perbarui `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, dan dokumen ini setelah verifikasi.
 
 ## Riwayat
 

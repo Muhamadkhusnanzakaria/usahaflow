@@ -73,7 +73,7 @@
                 <div class="relative my-auto max-w-lg py-12">
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[0.6875rem] font-semibold tracking-wide text-white/75">
                         <span class="size-1.5 rounded-full bg-success"></span>
-                        Fase 6 · Dashboard &amp; laporan
+                        MVP · Klien, proyek &amp; invoice
                     </span>
 
                     <h2 class="mt-5 font-display text-4xl font-extrabold leading-[1.12] tracking-tight xl:text-[2.75rem]">
@@ -106,7 +106,7 @@
 
                 <div class="relative flex items-center justify-between border-t border-white/10 pt-5 text-[0.6875rem] text-white/45">
                     <p>Dirancang untuk UMKM Indonesia.</p>
-                    <p class="font-medium">Laravel {{ app()->version() }} · PHP {{ PHP_VERSION }}</p>
+                    <p class="font-medium">Ruang kerja operasional UMKM</p>
                 </div>
             </section>
 
@@ -137,7 +137,10 @@
                 </div>
 
                 <footer class="px-5 py-5 text-center text-[0.6875rem] text-muted sm:px-8">
-                    <p>UsahaFlow · Fase 6 — dashboard dan laporan berbasis data nyata.</p>
+                    <p>
+                        UsahaFlow · Platform operasional usaha ·
+                        <a href="{{ route('privacy') }}" class="font-semibold text-brand transition hover:underline">Kebijakan privasi</a>
+                    </p>
                 </footer>
             </main>
         </div>

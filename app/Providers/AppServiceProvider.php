@@ -15,7 +15,9 @@ use App\Policies\ProjectPolicy;
 use App\Policies\TaskPolicy;
 use App\Policies\WorkspacePolicy;
 use App\Support\WorkspaceContext;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 
@@ -44,5 +46,26 @@ class AppServiceProvider extends ServiceProvider
         PasswordRule::defaults(
             fn (): PasswordRule => PasswordRule::min(8)->letters()->numbers(),
         );
+
+        $this->configureHttps();
+    }
+
+    /**
+     * Force HTTPS URLs and trust the configured reverse proxy when deployed
+     * behind a TLS-terminating load balancer.
+     */
+    private function configureHttps(): void
+    {
+        if (config('app.force_https') === true) {
+            URL::forceScheme('https');
+        }
+
+        $proxies = config('app.trusted_proxies');
+
+        if (is_string($proxies) && trim($proxies) !== '') {
+            TrustProxies::at(
+                $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)),
+            );
+        }
     }
 }

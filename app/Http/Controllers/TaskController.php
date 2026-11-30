@@ -52,7 +52,12 @@ class TaskController extends Controller
     {
         Gate::authorize('update', $task);
 
-        $members = $task->project->workspace->members()->orderBy('users.name')->get();
+        $project = $task->project;
+
+        // A task whose project has been soft-deleted has no live detail page.
+        abort_if($project === null, 404);
+
+        $members = $project->workspace->members()->orderBy('users.name')->get();
 
         return view('pages.tasks.edit', [
             'task' => $task->load('project'),
@@ -67,9 +72,10 @@ class TaskController extends Controller
     {
         $task->update($request->validated());
 
-        return redirect()
-            ->route('projects.show', $task->project)
-            ->with('status', 'Tugas '.$task->title.' berhasil diperbarui.');
+        return $this->redirectAfterChange(
+            $task,
+            'Tugas '.$task->title.' berhasil diperbarui.',
+        );
     }
 
     /**
@@ -79,9 +85,10 @@ class TaskController extends Controller
     {
         $task->update($request->validated());
 
-        return redirect()
-            ->route('projects.show', $task->project)
-            ->with('status', 'Status tugas '.$task->title.' berhasil diperbarui.');
+        return $this->redirectAfterChange(
+            $task,
+            'Status tugas '.$task->title.' berhasil diperbarui.',
+        );
     }
 
     /**
@@ -92,11 +99,26 @@ class TaskController extends Controller
         Gate::authorize('delete', $task);
 
         $title = $task->title;
-        $project = $task->project;
         $task->delete();
 
-        return redirect()
-            ->route('projects.show', $project)
-            ->with('status', 'Tugas '.$title.' berhasil dihapus.');
+        return $this->redirectAfterChange(
+            $task,
+            'Tugas '.$title.' berhasil dihapus.',
+        );
+    }
+
+    /**
+     * Return to the task's project when it still exists; otherwise fall back
+     * to the project list so a soft-deleted project cannot break the redirect.
+     */
+    private function redirectAfterChange(Task $task, string $message): RedirectResponse
+    {
+        $project = $task->project;
+
+        $response = $project !== null
+            ? redirect()->route('projects.show', $project)
+            : redirect()->route('projects.index');
+
+        return $response->with('status', $message);
     }
 }

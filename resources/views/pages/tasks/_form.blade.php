@@ -1,6 +1,10 @@
 @php
     $task = $task ?? null;
     $method = $method ?? 'POST';
+
+    $dueDateHint = $project->deadline
+        ? 'Tidak boleh melewati tenggat proyek ('.$project->deadline->translatedFormat('d M Y').').'
+        : 'Opsional — proyek ini belum memiliki tenggat.';
 @endphp
 
 <form method="POST" action="{{ $action }}" class="space-y-5">
@@ -92,11 +96,7 @@
             label="Tenggat tugas"
             :value="old('due_date', $task?->due_date?->toDateString())"
             :error="$errors->first('due_date')"
-            @if ($project->deadline)
-                hint="Tidak boleh melewati tenggat proyek ({{ $project->deadline->translatedFormat('d M Y') }})."
-            @else
-                hint="Opsional — proyek ini belum memiliki tenggat."
-            @endif
+            :hint="$dueDateHint"
         />
     </div>
 

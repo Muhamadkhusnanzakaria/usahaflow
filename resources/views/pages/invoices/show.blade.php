@@ -5,6 +5,20 @@
             Kembali ke invoice
         </a>
 
+        @if ($errors->hasAny(['due_date', 'total', 'status', 'invoice_number']))
+            <x-alert variant="danger">
+                <p class="font-semibold">Invoice belum dapat diproses.</p>
+
+                <ul class="mt-1 list-inside list-disc space-y-0.5">
+                    @foreach (['due_date', 'total', 'status', 'invoice_number'] as $field)
+                        @foreach ($errors->get($field) as $message)
+                            <li>{{ $message }}</li>
+                        @endforeach
+                    @endforeach
+                </ul>
+            </x-alert>
+        @endif
+
         <section class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -21,7 +35,7 @@
                     @endif
                     @if ($invoice->due_date)
                         · Jatuh tempo {{ $invoice->due_date->translatedFormat('d M Y') }}
-                        @if ($invoice->status !== \App\Enums\InvoiceStatus::Draft && ! $invoice->due_date->isFuture())
+                        @if ($invoice->status !== \App\Enums\InvoiceStatus::Draft && $invoice->due_date->lt(today()))
                             <span class="font-semibold text-danger">(telah jatuh tempo)</span>
                         @endif
                     @endif
@@ -117,7 +131,7 @@
                     </div>
 
                     @if ($invoice->status->isPayable() && \Illuminate\Support\Facades\Gate::allows('create', \App\Models\Payment::class))
-                        <div class="border-b border-line/80 px-5 py-4 sm:px-6" x-data="{ open: false }">
+                        <div class="border-b border-line/80 px-5 py-4 sm:px-6" x-data="{ open: {{ $errors->hasAny(['amount', 'paid_at', 'method', 'reference', 'notes']) ? 'true' : 'false' }} }">
                             <button
                                 type="button"
                                 x-on:click="open = !open"

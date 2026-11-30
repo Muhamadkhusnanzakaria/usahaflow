@@ -10,7 +10,7 @@
         <section class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <x-badge variant="brand" dot>Fase 6 · Laporan langsung</x-badge>
+                    <x-badge variant="brand" dot>Laporan langsung</x-badge>
                     <x-badge variant="outline" icon="building">{{ $workspace->name }}</x-badge>
                 </div>
 

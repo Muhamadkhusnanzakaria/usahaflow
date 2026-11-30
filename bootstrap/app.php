@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ResolveWorkspaceContext;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'workspace' => ResolveWorkspaceContext::class,
+        ]);
+
+        // Safety headers on every rendered web response.
+        $middleware->web(append: [
+            SecurityHeaders::class,
         ]);
 
         // Resolve the tenant before implicit route model binding runs, otherwise

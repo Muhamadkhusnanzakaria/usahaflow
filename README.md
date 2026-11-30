@@ -3,11 +3,16 @@
 Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
 modular monolith Laravel dengan isolasi data per workspace.
 
-> **Status: Fase 6 selesai.** Fase 2 (registrasi, login, verifikasi email, reset kata sandi,
-> workspace otomatis, perpindahan workspace, isolasi data antar workspace), Fase 3 (modul
-> manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5 (invoice, pembayaran
-> manual, pajak, PDF, audit trail), dan Fase 6 (dashboard & laporan berbasis data nyata) sudah
-> berjalan dan diuji. Fase 7 (penjualan, inventori, dan pengaturan) belum dimulai.
+> **Status: Fase 7 (audit & hardening MVP) selesai dan terverifikasi lewat test otomatis; belum
+> production ready.** Fase 2 (registrasi, login, verifikasi
+> email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
+> workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
+> (invoice, pembayaran manual, pajak, PDF, audit trail), dan Fase 6 (dashboard & laporan berbasis
+> data nyata) sudah berjalan dan diuji. Fase 7 pada MVP ini adalah audit menyeluruh dan hardening
+> produksi (perbaikan bug, security header, HTTPS, timezone, privasi, backup, dan dokumentasi
+> deploy). Modul penjualan, inventori, dan pengaturan workspace **belum** dibangun. Aplikasi
+> **belum diklaim production ready** sampai staging, SMTP nyata, dan audit visual/aksesibilitas
+> manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Stack
 
@@ -45,6 +50,7 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Invoice (PDF) | `http://127.0.0.1:8000/invoices/{id}/pdf` | Login + terverifikasi |
 | Laporan | `http://127.0.0.1:8000/reports` | Login + terverifikasi |
 | Design system | `http://127.0.0.1:8000/design` | Login + terverifikasi |
+| Kebijakan privasi | `http://127.0.0.1:8000/privasi` | Publik |
 | Health check | `http://127.0.0.1:8000/up` | Publik |
 
 Dashboard, laporan, klien, proyek, dan invoice hanya menampilkan data dari workspace aktif. Tidak
@@ -94,7 +100,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil Fase 6: **200 test, 978 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil Fase 7: **214 test, 1.039 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -103,7 +109,11 @@ rekalkulasi status), ekspor PDF, audit trail, kebijakan peran, serta penolakan a
 workspace untuk seluruh operasi dengan respons `404`. Fase 6 menambahkan pengujian batas periode
 laporan, angka dashboard/laporan dari data aktual, filter tanggal, isolasi tenant pada laporan,
 pengecualian pembayaran yang di-soft-delete, tugas mendatang, dan query agregasi tanpa N+1. Unit
-test `Money` memverifikasi aritmetika desimal, persentase, dan pembulatan half-up.
+test `Money` memverifikasi aritmetika desimal, persentase, dan pembulatan half-up. Fase 7
+menambahkan `Phase7HardeningTest` untuk stored XSS pada dialog konfirmasi, logika jatuh tempo,
+edit draf invoice bertenggat lampau, task pada proyek terhapus, security header, rate limit
+registrasi, halaman privasi, gating diagnostik platform, field tenggat tugas yang benar-benar
+dirender, error penerbitan invoice yang tampil, dan label klien setelah soft delete.
 
 ## Struktur singkat
 
@@ -125,6 +135,7 @@ app/
   Http/Controllers/DashboardController.php  # metrik live workspace
   Http/Controllers/ReportController.php     # laporan per periode
   Http/Middleware/ResolveWorkspaceContext.php
+  Http/Middleware/SecurityHeaders.php    # header keamanan + HSTS
   Http/Requests/                       # validasi registrasi, login, klien, proyek,
                                        # tugas, invoice, pembayaran
   Models/                              # User, Workspace, Client, Project, Task,
@@ -141,16 +152,18 @@ resources/
     auth/                              # login, register, lupa/reset, verifikasi
     components/                        # button, card, badge, input, alert, layout, period-filter
     pages/                             # dashboard, klien, proyek, tugas, invoice, laporan,
-                                       # design system
+                                       # design system, privacy
     pdf/invoice.blade.php              # template dompdf mandiri
 routes/web.php                         # rute auth, workspace, klien, proyek, tugas, invoice, laporan
+scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 200 test termasuk isolasi tenant, PDF, dan laporan
-docs/                                  # dokumentasi proyek
+tests/Feature/                         # 214 test termasuk isolasi tenant, PDF, laporan,
+                                       # dan regression audit Fase 7
+docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
 
-## Cakupan Fase 2–6
+## Cakupan Fase 2–7
 
 Sudah ada:
 
@@ -198,15 +211,21 @@ Sudah ada:
   float. Tampilan uang memakai `Formatter::rupiah()`.
 - Pengujian isolasi tenant untuk detail, ubah, hapus, archive, restore, daftar, dashboard,
   laporan, tambah tugas di proyek asing, invoice, pembayaran, PDF, dan policy.
+- Hardening Fase 7: dialog konfirmasi memakai `@js(...)`, logika jatuh tempo yang benar untuk
+  tanggal null/hari ini, draf invoice bertenggat lampau dapat disunting, counter nomor invoice
+  aman untuk pembuatan paralel, task pada proyek terhapus tidak memicu error, security header
+  (nosniff, frame deny, referrer, permissions, CSP, HSTS), `APP_FORCE_HTTPS`/`TRUSTED_PROXIES`,
+  timezone `APP_TIMEZONE`, throttle registrasi, kebijakan privasi publik, dan skrip backup/restore.
 
 Belum ada (Fase 7+):
 
 - Undangan anggota, pengelolaan peran lewat UI, dan transfer kepemilikan.
-- Modul penjualan, inventori, dan pengaturan workspace.
+- Modul penjualan, inventori, dan pengaturan workspace (belum dimulai; Fase 7 MVP = audit).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Tugas lintas proyek (daftar tugas global) dan dependensi antar tugas.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
-- CI/CD, remote GitHub, dan environment staging/produksi.
+- CI/CD, remote GitHub, dan environment staging/produksi otomatis.
+- Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.
 
 ## Dokumentasi
 
@@ -214,10 +233,13 @@ Belum ada (Fase 7+):
 - [Database](docs/DATABASE.md)
 - [Keamanan](docs/SECURITY.md)
 - [Pengembangan](docs/DEVELOPMENT.md)
+- [Deployment produksi](docs/DEPLOYMENT.md)
 - [Changelog](docs/CHANGELOG.md)
 - [Progres](docs/PROGRESS.md)
 
 ## Catatan keamanan
 
 `.env` tidak di-commit dan berisi kredensial lokal. Jangan menyalin kata sandi database ke
-dokumentasi atau commit. Detail kebijakan dan batas Fase 6 ada di [docs/SECURITY.md](docs/SECURITY.md).
+dokumentasi atau commit. Template produksi ada di `.env.production.example`; detail kebijakan dan
+batas Fase 7 ada di [docs/SECURITY.md](docs/SECURITY.md), sedangkan langkah deploy ada di
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

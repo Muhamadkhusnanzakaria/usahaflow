@@ -14,7 +14,7 @@
             <div class="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-2xl">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-badge variant="brand" dot>Fase 6 · Data langsung</x-badge>
+                        <x-badge variant="brand" dot>Data langsung</x-badge>
                         <x-badge variant="outline" icon="shield">{{ $role?->label() ?? 'Anggota' }}</x-badge>
                     </div>
 
@@ -383,11 +383,12 @@
             @endif
         </x-card>
 
-        {{-- Platform health --}}
-        <x-card
-            title="Kesehatan platform"
-            description="Fakta runtime yang diambil langsung dari aplikasi dan database saat halaman dimuat."
-        >
+        {{-- Platform health: internal diagnostics, limited to workspace admins. --}}
+        @if ($role?->canManageWorkspace())
+            <x-card
+                title="Kesehatan platform"
+                description="Fakta runtime yang diambil langsung dari aplikasi dan database saat halaman dimuat."
+            >
             <x-slot:header>
                 <x-badge :variant="$passed === $total ? 'success' : 'warning'" dot>
                     {{ $passed }}/{{ $total }} siap
@@ -435,7 +436,8 @@
                     @endforeach
                 </ul>
             </details>
-        </x-card>
+            </x-card>
+        @endif
 
         <p class="pb-2 text-center text-[0.6875rem] text-muted">
             Semua angka berasal dari workspace aktif dan database nyata — bukan data contoh.
