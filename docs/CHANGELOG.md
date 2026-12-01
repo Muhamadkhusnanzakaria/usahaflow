@@ -5,6 +5,36 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — link invoice publik dan pengiriman email (1 Desember 2026)
+
+Invoice yang sudah diterbitkan kini memiliki tautan publik bertoken sehingga klien dapat melihat
+dan mengunduh PDF tanpa akun. Pengiriman lewat email masih bergantung pada SMTP nyata; driver
+lokal `log` hanya menulis email ke log.
+
+### Added
+
+- Kolom `invoices.public_token` (64 karakter, unik, nullable) yang dibuat saat invoice diterbitkan
+  dan di-backfill untuk invoice non-draf yang sudah ada.
+- Halaman publik `GET /invoice/{token}` yang hanya membaca invoice terkait token, menolak draf,
+  invoice terhapus, dan token tak dikenal dengan `404`, serta mengirim header `no-store`,
+  `no-referrer`, dan `noindex`.
+- Endpoint PDF publik `GET /invoice/{token}/pdf` dengan pembatasan `throttle:60,1`.
+- Aksi `POST invoices/{invoice}/send` untuk mengirim invoice ke email klien (atau email eksplisit
+  bila snapshot kosong) memakai mailable `InvoiceMail` dan template `emails.invoice`.
+- Kartu "Bagikan ke klien" pada detail invoice: tautan publik, tombol salin, buka tautan, PDF
+  publik, dan formulir kirim email dengan throttle `10,1`.
+- Entri audit `invoice.sent` berisi penerima.
+- `InvoiceSharingTest` (15 test) untuk pembuatan token, akses publik, isolasi token, penolakan
+  draf/soft delete, PDF publik, pengiriman email, email eksplisit, email kosong, dan otorisasi.
+
+### Security
+
+- Token publik tidak fillable dan disembunyikan dari array/JSON model.
+- Pencarian token memakai `withoutGlobalScope(WorkspaceScope::class)` tanpa melepas soft delete,
+  sehingga workspace lain dan invoice terhapus tidak dapat diakses.
+- Hanya pemilik/admin yang dapat mengirim invoice; anggota tetap dapat melihat dan mengunduh PDF
+  lewat aplikasi.
+
 ### P0 — fondasi komersial (1 Desember 2026)
 
 Billing masih manual dan aplikasi **belum diklaim production ready**: payment gateway, SMTP nyata,

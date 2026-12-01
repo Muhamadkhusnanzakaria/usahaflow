@@ -16,6 +16,7 @@ use App\Http\Controllers\Platform\PlatformInvoiceController;
 use App\Http\Controllers\Platform\SubscriptionRequestController as PlatformSubscriptionRequestController;
 use App\Http\Controllers\Platform\WorkspaceController as PlatformWorkspaceController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceInvitationController;
@@ -30,6 +31,13 @@ Route::view('/kebijakan-pengembalian', 'pages.refund')->name('refund');
 
 Route::get('/undangan/{token}', [InvitationAcceptanceController::class, 'show'])
     ->name('invitations.show');
+
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/invoice/{token}', [PublicInvoiceController::class, 'show'])
+        ->name('invoices.public.show');
+    Route::get('/invoice/{token}/pdf', [PublicInvoiceController::class, 'pdf'])
+        ->name('invoices.public.pdf');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
@@ -96,6 +104,9 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 
     Route::resource('invoices', InvoiceController::class);
     Route::post('invoices/{invoice}/issue', [InvoiceController::class, 'issue'])->name('invoices.issue');
+    Route::post('invoices/{invoice}/send', [InvoiceController::class, 'send'])
+        ->middleware('throttle:10,1')
+        ->name('invoices.send');
     Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
 
     Route::post('invoices/{invoice}/payments', [InvoicePaymentController::class, 'store'])

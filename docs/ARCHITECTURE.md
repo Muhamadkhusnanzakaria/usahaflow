@@ -331,6 +331,25 @@ Seluruh aksi sensitif (perubahan langganan, invoice platform, permintaan paket, 
 peran) dicatat ke `audit_logs`. Halaman legal publik (`/privasi`, `/syarat-ketentuan`,
 `/kebijakan-pengembalian`) memakai layout `x-layouts.legal`.
 
+## 8c. Tautan invoice publik P1
+
+Invoice yang sudah diterbitkan memiliki `public_token` 64 karakter (unik, dibuat oleh
+`IssueInvoiceAction`); migrasi mem-backfill invoice non-draf lama. Token tidak fillable dan
+disembunyikan dari serialisasi model.
+
+1. `PublicInvoiceController` melayani `GET /invoice/{token}` dan `GET /invoice/{token}/pdf` tanpa
+   login. Query memakai `withoutGlobalScope(WorkspaceScope::class)` tetapi **tidak** melepas
+   soft delete, sehingga hanya invoice aktif yang cocok dengan token yang dapat dibaca. Draf,
+   invoice terhapus, dan token tak dikenal menghasilkan `404`.
+2. Respons halaman publik mengirim `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, dan
+   `X-Robots-Tag: noindex`; route dibatasi `throttle:60,1`.
+3. `POST invoices/{invoice}/send` (owner/admin, `throttle:10,1`) memastikan token ada, lalu
+   mengirim `InvoiceMail` ke `client_email` atau email eksplisit. Keberhasilan dicatat sebagai
+   `invoice.sent` beserta penerima; kegagalan mailer dikembalikan sebagai error tanpa audit.
+4. Detail invoice menampilkan kartu "Bagikan ke klien" dengan tautan, salin, PDF publik, dan
+   formulir kirim. Anggota biasa tetap dapat melihat/mengunduh PDF lewat aplikasi, tetapi tidak
+   dapat membagikan atau mengirim.
+
 ## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |

@@ -19,6 +19,10 @@
             </x-alert>
         @endif
 
+        @if ($errors->has('email'))
+            <x-alert variant="danger">{{ $errors->first('email') }}</x-alert>
+        @endif
+
         <section class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -254,6 +258,7 @@
                                             @if ($audit->action === 'invoice.created') Invoice dibuat
                                             @elseif ($audit->action === 'invoice.updated') Invoice diperbarui
                                             @elseif ($audit->action === 'invoice.issued') Invoice diterbitkan
+                                            @elseif ($audit->action === 'invoice.sent') Invoice dikirim ke klien
                                             @elseif ($audit->action === 'invoice.payment_recorded') Pembayaran dicatat
                                             @elseif ($audit->action === 'invoice.payment_deleted') Pembayaran dihapus
                                             @elseif ($audit->action === 'invoice.deleted') Invoice dihapus
@@ -268,6 +273,7 @@
                                             @endphp
                                             @if (isset($detail['amount'])) · {{ \App\Support\Formatter::rupiah($detail['amount']) }} @endif
                                             @if (isset($detail['total'])) · Total {{ \App\Support\Formatter::rupiah($detail['total']) }} @endif
+                                            @if (isset($detail['recipient'])) · {{ $detail['recipient'] }} @endif
                                         </p>
                                     </div>
 
@@ -280,6 +286,67 @@
             </div>
 
             <div class="space-y-5">
+                @if (! $invoice->isDraft())
+                    <x-card>
+                        <h2 class="font-display text-base font-bold text-ink">Bagikan ke klien</h2>
+                        <p class="mt-1 text-xs text-muted">
+                            Tautan publik hanya dapat dibuka lewat token invoice ini dan tidak menampilkan data workspace lain.
+                        </p>
+
+                        @if ($invoice->isShareable())
+                            <div class="mt-4" x-data="{ copied: false, link: @js($invoice->publicUrl()) }">
+                                <label for="invoice-public-link" class="block text-xs font-semibold text-ink-soft">Tautan invoice</label>
+
+                                <div class="mt-1.5 flex items-center gap-2">
+                                    <input
+                                        id="invoice-public-link"
+                                        type="text"
+                                        readonly
+                                        value="{{ $invoice->publicUrl() }}"
+                                        class="h-9 w-full min-w-0 rounded-xl border border-line bg-surface-muted px-3 text-xs text-ink-soft"
+                                    >
+
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                        @click="navigator.clipboard.writeText(link).then(() => { copied = true; setTimeout(() => copied = false, 2000) }).catch(() => {})"
+                                    >
+                                        <x-icon name="copy" class="size-3.5" />
+                                        <span x-text="copied ? 'Tersalin' : 'Salin'">Salin</span>
+                                    </button>
+                                </div>
+
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <x-button :href="$invoice->publicUrl()" target="_blank" rel="noopener" variant="secondary" size="sm" icon="external-link" iconPosition="right">
+                                        Buka
+                                    </x-button>
+
+                                    <x-button :href="$invoice->publicPdfUrl()" variant="ghost" size="sm" icon="receipt">
+                                        PDF publik
+                                    </x-button>
+                                </div>
+                            </div>
+                        @endif
+
+                        @can('send', $invoice)
+                            <form method="POST" action="{{ route('invoices.send', $invoice) }}" class="mt-4 space-y-3 border-t border-line/80 pt-4">
+                                @csrf
+
+                                <x-input
+                                    type="email"
+                                    name="email"
+                                    label="Email klien"
+                                    :value="old('email', $invoice->client_email)"
+                                    :error="$errors->first('email')"
+                                    hint="Kosongkan untuk memakai email pada snapshot invoice bila tersedia."
+                                />
+
+                                <x-button type="submit" size="sm" icon="mail">Kirim invoice</x-button>
+                            </form>
+                        @endcan
+                    </x-card>
+                @endif
+
                 <x-card>
                     <h2 class="font-display text-base font-bold text-ink">Ringkasan tagihan</h2>
                     <p class="mt-1 text-xs text-muted">Saldo dihitung dari total dikurangi pembayaran tercatat.</p>

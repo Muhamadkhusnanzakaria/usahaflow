@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'workspace_id',
@@ -29,6 +30,13 @@ class Invoice extends Model
 {
     /** @use HasFactory<InvoiceFactory> */
     use HasFactory, SoftDeletes;
+
+    /**
+     * The public share token must never leak through array or JSON output.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['public_token'];
 
     /**
      * Every query is constrained to the active workspace. When no workspace
@@ -96,6 +104,41 @@ class Invoice extends Model
     public function isDraft(): bool
     {
         return $this->status === InvoiceStatus::Draft;
+    }
+
+    /**
+     * Draft invoices stay private; only issued documents can be shared.
+     */
+    public function isShareable(): bool
+    {
+        return ! $this->isDraft() && $this->public_token !== null;
+    }
+
+    /**
+     * Make sure the invoice owns a share token. Tokens are created when an
+     * invoice is issued, so this only fills legacy or manually created rows.
+     */
+    public function ensurePublicToken(): string
+    {
+        if ($this->public_token === null) {
+            $this->forceFill(['public_token' => Str::random(64)])->save();
+        }
+
+        return $this->public_token;
+    }
+
+    public function publicUrl(): ?string
+    {
+        return $this->public_token === null
+            ? null
+            : route('invoices.public.show', ['token' => $this->public_token]);
+    }
+
+    public function publicPdfUrl(): ?string
+    {
+        return $this->public_token === null
+            ? null
+            : route('invoices.public.pdf', ['token' => $this->public_token]);
     }
 
     /**

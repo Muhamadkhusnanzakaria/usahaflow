@@ -30,13 +30,14 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **25 tabel dan 17 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **25 tabel dan 18 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
 `platform_invoices`, `subscription_requests`, `workspace_invitations`) plus kolom
 `workspaces.billing_email` dan `users.is_platform_admin`. Fase 6 dan audit Fase 7 tidak menambahkan
-tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada.
+tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada. P1
+menambahkan kolom `invoices.public_token` tanpa tabel baru.
 
 ### Tabel bawaan Laravel
 
@@ -204,6 +205,7 @@ Catatan perilaku:
 | `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
 | `client_id` | bigint unsigned, nullable | FK `clients.id`, `nullOnDelete`; klien tetap tersimpan sebagai snapshot |
 | `invoice_number` | varchar(30) | format `INV/{YYYYMM}/{urutan}`, unik per workspace |
+| `public_token` | varchar(64), nullable, unique | token tautan publik untuk klien; dibuat saat invoice diterbitkan, `null` pada draf |
 | `status` | varchar(20), default `draft` | `draft`, `issued`, `partially_paid`, `paid` (enum `InvoiceStatus`) |
 | `issue_date` | date, nullable | diisi saat penerbitan |
 | `due_date` | date, nullable | tidak boleh mendahului `issue_date` saat terbit |
@@ -224,6 +226,7 @@ Catatan perilaku:
 Indeks dan constraint:
 
 - `unique (workspace_id, invoice_number)` — nomor tidak boleh berulang dalam satu workspace.
+- `unique (public_token)` — token tautan klien tidak boleh berulang dan tidak dapat ditebak.
 - `index (workspace_id, status)`, `index (workspace_id, client_id)`,
   `index (workspace_id, due_date)`.
 
@@ -431,6 +434,7 @@ kursi terpakai bersama anggota aktif.
 | `2026_11_18_100005_create_audit_logs_table` | `audit_logs` append-only + indeks workspace/waktu dan subjek |
 | `2026_12_01_000001_create_commercial_billing_tables` | `plans`, `workspace_subscriptions`, `platform_invoices`, `platform_invoice_sequences`, `subscription_requests`, `users.is_platform_admin`; seed paket + backfill langganan |
 | `2026_12_01_000002_create_workspace_invitations_table` | `workspaces.billing_email` + `workspace_invitations` |
+| `2026_12_01_182630_add_public_token_to_invoices_table` | `invoices.public_token` unik untuk tautan klien; backfill invoice non-draf |
 
 ## 3. Konvensi skema
 

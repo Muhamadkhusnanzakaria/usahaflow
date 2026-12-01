@@ -103,7 +103,8 @@ BILLING_TRIAL_DAYS=0
 php artisan migrate --force
 ```
 
-- Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi menjadi 17 migrasi dan 25 tabel.
+- Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi dan P1 satu kolom, sehingga total 18
+  migrasi dan 25 tabel.
 - Migrasi P0 membuat tabel billing/invitations, men-seed paket Gratis/Pro, dan mem-backfill
   langganan untuk workspace lama. Periksa jumlah langganan setelah migrasi.
 - Jangan memakai `migrate:fresh` di produksi.
@@ -307,11 +308,14 @@ tersebut valid.
 - [ ] Backup harian berjalan serta restore sudah diuji.
 - [ ] Log produksi terisi dan tidak ada `APP_DEBUG` bocor.
 - [ ] Health check `/up` mengembalikan 200.
-- [ ] Email transaksional (verifikasi/reset/undangan) teruji dengan penyedia SMTP nyata.
+- [ ] Email transaksional (verifikasi/reset/undangan/invoice) teruji dengan penyedia SMTP nyata.
 - [ ] `subscriptions:sync` terdaftar di scheduler dan berjalan pada staging.
 - [ ] Akun platform admin dibuat dan panel platform hanya dapat diakses akun tersebut.
 - [ ] Paket Gratis/Pro ter-seed; harga dan limit sesuai keputusan komersial.
 - [ ] Alur manual diverifikasi: ajukan paket → invoice platform → tandai lunas → paket aktif.
+- [ ] Tautan invoice publik dibuka tanpa login, PDF publik terunduh, dan draf/token salah
+      mengembalikan `404`.
+- [ ] Kirim invoice ke email nyata berhasil dan muncul di `audit_logs` sebagai `invoice.sent`.
 - [ ] Limit paket Gratis diuji (klien, proyek, invoice bulanan, kursi anggota).
 - [ ] Undangan anggota terkirim, diterima, dan kursi bertambah/berkurang sesuai harapan.
 - [ ] Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian ditinjau serta kontak

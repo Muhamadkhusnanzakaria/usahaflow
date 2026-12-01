@@ -14,6 +14,7 @@ Terakhir diperbarui: **1 Desember 2026**
 | 6 | Dashboard & laporan (metrik aktual, filter periode, tren, piutang, jatuh tempo) | **Selesai** |
 | 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Selesai** |
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
+| P1 | Link invoice publik bertoken dan pengiriman invoice ke klien lewat email | **Berjalan** |
 
 ## Checklist Fase 1
 
@@ -244,9 +245,29 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 241 test / 1.172 assertion lulus | Selesai |
+| Suite lengkap | 256 test / 1.221 assertion lulus setelah P1 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
+
+## Checklist P1 — link publik dan email invoice
+
+P1 pertama berfokus pada kebutuhan klien: melihat dan menerima invoice tanpa akun. Pengiriman email
+tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Token publik | Kolom `invoices.public_token` unik 64 karakter, dibuat saat invoice diterbitkan; backfill invoice non-draf lama | Selesai |
+| Halaman publik | `GET /invoice/{token}` menampilkan invoice, klien, item, total, dan sisa tagihan tanpa login | Selesai |
+| PDF publik | `GET /invoice/{token}/pdf` mengunduh PDF dengan token yang sama | Selesai |
+| Penolakan akses | Draf, invoice terhapus, dan token tak dikenal menghasilkan `404`; respons memakai `no-store`, `no-referrer`, `noindex` | Selesai |
+| Isolasi token | Pencarian melewati scope workspace tanpa melepas soft delete sehingga data workspace lain tidak ikut terbaca | Selesai |
+| Kirim email | `POST invoices/{invoice}/send` memakai `client_email` atau email eksplisit; mailable `InvoiceMail` dan template HTML | Selesai |
+| Audit pengiriman | Entri `invoice.sent` mencatat penerima | Selesai |
+| UI bagikan | Kartu "Bagikan ke klien" berisi tautan, salin, buka, PDF publik, dan formulir kirim | Selesai |
+| Otorisasi | Hanya pemilik/admin yang dapat mengirim; anggota tetap dapat melihat dan mengunduh PDF | Selesai |
+| Throttle | Halaman/PDF publik `60/menit`; aksi kirim `10/menit` | Selesai |
+| Pengujian | `InvoiceSharingTest` (15 test, 49 assertion) | Selesai |
+| SMTP nyata | Belum diuji; email invoice baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
 ## Verifikasi terakhir
 
@@ -254,7 +275,7 @@ Dijalankan pada 1 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 241 test, 241 passed, 1.172 assertions, ±51 detik
+→ 256 test, 256 passed, 1.221 assertions, ±61 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -322,6 +343,12 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
     memperbarui kebijakan; CSP ketat memerlukan nonce/hash.
 21. **Kursi dihitung dari anggota dan undangan menunggu.** Batalkan undangan untuk mengosongkan
     kursi; jangan menghitung ulang kursi hanya dari pivot `workspace_user`.
+22. **Tautan invoice publik adalah kredensial.** Siapa pun yang memegang token 64 karakter dapat
+    melihat invoice tersebut. Jangan mencatat token di log, tiket dukungan, atau analitik; gunakan
+    entri audit `invoice.sent` untuk melacak pengiriman.
+23. **Email invoice belum teruji di SMTP nyata.** `InvoiceMail` baru diverifikasi lewat
+    `Mail::fake()` dan driver `log`; kegagalan kirim dikembalikan sebagai error dan tidak mencatat
+    audit `invoice.sent`.
 
 ## Langkah berikutnya
 
@@ -330,8 +357,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    `DEPLOYMENT.md`.
 3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-4. Lanjut P1: portal klien, pengiriman invoice lewat email, pengingat jatuh tempo, impor/ekspor,
-   2FA, dan monitoring.
+4. Lanjut P1: pengingat jatuh tempo otomatis, portal klien, impor/ekspor, 2FA, dan monitoring.
 5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang

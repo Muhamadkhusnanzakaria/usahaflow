@@ -167,6 +167,7 @@ Cakupan Fase 2–6:
 | `InvoicePaymentTest` | pembayaran parsial/penuh/lebih, hapus, rekalkulasi status, validasi |
 | `InvoiceIsolationTest` | invoice, pembayaran, dan PDF lintas workspace ditolak (`404`) |
 | `InvoicePdfTest` | unduhan PDF, header konten, nama file, akses member |
+| `InvoiceSharingTest` | token publik, akses tanpa login, isolasi token, penolakan draf/soft delete, PDF publik, kirim email dan audit |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
 | `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
 | `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
@@ -282,6 +283,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   `Carbon::setTestNow()` atau factory `expired()` daripada menunggu scheduler.
 - Undangan memakai `WorkspaceInvitationMail` dan dikirim sinkron. Kegagalan mailer dicatat ke log
   dan tidak membatalkan undangan, sehingga tautan tetap dapat dibagikan manual.
+- Invoice publik memakai `invoices.public_token`; jangan menampilkan token di log atau analitik.
+  Untuk menguji tautan, terbitkan invoice lebih dulu (token dibuat oleh `IssueInvoiceAction`)
+  atau panggil `$invoice->ensurePublicToken()`. Pengiriman email invoice memakai `InvoiceMail`
+  dan `Mail::fake()` pada test; driver `log` hanya menulis pesan ke `storage/logs/laravel.log`.
 - Prosedur produksi lengkap ada di [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 11. Struktur kerja dan Git

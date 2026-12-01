@@ -50,6 +50,18 @@ class InvoicePolicy
             && $invoice->isDraft();
     }
 
+    /**
+     * Issued invoices may be emailed or reshared by owner/admin. Members can
+     * view and download, but do not broadcast documents on behalf of the
+     * workspace.
+     */
+    public function send(User $user, Invoice $invoice): bool
+    {
+        return $this->canAccess($user, $invoice)
+            && $this->canManage($user)
+            && ! $invoice->isDraft();
+    }
+
     private function canManage(User $user): bool
     {
         return $this->context->role()?->canManageInvoices() === true;

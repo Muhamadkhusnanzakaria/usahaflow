@@ -3,14 +3,15 @@
 Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
 modular monolith Laravel dengan isolasi data per workspace.
 
-> **Status: P0 (fondasi komersial) selesai dan terverifikasi lewat test otomatis; belum
-> production ready.** Fase 2 (registrasi, login, verifikasi
+> **Status: P0 (fondasi komersial) dan slice pertama P1 selesai serta terverifikasi lewat test
+> otomatis; belum production ready.** Fase 2 (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
 > (invoice, pembayaran manual, pajak, PDF, audit trail), Fase 6 (dashboard & laporan berbasis
 > data nyata), dan Fase 7 (audit & hardening produksi) sudah berjalan dan diuji. P0 menambahkan
 > paket Gratis/Pro, langganan manual, entitlement, pengaturan workspace, undangan anggota, dan
-> halaman legal. Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin
+> halaman legal. P1 menambahkan tautan invoice publik bertoken dan pengiriman invoice ke klien
+> lewat email. Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin
 > platform. Modul penjualan, inventori, dan pengaturan produk **belum** dibangun. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -49,6 +50,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Invoice (tambah) | `http://127.0.0.1:8000/invoices/create` | Login + terverifikasi |
 | Invoice (detail) | `http://127.0.0.1:8000/invoices/{id}` | Login + terverifikasi |
 | Invoice (PDF) | `http://127.0.0.1:8000/invoices/{id}/pdf` | Login + terverifikasi |
+| Invoice publik | `http://127.0.0.1:8000/invoice/{token}` | Publik (token) |
+| Invoice publik (PDF) | `http://127.0.0.1:8000/invoice/{token}/pdf` | Publik (token) |
 | Laporan | `http://127.0.0.1:8000/reports` | Login + terverifikasi |
 | Langganan | `http://127.0.0.1:8000/billing` | Login + terverifikasi |
 | Pengaturan workspace | `http://127.0.0.1:8000/settings` | Login + owner/admin |
@@ -116,7 +119,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P0: **241 test, 1.172 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P1: **256 test, 1.221 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -131,7 +134,9 @@ edit draf invoice bertenggat lampau, task pada proyek terhapus, security header,
 registrasi, halaman privasi, gating diagnostik platform, field tenggat tugas yang benar-benar
 dirender, error penerbitan invoice yang tampil, dan label klien setelah soft delete. P0
 menambahkan `BillingFoundationTest`, `PlatformAdminTest`, dan `WorkspaceSettingsTest` untuk
-langganan, entitlement, panel platform, pengaturan workspace, undangan, dan halaman legal.
+langganan, entitlement, panel platform, pengaturan workspace, undangan, dan halaman legal. P1
+menambahkan `InvoiceSharingTest` untuk pembuatan token, akses publik, isolasi token, penolakan
+draf/soft delete, PDF publik, pengiriman email, dan otorisasi pengiriman.
 
 ## Struktur singkat
 
@@ -163,6 +168,7 @@ app/
   Http/Controllers/ProjectController.php
   Http/Controllers/TaskController.php
   Http/Controllers/InvoiceController.php
+  Http/Controllers/PublicInvoiceController.php  # tautan invoice publik bertoken
   Http/Controllers/InvoicePaymentController.php
   Http/Controllers/DashboardController.php  # metrik live workspace
   Http/Controllers/ReportController.php     # laporan per periode
@@ -172,6 +178,7 @@ app/
   Http/Requests/                       # validasi registrasi, login, klien, proyek,
                                        # tugas, invoice, pembayaran, billing, undangan
   Mail/WorkspaceInvitationMail.php
+  Mail/InvoiceMail.php                 # kirim invoice + tautan publik ke klien
   Models/                              # User, Workspace, Client, Project, Task,
                                        # Invoice, InvoiceItem, Payment, InvoiceSequence,
                                        # AuditLog, Plan, WorkspaceSubscription,
@@ -187,7 +194,7 @@ resources/
   js/app.js                            # Alpine + store tema/UI
   views/
     auth/                              # login, register, lupa/reset, verifikasi
-    emails/                            # template email undangan
+    emails/                            # template email undangan dan invoice
     components/                        # button, card, badge, input, alert, layout, period-filter
     pages/                             # dashboard, klien, proyek, tugas, invoice, laporan,
                                        # billing, settings, invitations, platform,
@@ -198,12 +205,12 @@ routes/console.php                     # jadwal subscriptions:sync
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 241 test termasuk billing, undangan, isolasi tenant,
-                                       # PDF, laporan, dan regression audit Fase 7
+tests/Feature/                         # 256 test termasuk billing, undangan, invoice publik,
+                                       # email invoice, isolasi tenant, PDF, dan regression audit
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
 
-## Cakupan Fase 2–7 dan P0
+## Cakupan Fase 2–7 dan P0–P1
 
 Sudah ada:
 
@@ -264,6 +271,10 @@ Sudah ada:
 - Pengaturan workspace: nama dan email penagihan, daftar anggota, perubahan peran oleh pemilik,
   pengeluaran anggota, serta undangan email bertoken dengan pembatasan kursi.
 - Halaman legal publik: privasi, syarat & ketentuan, dan kebijakan pengembalian.
+- Tautan invoice publik bertoken: klien dapat melihat detail dan mengunduh PDF tanpa akun;
+  draf dan invoice terhapus tidak pernah dapat diakses lewat token.
+- Pengiriman invoice ke klien lewat email memakai tautan publik yang sama, dengan email eksplisit
+  sebagai fallback bila snapshot klien tidak punya email.
 
 Belum ada:
 
@@ -272,7 +283,8 @@ Belum ada:
 - Transfer kepemilikan workspace lewat UI.
 - Modul penjualan, inventori, dan pengaturan produk.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, pengingat invoice, dan impor/ekspor.
+- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, pengingat jatuh tempo
+  otomatis, dan impor/ekspor.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
 - Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.

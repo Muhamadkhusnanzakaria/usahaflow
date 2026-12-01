@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Support\AuditTrail;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -43,6 +44,7 @@ final class IssueInvoiceAction
             $invoice->forceFill([
                 'status' => InvoiceStatus::Issued,
                 'issue_date' => $issueDate,
+                'public_token' => $invoice->public_token ?? Str::random(64),
             ])->save();
 
             AuditTrail::record('invoice.issued', $invoice, [

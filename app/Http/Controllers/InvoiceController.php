@@ -6,6 +6,7 @@ use App\Actions\IssueInvoiceAction;
 use App\Enums\InvoiceStatus;
 use App\Http\Requests\StoreInvoiceRequest;
 use App\Http\Requests\UpdateInvoiceRequest;
+use App\Mail\InvoiceMail;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Support\AuditTrail;
@@ -18,8 +19,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class InvoiceController extends Controller
 {
@@ -209,6 +212,46 @@ class InvoiceController extends Controller
         return redirect()
             ->route('invoices.show', $issued)
             ->with('status', 'Invoice '.$issued->invoice_number.' berhasil diterbitkan.');
+    }
+
+    /**
+     * Email the issued invoice to the client through its public link basis.
+     * An explicit address may be supplied when the billing snapshot has none.
+     */
+    public function send(Request $request, Invoice $invoice): RedirectResponse
+    {
+        Gate::authorize('send', $invoice);
+
+        $data = $request->validate([
+            'email' => ['nullable', 'email', 'max:190'],
+        ]);
+
+        $recipient = $data['email'] ?? $invoice->client_email;
+
+        if ($recipient === null || trim($recipient) === '') {
+            return back()->withErrors([
+                'email' => 'Isi alamat email klien untuk mengirim invoice ini.',
+            ]);
+        }
+
+        $invoice->ensurePublicToken();
+        $invoice->loadMissing('workspace');
+
+        try {
+            Mail::to($recipient)->send(new InvoiceMail($invoice));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors([
+                'email' => 'Invoice gagal dikirim. Periksa konfigurasi email lalu coba lagi.',
+            ]);
+        }
+
+        AuditTrail::record('invoice.sent', $invoice, [
+            'recipient' => $recipient,
+        ]);
+
+        return back()->with('status', 'Invoice '.$invoice->invoice_number.' dikirim ke '.$recipient.'.');
     }
 
     /**

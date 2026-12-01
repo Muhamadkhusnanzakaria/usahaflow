@@ -43,6 +43,10 @@ Yang sudah berlaku:
   tidak dapat dipakai ulang. Undangan `pending` dihitung sebagai kursi terpakai.
 - Panel platform hanya untuk pengguna ber-flag `users.is_platform_admin` melalui middleware
   `platform`; flag diberikan lewat command server, bukan registrasi atau form.
+- Invoice yang sudah diterbitkan memiliki token publik 64 karakter. Halaman `GET /invoice/{token}`
+  hanya membaca invoice yang cocok, menolak draf/terhapus/token tak dikenal dengan `404`, dan
+  mengirim `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, serta `X-Robots-Tag: noindex`.
+  Token tidak fillable dan disembunyikan dari array/JSON model.
 
 Keterbatasan yang harus disadari:
 
@@ -101,6 +105,9 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
    `workspace_id` eksplisit, bukan `Rule::exists()` polos yang melewati global scope).
 8. **Test negatif** mencakup detail, ubah, hapus, archive, restore, daftar, dashboard, laporan,
    tambah tugas di proyek asing, invoice, pembayaran, PDF, dan policy lintas workspace.
+9. **Tautan invoice publik** adalah pengecualian terkontrol: hanya `PublicInvoiceController` yang
+   melewati `WorkspaceScope`, mencari berdasarkan `public_token` unik, tetap memakai soft delete,
+   dan tidak pernah menerima `workspace_id` dari request. Semua jalur lain tetap memakai scope.
 
 Aturan untuk modul berikutnya:
 
@@ -141,6 +148,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
+| Membagikan tautan publik dan mengirim invoice lewat email | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 | Mengajukan perubahan paket dan mengelola langganan | Ya | Ya | Tidak |
 | Mengundang anggota dan membatalkan undangan | Ya | Ya | Tidak |
@@ -236,6 +244,9 @@ Konfigurasi minimum saat deploy:
 - Undangan anggota dikirim sinkron lewat `Mail::to()->send()`; kegagalan kirim dicatat ke log dan
   tautan undangan tetap dapat disalin dari halaman Pengaturan. Untuk volume produksi, pertimbangkan
   queue dan monitoring pengiriman.
+- Email invoice memakai pola yang sama: `Mail::to()->send()` sinkron, throttle `10,1` pada aksi
+  kirim, dan audit `invoice.sent` hanya ditulis setelah mailer berhasil. Pastikan `APP_URL` HTTPS
+  agar tautan invoice di email tidak menunjuk ke HTTP.
 - Scheduler wajib berjalan agar `subscriptions:sync` mengakhiri masa coba/periode berbayar. Tanpa
   scheduler, paket kedaluwarsa tetap memberi akses sampai diperbarui manual.
 
