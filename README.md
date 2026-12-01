@@ -3,16 +3,17 @@
 Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
 modular monolith Laravel dengan isolasi data per workspace.
 
-> **Status: Fase 7 (audit & hardening MVP) selesai dan terverifikasi lewat test otomatis; belum
+> **Status: P0 (fondasi komersial) selesai dan terverifikasi lewat test otomatis; belum
 > production ready.** Fase 2 (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
-> (invoice, pembayaran manual, pajak, PDF, audit trail), dan Fase 6 (dashboard & laporan berbasis
-> data nyata) sudah berjalan dan diuji. Fase 7 pada MVP ini adalah audit menyeluruh dan hardening
-> produksi (perbaikan bug, security header, HTTPS, timezone, privasi, backup, dan dokumentasi
-> deploy). Modul penjualan, inventori, dan pengaturan workspace **belum** dibangun. Aplikasi
-> **belum diklaim production ready** sampai staging, SMTP nyata, dan audit visual/aksesibilitas
-> manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+> (invoice, pembayaran manual, pajak, PDF, audit trail), Fase 6 (dashboard & laporan berbasis
+> data nyata), dan Fase 7 (audit & hardening produksi) sudah berjalan dan diuji. P0 menambahkan
+> paket Gratis/Pro, langganan manual, entitlement, pengaturan workspace, undangan anggota, dan
+> halaman legal. Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin
+> platform. Modul penjualan, inventori, dan pengaturan produk **belum** dibangun. Aplikasi
+> **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
+> visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Stack
 
@@ -49,8 +50,14 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Invoice (detail) | `http://127.0.0.1:8000/invoices/{id}` | Login + terverifikasi |
 | Invoice (PDF) | `http://127.0.0.1:8000/invoices/{id}/pdf` | Login + terverifikasi |
 | Laporan | `http://127.0.0.1:8000/reports` | Login + terverifikasi |
+| Langganan | `http://127.0.0.1:8000/billing` | Login + terverifikasi |
+| Pengaturan workspace | `http://127.0.0.1:8000/settings` | Login + owner/admin |
+| Panel platform | `http://127.0.0.1:8000/platform` | Login + platform admin |
+| Undangan anggota | `http://127.0.0.1:8000/undangan/{token}` | Publik |
 | Design system | `http://127.0.0.1:8000/design` | Login + terverifikasi |
 | Kebijakan privasi | `http://127.0.0.1:8000/privasi` | Publik |
+| Syarat & ketentuan | `http://127.0.0.1:8000/syarat-ketentuan` | Publik |
+| Kebijakan pengembalian | `http://127.0.0.1:8000/kebijakan-pengembalian` | Publik |
 | Health check | `http://127.0.0.1:8000/up` | Publik |
 
 Dashboard, laporan, klien, proyek, dan invoice hanya menampilkan data dari workspace aktif. Tidak
@@ -82,7 +89,16 @@ D:\tools\php84\php.exe artisan serve
 ```
 
 Buka `/register`, buat akun beserta nama usaha, lalu verifikasi email. Pada lingkungan lokal,
-email verifikasi dan reset kata sandi ditulis ke `storage/logs/laravel.log` (driver `log`).
+email verifikasi, reset kata sandi, dan undangan ditulis ke `storage/logs/laravel.log` (driver
+`log`). Workspace baru otomatis mendapat paket Gratis.
+
+Untuk mengelola langganan manual, jadikan akun operasional sebagai platform admin:
+
+```bat
+D:\tools\php84\php.exe artisan platform:make-admin admin@contoh.id
+```
+
+Cabut akses dengan menambahkan `--revoke`.
 
 Untuk pengembangan harian, `composer dev` menjalankan server Laravel, queue listener, dan Vite
 sekaligus:
@@ -100,7 +116,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil Fase 7: **214 test, 1.039 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P0: **241 test, 1.172 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -113,20 +129,36 @@ test `Money` memverifikasi aritmetika desimal, persentase, dan pembulatan half-u
 menambahkan `Phase7HardeningTest` untuk stored XSS pada dialog konfirmasi, logika jatuh tempo,
 edit draf invoice bertenggat lampau, task pada proyek terhapus, security header, rate limit
 registrasi, halaman privasi, gating diagnostik platform, field tenggat tugas yang benar-benar
-dirender, error penerbitan invoice yang tampil, dan label klien setelah soft delete.
+dirender, error penerbitan invoice yang tampil, dan label klien setelah soft delete. P0
+menambahkan `BillingFoundationTest`, `PlatformAdminTest`, dan `WorkspaceSettingsTest` untuk
+langganan, entitlement, panel platform, pengaturan workspace, undangan, dan halaman legal.
 
 ## Struktur singkat
 
 ```text
 app/
-  Actions/ProvisionUserWorkspace.php   # workspace + membership owner dalam transaksi
+  Actions/ProvisionUserWorkspace.php   # workspace + membership owner + langganan awal
+  Actions/StartWorkspaceSubscription.php
+  Actions/AssignWorkspacePlan.php
+  Actions/CreatePlatformInvoice.php
+  Actions/MarkPlatformInvoicePaid.php
+  Actions/ApproveSubscriptionRequest.php / RejectSubscriptionRequest.php
   Actions/IssueInvoiceAction.php       # terbitkan draf + audit
   Actions/RecordInvoicePaymentAction.php
   Actions/DeleteInvoicePaymentAction.php
+  Console/Commands/                    # platform:make-admin, subscriptions:sync
   Enums/                               # WorkspaceRole, ClientType, ClientStatus,
                                        # ProjectStatus, TaskStatus, TaskPriority,
-                                       # InvoiceStatus, PaymentMethod
+                                       # InvoiceStatus, PaymentMethod,
+                                       # BillingCycle, SubscriptionStatus,
+                                       # PlatformInvoiceStatus, SubscriptionRequestStatus
   Http/Controllers/Auth/               # registrasi, login, verifikasi, reset sandi
+  Http/Controllers/BillingController.php
+  Http/Controllers/WorkspaceSettingsController.php
+  Http/Controllers/WorkspaceMemberController.php
+  Http/Controllers/WorkspaceInvitationController.php
+  Http/Controllers/InvitationAcceptanceController.php
+  Http/Controllers/Platform/           # dashboard, workspace, invoice, request admin
   Http/Controllers/ClientController.php
   Http/Controllers/ProjectController.php
   Http/Controllers/TaskController.php
@@ -136,34 +168,42 @@ app/
   Http/Controllers/ReportController.php     # laporan per periode
   Http/Middleware/ResolveWorkspaceContext.php
   Http/Middleware/SecurityHeaders.php    # header keamanan + HSTS
+  Http/Middleware/EnsurePlatformAdmin.php
   Http/Requests/                       # validasi registrasi, login, klien, proyek,
-                                       # tugas, invoice, pembayaran
+                                       # tugas, invoice, pembayaran, billing, undangan
+  Mail/WorkspaceInvitationMail.php
   Models/                              # User, Workspace, Client, Project, Task,
                                        # Invoice, InvoiceItem, Payment, InvoiceSequence,
-                                       # AuditLog, scope workspace
+                                       # AuditLog, Plan, WorkspaceSubscription,
+                                       # PlatformInvoice, SubscriptionRequest,
+                                       # WorkspaceInvitation, scope workspace
   Policies/                            # Workspace, Client, Project, Task, Invoice, Payment
   Support/                             # Money, Formatter, InvoiceNumberGenerator,
                                        # InvoiceTotals, AuditTrail, SystemStatus,
-                                       # WorkspaceContext, ReportPeriod, WorkspaceMetrics
+                                       # WorkspaceContext, ReportPeriod, WorkspaceMetrics,
+                                       # WorkspaceEntitlements, PlatformInvoiceNumberGenerator
 resources/
   css/app.css                          # token desain + Tailwind 4
   js/app.js                            # Alpine + store tema/UI
   views/
     auth/                              # login, register, lupa/reset, verifikasi
+    emails/                            # template email undangan
     components/                        # button, card, badge, input, alert, layout, period-filter
     pages/                             # dashboard, klien, proyek, tugas, invoice, laporan,
-                                       # design system, privacy
+                                       # billing, settings, invitations, platform,
+                                       # legal, design system, privacy
     pdf/invoice.blade.php              # template dompdf mandiri
-routes/web.php                         # rute auth, workspace, klien, proyek, tugas, invoice, laporan
+routes/web.php                         # rute auth, workspace, billing, settings, platform, laporan
+routes/console.php                     # jadwal subscriptions:sync
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 214 test termasuk isolasi tenant, PDF, laporan,
-                                       # dan regression audit Fase 7
+tests/Feature/                         # 241 test termasuk billing, undangan, isolasi tenant,
+                                       # PDF, laporan, dan regression audit Fase 7
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
 
-## Cakupan Fase 2–7
+## Cakupan Fase 2–7 dan P0
 
 Sudah ada:
 
@@ -216,13 +256,23 @@ Sudah ada:
   aman untuk pembuatan paralel, task pada proyek terhapus tidak memicu error, security header
   (nosniff, frame deny, referrer, permissions, CSP, HSTS), `APP_FORCE_HTTPS`/`TRUSTED_PROXIES`,
   timezone `APP_TIMEZONE`, throttle registrasi, kebijakan privasi publik, dan skrip backup/restore.
+- P0: paket Gratis/Pro dengan harga dan limit dari `config/billing.php`; langganan per workspace
+  dengan masa coba opsional dan sinkronisasi kedaluwarsa harian; entitlement yang menegakkan
+  batas klien, proyek, invoice bulanan, dan anggota.
+- Halaman Langganan untuk melihat paket/pemakaian, mengajukan perubahan paket, dan melihat invoice
+  platform. Aktivasi manual oleh admin platform lewat panel `/platform`.
+- Pengaturan workspace: nama dan email penagihan, daftar anggota, perubahan peran oleh pemilik,
+  pengeluaran anggota, serta undangan email bertoken dengan pembatasan kursi.
+- Halaman legal publik: privasi, syarat & ketentuan, dan kebijakan pengembalian.
 
-Belum ada (Fase 7+):
+Belum ada:
 
-- Undangan anggota, pengelolaan peran lewat UI, dan transfer kepemilikan.
-- Modul penjualan, inventori, dan pengaturan workspace (belum dimulai; Fase 7 MVP = audit).
+- Payment gateway otomatis, rekonsiliasi pembayaran, proration, dan penagihan berulang.
+- Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
+- Transfer kepemilikan workspace lewat UI.
+- Modul penjualan, inventori, dan pengaturan produk.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- Tugas lintas proyek (daftar tugas global) dan dependensi antar tugas.
+- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, pengingat invoice, dan impor/ekspor.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
 - Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.

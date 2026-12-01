@@ -304,6 +304,33 @@ kebenaran data, dan kejelasan UI:
   backup/restore menjadi acuan go-live. Staging, SMTP nyata, dan audit visual manual belum
   dijalankan, sehingga status produksi belum diklaim.
 
+## 8b. Fondasi komersial P0
+
+P0 menambahkan lapisan komersial tanpa payment gateway. Alurnya:
+
+1. Setiap workspace memiliki satu `workspace_subscriptions`. Workspace baru mendapat paket Gratis
+   dari `ProvisionUserWorkspace` → `StartWorkspaceSubscription`; workspace lama di-backfill migrasi.
+2. `App\Support\WorkspaceEntitlements` menentukan paket efektif. Langganan yang tidak memberi akses
+   (`expired`, `canceled`, periode lewat) otomatis jatuh kembali ke paket Gratis. Limit dipakai
+   controller sebelum membuat klien, proyek, atau invoice, dan sebelum mengundang anggota.
+3. Pemilik/admin mengajukan perubahan paket lewat `billing.request`. Permintaan `pending` disimpan
+   di `subscription_requests` dan hanya boleh satu per workspace.
+4. Admin platform (flag `users.is_platform_admin`, middleware `platform`) meninjau permintaan,
+   menerbitkan `platform_invoices` bernomor `PLT/{YYYYMM}/{seq}`, dan menandai lunas. Menandai lunas
+   memperpanjang `current_period_end`; aktivasi paket juga dapat dilakukan langsung dari detail
+   workspace.
+5. `subscriptions:sync` berjalan harian untuk mengubah masa coba dan periode berbayar yang lewat
+   menjadi `expired`.
+
+Pengaturan workspace memisahkan `billing_email` dari email akun. Undangan anggota memakai
+`workspace_invitations` dengan token 64 karakter, berlaku 7 hari, dan terikat pada satu email.
+Kursi dihitung dari anggota aktif + undangan `pending`; undangan yang dibatalkan mengosongkan kursi.
+Penerimaan undangan menambahkan pivot `workspace_user` dan mengarahkan pengguna ke workspace tersebut.
+
+Seluruh aksi sensitif (perubahan langganan, invoice platform, permintaan paket, undangan, perubahan
+peran) dicatat ke `audit_logs`. Halaman legal publik (`/privasi`, `/syarat-ketentuan`,
+`/kebijakan-pengembalian`) memakai layout `x-layouts.legal`.
+
 ## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
@@ -314,7 +341,10 @@ kebenaran data, dan kejelasan UI:
 
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
-Belum ada UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat kode/test.
+Pemilik dapat mengubah peran admin/anggota dan mengeluarkan anggota lewat halaman Pengaturan; admin
+dapat mengundang anggota tetapi tidak dapat mengubah peran atau mengeluarkan anggota. Transfer
+kepemilikan belum tersedia lewat UI. Selain peran workspace, flag `users.is_platform_admin`
+memberi akses ke panel platform lintas workspace dan tidak diberikan lewat UI.
 
 ## 10. Frontend dan design system
 
@@ -347,20 +377,21 @@ Belum ada UI undangan anggota; anggota non-owner hanya dapat ditambahkan lewat k
 | MySQL | Familiar, transaksional, tooling matang | Perlu backup dan migrasi yang disiplin |
 | PHPUnit | Standar Laravel, stabil | Tidak memakai Pest |
 
-## 12. Non-goals dan batas Fase 7
+## 12. Non-goals dan batas saat ini
 
-- Undangan anggota, transfer kepemilikan, dan pengelolaan peran lewat UI.
+- Payment gateway, rekonsiliasi pembayaran otomatis, proration, dan penagihan berulang.
+- Transfer kepemilikan workspace lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
-- 2FA dan pembatasan sesi per perangkat. Audit trail baru mencakup aksi keuangan, belum seluruh
-  aplikasi.
-- Modul penjualan, inventori, dan pengaturan workspace (belum dimulai; Fase 7 adalah audit MVP).
-- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengiriman email otomatis.
-- Diskon per invoice, pajak bertingkat, multi-mata uang, dan pembayaran otomatis.
+- 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
+  belum seluruh aplikasi.
+- Modul penjualan, inventori, dan pengaturan produk (belum dimulai).
+- Ekspor laporan ke PDF/Excel, laporan terjadwal, pengingat invoice, dan impor/ekspor data.
+- Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).
-- Staging/produksi nyata, verifikasi SMTP, dan audit visual/aksesibilitas manual menyeluruh.
-  Karena itu aplikasi belum dinyatakan production ready.
+- Staging/produksi nyata, verifikasi SMTP, tinjauan hukum final, dan audit visual/aksesibilitas
+  manual menyeluruh. Karena itu aplikasi belum dinyatakan production ready.
 
 Lihat [DATABASE.md](DATABASE.md) untuk skema dan [SECURITY.md](SECURITY.md) untuk kebijakan
 isolasi serta batas keamanan yang masih terbuka.

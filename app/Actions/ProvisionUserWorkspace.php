@@ -10,6 +10,8 @@ use Illuminate\Support\Str;
 
 final class ProvisionUserWorkspace
 {
+    public function __construct(private StartWorkspaceSubscription $startSubscription) {}
+
     /**
      * Create a workspace owned by the user and make it their active workspace.
      */
@@ -25,6 +27,8 @@ final class ProvisionUserWorkspace
             $workspace->members()->attach($user->getKey(), [
                 'role' => WorkspaceRole::Owner->value,
             ]);
+
+            $this->startSubscription->handle($workspace);
 
             $user->forceFill(['current_workspace_id' => $workspace->getKey()])->save();
 

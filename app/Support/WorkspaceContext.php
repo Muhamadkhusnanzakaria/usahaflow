@@ -11,10 +11,13 @@ final class WorkspaceContext
 
     private ?WorkspaceRole $role = null;
 
+    private ?WorkspaceEntitlements $entitlements = null;
+
     public function set(?Workspace $workspace, ?WorkspaceRole $role = null): void
     {
         $this->workspace = $workspace;
         $this->role = $role;
+        $this->entitlements = null;
     }
 
     public function forget(): void
@@ -40,5 +43,14 @@ final class WorkspaceContext
     public function isActive(): bool
     {
         return $this->workspace !== null;
+    }
+
+    public function entitlements(): ?WorkspaceEntitlements
+    {
+        if ($this->workspace === null) {
+            return null;
+        }
+
+        return $this->entitlements ??= WorkspaceEntitlements::for($this->workspace);
     }
 }

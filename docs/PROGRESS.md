@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **21 November 2026**
+Terakhir diperbarui: **1 Desember 2026**
 
 ## Status fase
 
@@ -12,7 +12,8 @@ Terakhir diperbarui: **21 November 2026**
 | 4 | Modul manajemen proyek & tugas (CRUD, filter, penugasan, progres, isolasi) | **Selesai** |
 | 5 | Invoice & pembayaran (item, snapshot, pajak, PDF, pembayaran parsial, audit) | **Selesai** |
 | 6 | Dashboard & laporan (metrik aktual, filter periode, tren, piutang, jatuh tempo) | **Selesai** |
-| 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Berjalan** |
+| 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Selesai** |
+| P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 
 ## Checklist Fase 1
 
@@ -217,25 +218,49 @@ penjualan/inventori/pengaturan. Modul bisnis baru tetap belum dikerjakan.
 | Audit visual | Pemeriksaan screenshot responsif/aksesibilitas manual belum dijalankan menyeluruh | Sebagian |
 | Production ready | Belum diklaim; masih ada batasan yang tercantum di `DEPLOYMENT.md` dan `SECURITY.md` | Belum |
 
+## Checklist P0 — Fondasi komersial
+
+P0 membangun dasar komersialisasi tanpa payment gateway. Aktivasi paket berbayar masih manual:
+pemilik mengajukan perubahan paket, admin platform menerbitkan invoice, lalu mengaktifkan paket
+setelah pembayaran dikonfirmasi.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Skema billing | Migrasi `plans`, `workspace_subscriptions`, `platform_invoices`, `platform_invoice_sequences`, `subscription_requests`, `users.is_platform_admin` | Selesai |
+| Paket awal | Paket Gratis dan Pro dari `config/billing.php`; harga, limit, fitur, dan masa coba dapat diubah lewat konfigurasi | Selesai |
+| Backfill & provisioning | Workspace lama mendapat langganan Gratis lewat migrasi; workspace baru mendapat langganan otomatis saat registrasi | Selesai |
+| Entitlement | `App\Support\WorkspaceEntitlements` menghitung paket efektif dan limit klien, proyek, invoice bulanan, serta anggota | Selesai |
+| Penegakan limit | Pembuatan klien, proyek, dan invoice ditolak dengan pesan upgrade saat batas paket tercapai | Selesai |
+| Halaman langganan | Route `billing.show` menampilkan paket aktif, pemakaian, invoice platform, dan formulir permintaan paket | Selesai |
+| Permintaan paket | Hanya pemilik/admin yang dapat mengajukan; satu permintaan menunggu pada satu waktu; tercatat di audit trail | Selesai |
+| Panel platform | Dashboard, daftar workspace, detail langganan, invoice platform, dan tinjauan permintaan khusus pengguna ber-flag admin | Selesai |
+| Aktivasi manual | Admin mengubah paket/periode/status atau menandai invoice lunas; periode langganan diperpanjang otomatis | Selesai |
+| Kedaluwarsa langganan | Command `subscriptions:sync` dijadwalkan harian 00:30 untuk mengakhiri masa coba dan periode berbayar | Selesai |
+| Admin platform | `php artisan platform:make-admin {email}` dan opsi `--revoke`; middleware `platform` membatasi akses | Selesai |
+| Pengaturan workspace | Route `settings.show`/`settings.update` untuk nama workspace dan email penagihan | Selesai |
+| Undangan anggota | Undangan via email dengan token sekali pakai, kedaluwarsa 7 hari, dan pembatasan kursi sesuai paket | Selesai |
+| Penerimaan undangan | Halaman publik `invitations.show`, penerimaan hanya oleh email yang diundang, tercatat di audit trail | Selesai |
+| Manajemen anggota | Pemilik dapat mengubah peran admin/anggota dan mengeluarkan anggota; admin biasa tidak dapat | Selesai |
+| Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
+| Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
+| Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
+| Suite lengkap | 241 test / 1.172 assertion lulus | Selesai |
+| Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
+| Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 30 November 2026:
+Dijalankan pada 1 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 214 test, 214 passed, 1.039 assertions, ±43 detik
+→ 241 test, 241 passed, 1.172 assertions, ±51 detik
 
-D:\tools\php84\php.exe vendor\bin\pint --format agent <file yang diubah>
+D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
 
 D:\tools\php84\php.exe artisan view:cache
 → Blade templates cached successfully
-
-npm run build
-→ built; font lokal dan manifest di public/build
-
-D:\tools\php84\php.exe artisan migrate
-→ 15 migrasi; 19 tabel di database usahaflow (tidak ada migrasi baru pada Fase 7)
 ```
 
 Fase 7 menambahkan regression test untuk setiap bug yang diperbaiki. Audit visual screenshot
@@ -244,9 +269,10 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 
 ## Yang belum ada
 
-- Undangan anggota, pengelolaan peran lewat UI, transfer kepemilikan.
-- Modul penjualan, inventori, dan pengaturan workspace (belum dimulai; Fase 7 MVP ini adalah audit).
-- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengiriman email otomatis.
+- Payment gateway otomatis, proration, dan penagihan berulang otomatis (P0 masih manual).
+- Trial Pro otomatis: `BILLING_TRIAL_DAYS` default `0` sampai durasi masa coba disetujui.
+- Modul penjualan, inventori, dan pengaturan produk.
+- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengingat invoice otomatis.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
@@ -263,7 +289,8 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    `withoutGlobalScopes()` di jalur request tanpa alasan dan test eksplisit.
 4. **Urutan middleware penting.** `workspace` harus berjalan sebelum `SubstituteBindings`;
    jika tidak, record milik workspace aktif sendiri akan menghasilkan `404`.
-5. **Belum ada UI anggota.** Selain pemilik, anggota hanya dapat ditambahkan lewat kode/test.
+5. **UI anggota sudah tersedia, tetapi transfer kepemilikan belum.** Pemilik dapat mengubah peran
+   dan mengeluarkan anggota; memindahkan status pemilik masih manual di database.
 6. **Registrasi memakai throttle 10/menit.** Ini bukan proteksi bot menyeluruh; pertimbangkan
    verifikasi tambahan bila workspace publik dibuka.
 7. **Reset sandi tidak mencabut sesi lain.** Perlu kebijakan sesi tambahan untuk produksi.
@@ -271,28 +298,40 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    memakai zona lain, tanggal jatuh tempo/pembayaran dapat bergeser. Set eksplisit di `.env`.
 9. **Identitas Git lokal.** Commit memakai identitas lokal proyek; ganti sebelum mendorong.
 10. **Belum ada remote.** Repository masih lokal di `D:\usahaflow`.
-11. **Email lokal memakai driver `log`.** Jangan menganggap email benar-benar terkirim.
-12. **Nominal uang wajib lewat `App\Support\Money`.** Jangan menjumlahkan kolom decimal dengan
+11. **Email lokal memakai driver `log`.** Undangan dan email verifikasi hanya masuk log. Produksi
+    wajib memakai SMTP nyata dan diverifikasi sebelum peluncuran komersial.
+12. **Billing masih manual.** Aktivasi paket berbayar bergantung pada admin platform; tidak ada
+    rekonsiliasi pembayaran otomatis sampai payment gateway ditambahkan.
+13. **Harga dan masa coba belum final.** Pro Rp 99.000/bulan dan Rp 990.000/tahun masih usulan;
+    `BILLING_TRIAL_DAYS` default `0` karena durasi trial belum disetujui.
+14. **Halaman legal adalah draf.** Syarat, pengembalian, dan privasi perlu tinjauan penasihat hukum
+    sebelum peluncuran komersial.
+15. **Nominal uang wajib lewat `App\Support\Money`.** Jangan menjumlahkan kolom decimal dengan
     operator PHP biasa; hasil cast Eloquent berupa string dan harus diproses bcmath.
-13. **Scope tenant dan soft delete berbeda.** Untuk melewati scope workspace, gunakan
+16. **Scope tenant dan soft delete berbeda.** Untuk melewati scope workspace, gunakan
     `withoutGlobalScope(WorkspaceScope::class)`, bukan `withoutGlobalScopes()`, agar pembayaran
     yang sudah di-soft-delete tidak ikut terhitung.
-14. **Audit trail append-only.** Jangan menambah update/delete pada `audit_logs`; koreksi
+17. **Audit trail append-only.** Jangan menambah update/delete pada `audit_logs`; koreksi
     dilakukan dengan entri baru.
-15. **Dua semantik angka laporan.** Pendapatan dan peringkat mengikuti periode, sedangkan piutang,
+18. **Dua semantik angka laporan.** Pendapatan dan peringkat mengikuti periode, sedangkan piutang,
     jatuh tempo, klien, dan proyek adalah kondisi saat ini. Jangan mencampur keduanya tanpa
     menjelaskan label di UI.
-16. **Tren bulanan memakai `DATE_FORMAT` MySQL.** Jika database diganti, query agregasi di
+19. **Tren bulanan memakai `DATE_FORMAT` MySQL.** Jika database diganti, query agregasi di
     `WorkspaceMetrics::revenueByMonth()` perlu disesuaikan.
-17. **CSP masih mengizinkan inline script/style.** Jangan menambah skrip eksternal tanpa
+20. **CSP masih mengizinkan inline script/style.** Jangan menambah skrip eksternal tanpa
     memperbarui kebijakan; CSP ketat memerlukan nonce/hash.
+21. **Kursi dihitung dari anggota dan undangan menunggu.** Batalkan undangan untuk mengosongkan
+    kursi; jangan menghitung ulang kursi hanya dari pivot `workspace_user`.
 
 ## Langkah berikutnya
 
 1. Selesaikan audit visual responsif dan aksesibilitas manual (keyboard, fokus, pembaca layar).
-2. Jalankan staging deployment nyata dan verifikasi checklist go-live di `DEPLOYMENT.md`.
-3. Tinjau kebijakan privasi bersama penasihat hukum dan aktifkan alamat kontak resmi.
-4. Finalkan matriks peran dan alur kerja modul penjualan, inventori, serta pengaturan workspace.
+2. Jalankan staging deployment nyata dengan SMTP nyata dan verifikasi checklist go-live di
+   `DEPLOYMENT.md`.
+3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
+   Pro serta durasi masa coba.
+4. Lanjut P1: portal klien, pengiriman invoice lewat email, pengingat jatuh tempo, impor/ekspor,
+   2FA, dan monitoring.
 5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang

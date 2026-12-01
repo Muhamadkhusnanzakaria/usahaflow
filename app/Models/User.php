@@ -71,6 +71,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->membershipFor($workspace) !== null;
     }
 
+    public function isPlatformAdmin(): bool
+    {
+        return (bool) $this->is_platform_admin;
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -81,6 +86,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_platform_admin' => 'boolean',
         ];
     }
 }

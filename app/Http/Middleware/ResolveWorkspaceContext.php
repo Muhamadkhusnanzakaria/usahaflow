@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Actions\ProvisionUserWorkspace;
+use App\Actions\StartWorkspaceSubscription;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\WorkspaceContext;
@@ -16,6 +17,7 @@ class ResolveWorkspaceContext
     public function __construct(
         private WorkspaceContext $context,
         private ProvisionUserWorkspace $provisioner,
+        private StartWorkspaceSubscription $subscriptions,
     ) {}
 
     /**
@@ -51,6 +53,9 @@ class ResolveWorkspaceContext
         $role = $workspace->membershipFor($user);
         $this->context->set($workspace, $role);
 
+        $subscription = $this->subscriptions->handle($workspace);
+        $entitlements = $this->context->entitlements();
+
         $request->session()->put('workspace_id', $workspace->getKey());
 
         if ((int) $user->current_workspace_id !== (int) $workspace->getKey()) {
@@ -61,6 +66,9 @@ class ResolveWorkspaceContext
             'currentWorkspace' => $workspace,
             'currentWorkspaceRole' => $role,
             'userWorkspaces' => $user->workspaces()->orderBy('name')->get(),
+            'currentSubscription' => $subscription,
+            'currentPlan' => $entitlements?->plan(),
+            'workspaceEntitlements' => $entitlements,
         ]);
 
         return $next($request);

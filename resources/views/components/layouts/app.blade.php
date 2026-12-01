@@ -137,14 +137,22 @@
                         </div>
                     @endif
 
+                    @if ($errors->any())
+                        <div class="mx-auto mb-5 w-full max-w-6xl">
+                            <x-alert variant="danger">{{ $errors->first() }}</x-alert>
+                        </div>
+                    @endif
+
                     {{ $slot }}
                 </main>
 
                 <footer class="border-t border-line px-4 py-5 sm:px-6 lg:px-8">
                     <div class="flex flex-col gap-2 text-[0.6875rem] text-muted sm:flex-row sm:items-center sm:justify-between">
                         <p>UsahaFlow — platform operasional usaha.</p>
-                        <p class="flex items-center gap-3 font-medium">
+                        <p class="flex flex-wrap items-center gap-3 font-medium">
                             <a href="{{ route('privacy') }}" class="transition hover:text-brand">Kebijakan privasi</a>
+                            <a href="{{ route('terms') }}" class="transition hover:text-brand">Syarat &amp; ketentuan</a>
+                            <a href="{{ route('refund') }}" class="transition hover:text-brand">Pengembalian</a>
                         </p>
                     </div>
                 </footer>

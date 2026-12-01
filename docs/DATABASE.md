@@ -30,17 +30,19 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Fase 5 memiliki **19 tabel dan 15 migrasi**: 9 tabel bawaan Laravel dan 10 tabel/kolom domain
-(3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
-serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari
-Fase 5). Fase 6 dan audit Fase 7 tidak menambahkan tabel maupun migrasi: dashboard dan laporan
-membaca agregasi dari tabel yang sudah ada, dengan indeks `(workspace_id, status)` yang tersedia.
+Saat ini terdapat **25 tabel dan 17 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
+serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
+dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
+`platform_invoices`, `subscription_requests`, `workspace_invitations`) plus kolom
+`workspaces.billing_email` dan `users.is_platform_admin`. Fase 6 dan audit Fase 7 tidak menambahkan
+tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada.
 
 ### Tabel bawaan Laravel
 
 | Tabel | Fungsi |
 | --- | --- |
-| `users` | Akun pengguna, termasuk `current_workspace_id` |
+| `users` | Akun pengguna, termasuk `current_workspace_id` dan flag `is_platform_admin` |
 | `password_reset_tokens` | Token reset kata sandi |
 | `sessions` | Sesi web (driver session `database`) |
 | `cache` | Cache aplikasi (driver cache `database`) |
@@ -59,8 +61,9 @@ membaca agregasi dari tabel yang sudah ada, dengan indeks `(workspace_id, status
 | `id` | bigint unsigned, PK | auto-increment |
 | `name` | varchar(120) | nama tampilan workspace |
 | `slug` | varchar(140) | unik, dipakai untuk identitas publik |
+| `billing_email` | varchar(190), nullable | email penagihan langganan (boleh beda dari email akun) |
 | `owner_id` | bigint unsigned | FK `users.id`, `restrictOnDelete` |
-| `created_at`, `updated_at` | timestamp | UTC |
+| `created_at`, `updated_at` | timestamp | zona `APP_TIMEZONE` |
 
 Slug dibuat dari nama usaha dan diberi sufiks angka bila sudah dipakai.
 
@@ -302,6 +305,111 @@ pada periode yang sama.
 Indeks: `index (workspace_id, created_at)`, `index (subject_type, subject_id)`.
 Tabel bersifat **append-only**: aplikasi tidak pernah memperbarui atau menghapus barisnya.
 
+### Tabel domain P0 (komersial)
+
+#### `plans`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `code` | varchar(40), unique | `free`, `pro` |
+| `name` | varchar(80) | nama tampilan |
+| `description` | varchar(255), nullable | ringkasan paket |
+| `price_monthly` / `price_yearly` | decimal(12,2) | harga dalam `currency` |
+| `currency` | char(3) | default `IDR` |
+| `limits` | json | batas `clients`, `projects`, `invoices_per_month`, `members`; `null` = tanpa batas |
+| `features` | json, nullable | daftar fitur untuk UI |
+| `is_active` | boolean | paket tampil/dapat dipilih |
+| `sort_order` | smallint unsigned | urutan tampilan |
+| `timestamps` | timestamp | — |
+
+#### `workspace_subscriptions`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned, unique | FK `workspaces.id`, cascade delete |
+| `plan_id` | bigint unsigned | FK `plans.id`, restrict delete |
+| `status` | varchar(20) | `trialing`, `active`, `past_due`, `canceled`, `expired` |
+| `billing_cycle` | varchar(20) | `monthly`, `yearly` |
+| `trial_ends_at` | timestamp, nullable | akhir masa coba |
+| `current_period_start` / `current_period_end` | timestamp, nullable | periode berbayar; `null` = tanpa batas |
+| `canceled_at` | timestamp, nullable | waktu pembatalan |
+| `timestamps` | timestamp | — |
+
+Indeks: `(status, current_period_end)` untuk pencarian langganan kedaluwarsa. Satu workspace hanya
+memiliki satu langganan; paket efektif jatuh kembali ke paket Gratis bila langganan tidak lagi
+memberi akses.
+
+#### `platform_invoices`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `subscription_id` | bigint unsigned, nullable | FK `workspace_subscriptions.id`, `nullOnDelete` |
+| `number` | varchar(30), unique | format `PLT/{YYYYMM}/{seq}` |
+| `status` | varchar(20) | `draft`, `issued`, `paid`, `void` |
+| `issue_date` / `due_date` | date | tanggal terbit dan jatuh tempo |
+| `period_start` / `period_end` | date, nullable | periode langganan yang ditagih |
+| `amount` | decimal(12,2) | nominal tagihan |
+| `currency` | char(3) | default `IDR` |
+| `notes` | text, nullable | catatan admin |
+| `paid_at` | timestamp, nullable | waktu lunas |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `timestamps` | timestamp | — |
+
+Indeks: `(workspace_id, status)`, `(status, due_date)`. Menandai lunas memperpanjang
+`current_period_end` langganan bila `period_end` diisi.
+
+#### `platform_invoice_sequences`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `period` | varchar(6), unique | `YYYYMM` |
+| `last_number` | int unsigned | counter terakhir |
+| `timestamps` | timestamp | — |
+
+Counter platform global (bukan per workspace), dikunci `lockForUpdate` di dalam transaksi.
+
+#### `subscription_requests`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `user_id` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `requested_plan_id` | bigint unsigned | FK `plans.id`, restrict delete |
+| `billing_cycle` | varchar(20) | `monthly`, `yearly` |
+| `note` | text, nullable | catatan pemohon |
+| `status` | varchar(20) | `pending`, `approved`, `rejected` |
+| `reviewed_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `reviewed_at` | timestamp, nullable | waktu tinjauan |
+| `review_note` | text, nullable | catatan admin |
+| `timestamps` | timestamp | — |
+
+Indeks: `(workspace_id, status)`, `(status, created_at)`. Hanya satu permintaan `pending` yang
+diizinkan per workspace.
+
+#### `workspace_invitations`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `email` | varchar(190) | email yang diundang (huruf kecil) |
+| `role` | varchar(20) | `admin`, `member` |
+| `token` | varchar(64), unique | token tautan undangan |
+| `invited_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `expires_at` | timestamp | kedaluwarsa 7 hari |
+| `accepted_at` / `accepted_by` | timestamp / bigint, nullable | jejak penerimaan |
+| `revoked_at` | timestamp, nullable | pembatalan |
+| `timestamps` | timestamp | — |
+
+Indeks: `(workspace_id, email)`, `(workspace_id, accepted_at)`. Undangan `pending` dihitung sebagai
+kursi terpakai bersama anggota aktif.
+
 ### Ringkasan migrasi
 
 | Migrasi | Isi |
@@ -321,6 +429,8 @@ Tabel bersifat **append-only**: aplikasi tidak pernah memperbarui atau menghapus
 | `2026_11_18_100003_create_payments_table` | `payments` + FK invoice/workspace, `softDeletes`, indeks `(workspace_id, paid_at)` |
 | `2026_11_18_100004_create_invoice_sequences_table` | `invoice_sequences` + unique `(workspace_id, period)` |
 | `2026_11_18_100005_create_audit_logs_table` | `audit_logs` append-only + indeks workspace/waktu dan subjek |
+| `2026_12_01_000001_create_commercial_billing_tables` | `plans`, `workspace_subscriptions`, `platform_invoices`, `platform_invoice_sequences`, `subscription_requests`, `users.is_platform_admin`; seed paket + backfill langganan |
+| `2026_12_01_000002_create_workspace_invitations_table` | `workspaces.billing_email` + `workspace_invitations` |
 
 ## 3. Konvensi skema
 
@@ -371,13 +481,14 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 
 | Tabel | Ringkasan |
 | --- | --- |
-| `workspace_invitations` | Undangan email dengan token kedaluwarsa |
 | `products` | Produk/jasa, SKU, harga, stok |
 | `sales` / `sale_items` | Transaksi penjualan dan barisnya |
 | `expenses` | Pengeluaran dan kategori |
 | `stock_movements` | Mutasi stok masuk/keluar |
+| `payment_gateway_events` | (Usulan P2) event webhook pembayaran otomatis |
 
-Tabel-tabel tersebut adalah rencana, bukan skema aktif. Jangan menganggapnya tersedia.
+Tabel-tabel tersebut adalah rencana, bukan skema aktif. `workspace_invitations` sudah dibuat pada
+P0 dan tidak lagi menjadi rencana.
 
 ## 5. Migrasi
 

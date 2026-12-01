@@ -65,7 +65,28 @@ SESSION_SAME_SITE=lax
 
 QUEUE_CONNECTION=database
 CACHE_STORE=database
+
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.provider.example
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=noreply@domain-anda.example
+MAIL_FROM_NAME="UsahaFlow"
+
+BILLING_CURRENCY=IDR
+BILLING_PRO_PRICE_MONTHLY=99000
+BILLING_PRO_PRICE_YEARLY=990000
+BILLING_TRIAL_DAYS=0
 ```
+
+- `MAIL_*` wajib diisi dengan penyedia SMTP nyata. Tanpa itu undangan anggota dan email verifikasi
+  hanya masuk log dan tidak sampai ke pengguna.
+- `BILLING_TRIAL_DAYS` default `0`. Isi hanya setelah durasi masa coba Pro disetujui; nilai positif
+  membuat workspace baru mulai pada masa coba Pro.
+- Harga Pro dapat diubah lewat `BILLING_PRO_PRICE_MONTHLY`/`BILLING_PRO_PRICE_YEARLY`, lalu
+  sinkronkan dengan `php artisan db:seed --class=PlanSeeder --force`.
 
 - `APP_DEBUG=false` mencegah stack trace dan query bocor ke pengguna.
 - `APP_FORCE_HTTPS=true` memaksa URL dan redirect memakai HTTPS. Hanya aktifkan bila TLS
@@ -82,11 +103,21 @@ CACHE_STORE=database
 php artisan migrate --force
 ```
 
-- Tidak ada migrasi baru pada Fase 7; 15 migrasi dan 19 tabel sama seperti Fase 6.
+- Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi menjadi 17 migrasi dan 25 tabel.
+- Migrasi P0 membuat tabel billing/invitations, men-seed paket Gratis/Pro, dan mem-backfill
+  langganan untuk workspace lama. Periksa jumlah langganan setelah migrasi.
 - Jangan memakai `migrate:fresh` di produksi.
 - Buat user MySQL khusus aplikasi dengan hak minimum pada database `usahaflow` (bukan
   `root`).
 - Pastikan `DB_PASSWORD` kuat dan hanya dapat dibaca proses aplikasi.
+
+Setelah migrasi, jadikan akun operasional sebagai platform admin:
+
+```bash
+php artisan platform:make-admin admin@domain-anda.example
+```
+
+Cabut akses dengan opsi `--revoke`.
 
 ## 5. Izin direktori
 
@@ -191,6 +222,17 @@ Scheduler di crontab:
 * * * * * cd /var/www/usahaflow && php artisan schedule:run >> /dev/null 2>&1
 ```
 
+Scheduler menjalankan `subscriptions:sync` setiap hari pukul 00:30 untuk mengakhiri masa coba dan
+periode berbayar yang sudah lewat. Undangan saat ini dikirim sinkron (`Mail::to()->send()`), jadi
+worker antrean belum wajib untuk email, tetapi tetap diperlukan untuk job lain di masa depan.
+
+Verifikasi scheduler:
+
+```bash
+php artisan schedule:list
+php artisan subscriptions:sync
+```
+
 ## 9. Logging dan monitoring
 
 - Log aplikasi: `storage/logs/laravel-YYYY-MM-DD.log` (kanal `daily`, retensi
@@ -265,8 +307,15 @@ tersebut valid.
 - [ ] Backup harian berjalan serta restore sudah diuji.
 - [ ] Log produksi terisi dan tidak ada `APP_DEBUG` bocor.
 - [ ] Health check `/up` mengembalikan 200.
-- [ ] Email transaksional (verifikasi/reset) teruji dengan penyedia SMTP nyata.
-- [ ] Kebijakan privasi ditinjau dan kontak privasi aktif.
+- [ ] Email transaksional (verifikasi/reset/undangan) teruji dengan penyedia SMTP nyata.
+- [ ] `subscriptions:sync` terdaftar di scheduler dan berjalan pada staging.
+- [ ] Akun platform admin dibuat dan panel platform hanya dapat diakses akun tersebut.
+- [ ] Paket Gratis/Pro ter-seed; harga dan limit sesuai keputusan komersial.
+- [ ] Alur manual diverifikasi: ajukan paket → invoice platform → tandai lunas → paket aktif.
+- [ ] Limit paket Gratis diuji (klien, proyek, invoice bulanan, kursi anggota).
+- [ ] Undangan anggota terkirim, diterima, dan kursi bertambah/berkurang sesuai harapan.
+- [ ] Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian ditinjau serta kontak
+      dukungan/penagihan aktif.
 - [ ] Audit akses peran owner/admin/member diverifikasi di staging.
 - [ ] Tidak ada bug kritis yang masih terbuka.
 
@@ -276,8 +325,10 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
 
 - Belum ada CI/CD, environment staging otomatis, atau remote repository resmi.
 - Belum ada 2FA, manajemen sesi per perangkat, atau alur perubahan email.
-- Belum ada UI undangan anggota dan pengelolaan peran.
+- Ada UI undangan dan manajemen peran, tetapi transfer kepemilikan workspace belum tersedia.
+- Billing masih manual; belum ada payment gateway, rekonsiliasi otomatis, atau penagihan berulang.
+- Harga Pro dan durasi masa coba masih usulan; tinjau sebelum mengaktifkan paket berbayar.
 - Email produksi bergantung pada penyedia SMTP yang harus dikonfigurasi dan diuji.
 - CSP masih mengizinkan inline script/style dan `unsafe-eval` demi kompatibilitas Alpine.js; ini
   bukan CSP ketat.
-- Modul penjualan, inventori, dan pengaturan workspace belum ada.
+- Modul penjualan, inventori, dan pengaturan produk belum ada.

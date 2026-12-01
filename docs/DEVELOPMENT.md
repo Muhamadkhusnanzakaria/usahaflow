@@ -108,6 +108,25 @@ Untuk menguji lupa kata sandi, gunakan tautan di log yang sama. Jangan membuat u
 melalui SQL di database pengembangan kecuali untuk verifikasi visual singkat; hapus kembali
 setelah selesai.
 
+### Billing dan admin platform
+
+Registrasi otomatis memberi workspace baru paket Gratis. Untuk menguji alur berbayar:
+
+```bat
+:: Berikan akses panel platform
+D:\tools\php84\php.exe artisan platform:make-admin admin@contoh.id
+
+:: Sinkronkan ulang definisi paket dari config/billing.php
+D:\tools\php84\php.exe artisan db:seed --class=PlanSeeder
+```
+
+Buka `/billing` sebagai pemilik untuk mengajukan paket, lalu `/platform` sebagai admin untuk
+menerbitkan invoice dan menandai lunas. `BILLING_TRIAL_DAYS` default `0`; isi hanya untuk menguji
+masa coba Pro di lingkungan lokal.
+
+Undangan anggota dikirim lewat mailer yang dikonfigurasi. Dengan driver `log`, tautan undangan
+muncul di `storage/logs/laravel.log` dan juga dapat disalin langsung dari halaman Pengaturan.
+
 ## 6. Pengujian
 
 ```bat
@@ -158,6 +177,9 @@ Cakupan Fase 2–6:
 | `Policies/TaskPolicyTest` | matriks peran tugas dan konteks kosong |
 | `Policies/InvoicePolicyTest` | matriks peran invoice, draf vs terbit, lintas workspace |
 | `Policies/PaymentPolicyTest` | matriks peran pembayaran dan lintas workspace |
+| `BillingFoundationTest` | langganan saat registrasi, fallback gratis, limit klien/invoice, permintaan paket, entitlement |
+| `PlatformAdminTest` | akses panel, aktivasi paket manual, invoice lunas memperpanjang periode, persetujuan permintaan, sync kedaluwarsa |
+| `WorkspaceSettingsTest` | pengaturan workspace, peran anggota, undangan, kursi, penerimaan, kedaluwarsa, pembatalan |
 
 Menambah test:
 
@@ -253,6 +275,13 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   jalankan ulang seluruh suite setelah mengubahnya.
 - Backup database: `scripts/backup-database.ps1`; restore: `scripts/restore-database.ps1`.
   Keduanya membaca kredensial dari `.env` dan menolak berjalan bila file tidak ada.
+- Billing memakai `config/billing.php`; setelah mengubah harga/limit, jalankan `PlanSeeder` agar
+  baris `plans` ikut diperbarui. Jangan mengubah `plans` langsung di database produksi tanpa
+  mencatat keputusan komersialnya.
+- `subscriptions:sync` terjadwal di `routes/console.php`. Saat menguji kedaluwarsa, gunakan
+  `Carbon::setTestNow()` atau factory `expired()` daripada menunggu scheduler.
+- Undangan memakai `WorkspaceInvitationMail` dan dikirim sinkron. Kegagalan mailer dicatat ke log
+  dan tidak membatalkan undangan, sehingga tautan tetap dapat dibagikan manual.
 - Prosedur produksi lengkap ada di [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 11. Struktur kerja dan Git

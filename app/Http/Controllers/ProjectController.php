@@ -113,6 +113,8 @@ class ProjectController extends Controller
         $workspace = $context->current();
         abort_unless($workspace !== null, 403);
 
+        $context->entitlements()?->ensureWithinLimit('projects');
+
         $project = $workspace->projects()->create([
             ...$request->validated(),
             'created_by' => $request->user()->getKey(),

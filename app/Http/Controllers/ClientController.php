@@ -79,6 +79,7 @@ class ClientController extends Controller
     public function store(StoreClientRequest $request, WorkspaceContext $context): RedirectResponse
     {
         $workspace = $this->workspace($context);
+        $context->entitlements()?->ensureWithinLimit('clients');
 
         $client = $workspace->clients()->create([
             ...$request->validated(),

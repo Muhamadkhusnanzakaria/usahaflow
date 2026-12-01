@@ -173,6 +173,19 @@ class Phase7HardeningTest extends TestCase
             ->assertSee('Data yang kami kumpulkan');
     }
 
+    public function test_terms_and_refund_policies_are_publicly_accessible(): void
+    {
+        $this->get(route('terms'))
+            ->assertOk()
+            ->assertSee('Syarat &amp; Ketentuan', false)
+            ->assertSee('Paket dan pembayaran');
+
+        $this->get(route('refund'))
+            ->assertOk()
+            ->assertSee('Kebijakan Pengembalian')
+            ->assertSee('Pembayaran ganda');
+    }
+
     public function test_registration_is_rate_limited(): void
     {
         for ($attempt = 0; $attempt < 10; $attempt++) {

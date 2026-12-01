@@ -137,9 +137,11 @@
                 </div>
 
                 <footer class="px-5 py-5 text-center text-[0.6875rem] text-muted sm:px-8">
-                    <p>
-                        UsahaFlow · Platform operasional usaha ·
+                    <p class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                        <span>UsahaFlow · Platform operasional usaha</span>
                         <a href="{{ route('privacy') }}" class="font-semibold text-brand transition hover:underline">Kebijakan privasi</a>
+                        <a href="{{ route('terms') }}" class="font-semibold text-brand transition hover:underline">Syarat &amp; ketentuan</a>
+                        <a href="{{ route('refund') }}" class="font-semibold text-brand transition hover:underline">Pengembalian</a>
                     </p>
                 </footer>
             </main>

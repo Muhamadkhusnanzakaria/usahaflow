@@ -5,17 +5,31 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
+use App\Http\Controllers\Platform\DashboardController as PlatformDashboardController;
+use App\Http\Controllers\Platform\PlatformInvoiceController;
+use App\Http\Controllers\Platform\SubscriptionRequestController as PlatformSubscriptionRequestController;
+use App\Http\Controllers\Platform\WorkspaceController as PlatformWorkspaceController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\WorkspaceInvitationController;
+use App\Http\Controllers\WorkspaceMemberController;
+use App\Http\Controllers\WorkspaceSettingsController;
 use App\Http\Controllers\WorkspaceSwitchController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/privasi', 'pages.privacy')->name('privacy');
+Route::view('/syarat-ketentuan', 'pages.terms')->name('terms');
+Route::view('/kebijakan-pengembalian', 'pages.refund')->name('refund');
+
+Route::get('/undangan/{token}', [InvitationAcceptanceController::class, 'show'])
+    ->name('invitations.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
@@ -42,6 +56,9 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::post('/undangan/{token}', [InvitationAcceptanceController::class, 'accept'])
+        ->name('invitations.accept');
+
     Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
         ->middleware(['signed', 'throttle:6,1'])
@@ -88,4 +105,50 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 
     Route::post('/workspaces/{workspace}/switch', WorkspaceSwitchController::class)
         ->name('workspaces.switch');
+
+    Route::get('/billing', [BillingController::class, 'show'])->name('billing.show');
+    Route::post('/billing/request', [BillingController::class, 'requestUpgrade'])->name('billing.request');
+
+    Route::get('/settings', [WorkspaceSettingsController::class, 'show'])->name('settings.show');
+    Route::patch('/settings', [WorkspaceSettingsController::class, 'update'])->name('settings.update');
+
+    Route::post('/settings/invitations', [WorkspaceInvitationController::class, 'store'])
+        ->name('settings.invitations.store');
+    Route::delete('/settings/invitations/{invitation}', [WorkspaceInvitationController::class, 'destroy'])
+        ->name('settings.invitations.destroy');
+
+    Route::patch('/settings/members/{member}', [WorkspaceMemberController::class, 'update'])
+        ->name('settings.members.update');
+    Route::delete('/settings/members/{member}', [WorkspaceMemberController::class, 'destroy'])
+        ->name('settings.members.destroy');
 });
+
+Route::middleware(['auth', 'verified', 'workspace', 'platform'])
+    ->prefix('platform')
+    ->name('platform.')
+    ->group(function () {
+        Route::get('/', PlatformDashboardController::class)->name('dashboard');
+
+        Route::get('workspaces', [PlatformWorkspaceController::class, 'index'])
+            ->name('workspaces.index');
+        Route::get('workspaces/{workspace}', [PlatformWorkspaceController::class, 'show'])
+            ->name('workspaces.show');
+        Route::patch('workspaces/{workspace}/subscription', [PlatformWorkspaceController::class, 'updateSubscription'])
+            ->name('workspaces.subscription.update');
+
+        Route::get('invoices', [PlatformInvoiceController::class, 'index'])
+            ->name('invoices.index');
+        Route::post('workspaces/{workspace}/invoices', [PlatformInvoiceController::class, 'store'])
+            ->name('workspaces.invoices.store');
+        Route::post('invoices/{invoice}/paid', [PlatformInvoiceController::class, 'markPaid'])
+            ->name('invoices.paid');
+        Route::post('invoices/{invoice}/void', [PlatformInvoiceController::class, 'void'])
+            ->name('invoices.void');
+
+        Route::get('requests', [PlatformSubscriptionRequestController::class, 'index'])
+            ->name('requests.index');
+        Route::post('requests/{subscriptionRequest}/approve', [PlatformSubscriptionRequestController::class, 'approve'])
+            ->name('requests.approve');
+        Route::post('requests/{subscriptionRequest}/reject', [PlatformSubscriptionRequestController::class, 'reject'])
+            ->name('requests.reject');
+    });

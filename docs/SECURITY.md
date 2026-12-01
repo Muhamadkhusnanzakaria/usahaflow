@@ -4,7 +4,7 @@ Dokumen ini memisahkan **kondisi nyata setelah audit Fase 7** dari **kebijakan y
 diterapkan** saat modul bisnis ditambahkan. Jangan menganggap fitur yang belum ada sebagai
 perlindungan.
 
-## 1. Postur Fase 7
+## 1. Postur saat ini
 
 Yang sudah berlaku:
 
@@ -36,6 +36,13 @@ Yang sudah berlaku:
   `WorkspaceMetrics`; tidak ada statistik hardcoded dan tidak ada `workspace_id` dari request.
 - Filter periode laporan hanya menerima preset yang dikenal atau rentang `Y-m-d` yang valid dan
   berurutan; input rusak jatuh kembali ke `this_month` tanpa menyentuh data workspace lain.
+- Langganan workspace ditentukan server-side dari `workspace_subscriptions`; paket tanpa akses
+  jatuh kembali ke paket Gratis. Limit klien, proyek, invoice bulanan, dan anggota ditegakkan di
+  controller, bukan hanya disembunyikan di UI.
+- Undangan anggota memakai token acak 64 karakter, berlaku 7 hari, terikat pada satu email, dan
+  tidak dapat dipakai ulang. Undangan `pending` dihitung sebagai kursi terpakai.
+- Panel platform hanya untuk pengguna ber-flag `users.is_platform_admin` melalui middleware
+  `platform`; flag diberikan lewat command server, bukan registrasi atau form.
 
 Keterbatasan yang harus disadari:
 
@@ -54,9 +61,13 @@ Keterbatasan yang harus disadari:
   owner/admin, bukan seluruh anggota workspace; footer tamu dan aplikasi tidak mencetak versi
   framework/PHP.
 - Belum ada audit dependensi formal, uji beban, atau pengujian penetrasi.
-- Peran hanya dapat diubah lewat kode/database; belum ada UI undangan atau manajemen anggota.
-- Kebijakan privasi sudah tersedia di `/privasi`, tetapi masih berupa draf operasional yang
-  perlu ditinjau penasihat hukum sebelum peluncuran komersial.
+- Peran dapat diubah dan anggota dapat diundang/dikeluarkan lewat halaman Pengaturan; transfer
+  kepemilikan belum tersedia lewat UI.
+- Kebijakan privasi (`/privasi`), syarat & ketentuan (`/syarat-ketentuan`), dan kebijakan
+  pengembalian (`/kebijakan-pengembalian`) masih berupa draf operasional yang perlu ditinjau
+  penasihat hukum sebelum peluncuran komersial.
+- Billing masih manual: tidak ada verifikasi pembayaran otomatis atau rekonsiliasi payment gateway.
+  Admin platform harus memeriksa pembayaran sebelum menandai invoice lunas atau mengaktifkan paket.
 
 ## 2. Rahasia dan konfigurasi
 
@@ -131,6 +142,13 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
+| Mengajukan perubahan paket dan mengelola langganan | Ya | Ya | Tidak |
+| Mengundang anggota dan membatalkan undangan | Ya | Ya | Tidak |
+| Mengubah peran anggota dan mengeluarkan anggota | Ya | Tidak | Tidak |
+| Panel platform lintas workspace (`is_platform_admin`) | Ya* | Ya* | Ya* |
+
+\* Hanya jika flag `users.is_platform_admin` aktif; flag tidak dapat diubah lewat UI. Middleware
+`platform` menolak pengguna lain dengan `403`.
 
 - Hak akses diperiksa di server melalui policy; UI hanya menyembunyikan tombol.
 - Aksi destruktif tetap memerlukan konfirmasi di UI. Aksi keuangan (invoice dan pembayaran)
@@ -139,6 +157,15 @@ Peran aktif: `owner`, `admin`, `member`.
   transfer belum diimplementasikan pada Fase 2.
 - Audit trail bersifat append-only; jangan menambahkan update atau delete pada `audit_logs`.
   Koreksi dilakukan dengan entri baru yang menjelaskan perubahan.
+- Langganan dan billing diperiksa di server: limit paket ditegakkan sebelum membuat klien, proyek,
+  invoice, atau undangan. Pesan limit tidak membocorkan data workspace lain.
+- Permintaan paket hanya dapat diajukan pemilik/admin dan hanya satu `pending` per workspace.
+  Persetujuan/penolakan hanya oleh platform admin dan menulis `audit_logs`.
+- Undangan memakai token 64 karakter, berlaku 7 hari, dan hanya dapat diterima oleh pengguna yang
+  emailnya sama dengan email undangan. Token tidak dapat dipakai ulang setelah diterima/dibatalkan.
+  Undangan `pending` dihitung sebagai kursi agar batas anggota tidak dapat dilewati lewat undangan.
+- Admin platform dapat mengubah langganan dan menerbitkan invoice lintas workspace; akses ini
+  diberikan lewat command `platform:make-admin`, bukan registrasi atau UI biasa.
 
 ## 6. Validasi dan penyimpanan
 
@@ -206,6 +233,11 @@ Konfigurasi minimum saat deploy:
 - Log tidak boleh memuat kata sandi, token, atau data pribadi lengkap.
 - Email lokal memakai driver `log`; pada produksi gunakan penyedia email tepercaya dan pastikan
   tautan memakai `APP_URL` HTTPS.
+- Undangan anggota dikirim sinkron lewat `Mail::to()->send()`; kegagalan kirim dicatat ke log dan
+  tautan undangan tetap dapat disalin dari halaman Pengaturan. Untuk volume produksi, pertimbangkan
+  queue dan monitoring pengiriman.
+- Scheduler wajib berjalan agar `subscriptions:sync` mengakhiri masa coba/periode berbayar. Tanpa
+  scheduler, paket kedaluwarsa tetap memberi akses sampai diperbarui manual.
 
 ## 9. Pelaporan
 

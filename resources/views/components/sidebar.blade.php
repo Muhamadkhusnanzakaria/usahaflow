@@ -25,11 +25,21 @@
         [
             'label' => 'Sistem',
             'items' => [
+                ['route' => 'billing.show', 'label' => 'Langganan', 'icon' => 'wallet', 'active' => request()->routeIs('billing.*')],
                 ['route' => 'design-system', 'label' => 'Design System', 'icon' => 'palette', 'active' => request()->routeIs('design-system')],
-                ['label' => 'Pengaturan', 'icon' => 'settings', 'badge' => 'Segera'],
+                ['route' => 'settings.show', 'label' => 'Pengaturan', 'icon' => 'settings', 'active' => request()->routeIs('settings.*')],
             ],
         ],
     ];
+
+    if ($user?->isPlatformAdmin()) {
+        $groups[2]['items'][] = [
+            'route' => 'platform.dashboard',
+            'label' => 'Platform',
+            'icon' => 'shield',
+            'active' => request()->routeIs('platform.*'),
+        ];
+    }
 @endphp
 
 <div class="flex h-full flex-col gap-5 overflow-y-auto p-4">
@@ -58,6 +68,10 @@
                 <p class="truncate text-sm font-semibold text-ink">{{ $workspace?->name ?? 'Belum ada workspace' }}</p>
                 <p class="text-[0.6875rem] text-muted">{{ $role?->label() ?? 'Menunggu konteks' }}</p>
             </div>
+
+            @if (isset($currentPlan))
+                <x-badge :variant="$currentPlan->isFree() ? 'neutral' : 'brand'">{{ $currentPlan->name }}</x-badge>
+            @endif
         </div>
 
         @if ($workspaces->count() > 1)

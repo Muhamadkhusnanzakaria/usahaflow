@@ -5,6 +5,42 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P0 — fondasi komersial (1 Desember 2026)
+
+Billing masih manual dan aplikasi **belum diklaim production ready**: payment gateway, SMTP nyata,
+staging, serta audit visual/aksesibilitas dan tinjauan hukum masih terbuka.
+
+### Added
+
+- Skema langganan: `plans`, `workspace_subscriptions`, `platform_invoices`,
+  `platform_invoice_sequences`, `subscription_requests`, dan flag `users.is_platform_admin`.
+- Paket Gratis dan Pro dari `config/billing.php` dengan harga, limit, fitur, dan masa coba yang
+  dapat dikonfigurasi; paket di-seed lewat migrasi dan `PlanSeeder`.
+- `App\Support\WorkspaceEntitlements` untuk paket efektif, pemakaian, presentase, dan penegakan
+  limit klien, proyek, invoice bulanan, serta anggota.
+- Halaman langganan owner (`billing.show`) dengan ringkasan paket, pemakaian, invoice platform,
+  formulir permintaan paket, dan riwayat permintaan.
+- Panel platform admin: dashboard, daftar/detail workspace, perubahan langganan manual, invoice
+  platform, serta persetujuan/penolakan permintaan paket.
+- Command `platform:make-admin {email}` (`--revoke`) dan middleware `platform`.
+- Command terjadwal `subscriptions:sync` untuk mengakhiri masa coba dan periode berbayar.
+- Halaman pengaturan workspace (`settings.show`) untuk nama workspace dan email penagihan.
+- Undangan anggota lewat email dengan token 64 karakter, masa berlaku 7 hari, pembatasan kursi,
+  halaman penerimaan publik, dan pembatalan undangan.
+- Manajemen anggota: pemilik dapat mengubah peran admin/anggota dan mengeluarkan anggota.
+- Mailable `WorkspaceInvitationMail` dan template email HTML.
+- Halaman legal publik: syarat & ketentuan (`/syarat-ketentuan`) dan kebijakan pengembalian
+  (`/kebijakan-pengembalian`), plus tautan di footer tamu dan aplikasi.
+- Regresi: `BillingFoundationTest` (8 test), `PlatformAdminTest` (6 test),
+  `WorkspaceSettingsTest` (12 test), dan tes halaman legal.
+
+### Changed
+
+- Registrasi dan provisioning workspace otomatis membuat langganan Gratis; workspace lama
+  di-backfill oleh migrasi.
+- Sidebar menampilkan paket aktif, tautan Pengaturan, dan panel Platform untuk admin platform.
+- Login menerima parameter `redirect` yang aman untuk kembali ke halaman undangan.
+
 ### Audit Phase 7 — hardening MVP (30 November 2026)
 
 Fase 7 pada MVP ini adalah audit menyeluruh dan hardening produksi, bukan penambahan modul

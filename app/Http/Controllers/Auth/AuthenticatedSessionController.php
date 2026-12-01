@@ -29,7 +29,14 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
         $request->session()->forget('workspace_id');
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        $redirect = $request->query('redirect');
+        $fallback = is_string($redirect)
+            && str_starts_with($redirect, '/')
+            && ! str_starts_with($redirect, '//')
+                ? $redirect
+                : route('dashboard', absolute: false);
+
+        return redirect()->intended($fallback);
     }
 
     /**

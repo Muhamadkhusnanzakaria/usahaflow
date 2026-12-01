@@ -106,6 +106,8 @@ class InvoiceController extends Controller
      */
     public function store(StoreInvoiceRequest $request): RedirectResponse
     {
+        app(WorkspaceContext::class)->entitlements()?->ensureWithinLimit('invoices_per_month');
+
         $clientId = (int) $request->validated('client_id');
 
         $client = Client::query()->findOrFail($clientId);
