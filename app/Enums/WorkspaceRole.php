@@ -57,4 +57,13 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Bulk project imports write many records at once, so only owner and admin
+     * may run them.
+     */
+    public function canImportProjects(): bool
+    {
+        return $this !== self::Member;
+    }
 }

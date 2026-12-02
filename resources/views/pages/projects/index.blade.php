@@ -15,9 +15,17 @@
                 </p>
             </div>
 
-            <x-button :href="route('projects.create')" icon="plus" class="shrink-0">
-                Tambah proyek
-            </x-button>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                @can('import', \App\Models\Project::class)
+                    <x-button :href="route('projects.import.create')" variant="secondary" icon="archive">
+                        Impor
+                    </x-button>
+                @endcan
+
+                <x-button :href="route('projects.create')" icon="plus">
+                    Tambah proyek
+                </x-button>
+            </div>
         </section>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

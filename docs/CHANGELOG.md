@@ -5,6 +5,33 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — impor proyek dari CSV (2 Desember 2026)
+
+Owner dan admin dapat mengimpor proyek dari file CSV. Sama seperti impor klien, seluruh baris
+divalidasi sebelum satu pun data ditulis dan satu baris bermasalah membatalkan seluruh file. Klien
+opsional dihubungkan lewat email atau nama yang unik di workspace aktif.
+
+### Added
+
+- Halaman `GET /projects/import` dengan formulir unggah, petunjuk format kolom, dan tautan template.
+- Endpoint `POST /projects/import` (`throttle:5,1`) dan `GET /projects/import/template`.
+- `App\Actions\ImportProjectsAction` untuk parsing CSV, validasi per baris, resolusi klien,
+  cek kapasitas paket, dan insert transaksional.
+- `App\Support\CsvImport` sebagai pembaca CSV bersama untuk impor klien dan proyek (encoding,
+  delimiter, BOM, batas 1.000 baris).
+- Dukungan header Inggris/Indonesia, status enum maupun label Indonesia, dan tanggal
+  `YYYY-MM-DD`/`DD/MM/YYYY`.
+- Audit `projects.imported` berisi jumlah proyek yang dibuat.
+- `ProjectImportTest` (11 test) untuk impor valid, header Indonesia/titik koma, klien lintas
+  workspace, nama klien ambigu, tanggal tidak valid, tenggat terbalik, all-or-nothing, batas paket,
+  otorisasi, dan template.
+
+### Security
+
+- Impor hanya untuk owner/admin melalui `ProjectPolicy@import`.
+- Klien hanya dicocokkan di dalam workspace aktif; email klien dari workspace lain ditolak.
+- File dibatasi 2 MB dan 1.000 baris, dan tidak ada penulisan parsial.
+
 ### P1 — monitoring dan health check (2 Desember 2026)
 
 Monitoring runtime kini tersedia untuk operator dan probe publik. Probe `/health` hanya memeriksa

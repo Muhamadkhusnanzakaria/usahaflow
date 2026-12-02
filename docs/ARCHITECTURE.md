@@ -430,6 +430,26 @@ Monitoring dipisah menjadi dua lapisan agar probe publik tetap aman dan murah.
    `MONITORING_QUEUE_BACKLOG_THRESHOLD` (default 1.000) dianggap gagal. Jumlah `failed_jobs`
    dilaporkan sebagai bagian detail.
 
+## 8h. Impor proyek CSV P1
+
+Owner/admin dapat menambahkan proyek secara massal lewat unggahan CSV.
+
+1. `ProjectController@importForm`/`import` melayani `GET/POST /projects/import`; template tersedia
+   di `GET /projects/import/template`. Otorisasi memakai `ProjectPolicy@import` (owner/admin) dan
+   POST dibatasi `throttle:5,1`.
+2. `ImportProjectsAction` memakai `CsvImport` bersama untuk membaca file, lalu memetakan header
+   Inggris/Indonesia. Kolom `name` wajib; `client_email` dan `client_name` opsional; `status`,
+   `start_date`, `deadline`, dan `description` mengikuti aturan form proyek.
+3. Klien dicocokkan lewat email (case-insensitive) lebih dulu. Jika email kosong, nama harus cocok
+   tepat satu klien di workspace; nol atau lebih dari satu hasil dianggap gagal. Query melewati
+   `WorkspaceScope` tetapi selalu dibatasi `workspace_id` dan tetap memakai soft delete.
+4. Status menerima nilai enum (`planning`, `active`, `on_hold`, `completed`, `cancelled`) maupun
+   label Indonesia. Tanggal menerima `YYYY-MM-DD`, `DD/MM/YYYY`, atau `DD-MM-YYYY`; tenggat tidak
+   boleh mendahului tanggal mulai.
+5. Seluruh baris divalidasi sebelum transaksi insert. Satu baris gagal → tidak ada proyek dibuat.
+   Kapasitas paket `projects` dicek lebih dulu, lalu insert berjalan dalam satu transaksi dan
+   menulis audit `projects.imported`. Batas teknis: 2 MB dan 1.000 baris.
+
 ## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |

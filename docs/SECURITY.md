@@ -126,6 +126,10 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     tanpa detail database, cache, storage, atau antrean. Endpoint dibatasi `throttle:60,1` dan
     `Cache-Control: no-store`. Pemeriksaan lanjutan hanya tersedia lewat command
     `app:health-check` yang dijalankan operator.
+14. **Impor proyek CSV** dibatasi ke owner/admin melalui `ProjectPolicy@import`. Klien hanya
+    dicocokkan di dalam workspace aktif (email lebih dulu, lalu nama yang unik); email klien dari
+    workspace lain atau nama ambigu membatalkan seluruh file. Semua baris divalidasi sebelum
+    transaksi insert dan tidak ada penulisan parsial.
 
 Aturan untuk modul berikutnya:
 
@@ -170,6 +174,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Mengaktifkan dan memperbarui tautan portal klien | Ya | Ya | Tidak |
 | Mengekspor data workspace ke CSV | Ya | Ya | Tidak |
 | Mengimpor klien dari CSV | Ya | Ya | Tidak |
+| Mengimpor proyek dari CSV | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 | Mengajukan perubahan paket dan mengelola langganan | Ya | Ya | Tidak |
 | Mengundang anggota dan membatalkan undangan | Ya | Ya | Tidak |

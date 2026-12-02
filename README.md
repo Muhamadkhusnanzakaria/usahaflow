@@ -122,7 +122,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P1: **310 test, 1.399 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P1: **321 test, 1.437 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -145,7 +145,8 @@ tempo, dan `ClientPortalTest` untuk aktivasi/rotasi token portal, isolasi klien/
 penolakan draf/invoice terhapus, dan `DataExportTest` untuk isi CSV, isolasi workspace, proteksi
 formula injection, serta otorisasi ekspor, dan `ClientImportTest` untuk impor klien
 all-or-nothing, header Indonesia, duplikat email, dan batas paket, serta `HealthCheckTest` untuk
-probe publik, kegagalan kritis, heartbeat, backlog antrean, dan output JSON.
+probe publik, kegagalan kritis, heartbeat, backlog antrean, dan output JSON, dan
+`ProjectImportTest` untuk impor proyek, resolusi klien, validasi tanggal, serta batas paket.
 
 ## Struktur singkat
 
@@ -159,6 +160,7 @@ app/
   Actions/ApproveSubscriptionRequest.php / RejectSubscriptionRequest.php
   Actions/IssueInvoiceAction.php       # terbitkan draf + audit
   Actions/ImportClientsAction.php      # impor klien CSV all-or-nothing
+  Actions/ImportProjectsAction.php     # impor proyek CSV all-or-nothing
   Actions/RecordInvoicePaymentAction.php
   Actions/DeleteInvoicePaymentAction.php
   Console/Commands/                    # platform:make-admin, subscriptions:sync,
@@ -204,7 +206,8 @@ app/
                                        # InvoiceTotals, AuditTrail, SystemStatus,
                                        # WorkspaceContext, ReportPeriod, WorkspaceMetrics,
                                        # WorkspaceEntitlements, PlatformInvoiceNumberGenerator,
-                                       # InvoiceReminderSchedule, CsvExporter, HealthCheck
+                                       # InvoiceReminderSchedule, CsvExporter, CsvImport,
+                                       # HealthCheck
 config/invoices.php                    # jendela pengingat jatuh tempo
 config/monitoring.php                  # heartbeat scheduler dan ambang backlog antrean
 resources/
@@ -224,7 +227,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 310 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 321 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, monitoring,
                                        # email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -303,6 +306,8 @@ Sudah ada:
   proteksi formula injection, dan audit `data.exported`.
 - Impor klien dari CSV oleh owner/admin: header Inggris/Indonesia, delimiter koma/titik koma,
   validasi per baris, batas paket, dan insert transaksional tanpa data parsial.
+- Impor proyek dari CSV oleh owner/admin: klien dihubungkan lewat email atau nama unik, status dan
+  tanggal fleksibel, validasi all-or-nothing, batas paket, dan audit `projects.imported`.
 - Monitoring: probe publik `/health` (200/503, body minimal) dan command `app:health-check`
   (`--json`) untuk database, cache, penyimpanan, backlog antrean, serta heartbeat scheduler
   yang ditulis `app:heartbeat` setiap lima menit.
@@ -314,8 +319,8 @@ Belum ada:
 - Transfer kepemilikan workspace lewat UI.
 - Modul penjualan, inventori, dan pengaturan produk.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan impor proyek/invoice dari
-  CSV (impor klien serta ekspor klien/proyek/invoice sudah tersedia).
+- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan impor invoice dari CSV
+  (impor klien/proyek serta ekspor klien/proyek/invoice sudah tersedia).
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
 - Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.

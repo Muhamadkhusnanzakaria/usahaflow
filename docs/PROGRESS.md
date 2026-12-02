@@ -245,11 +245,11 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 310 test / 1.399 assertion lulus setelah P1 | Selesai |
+| Suite lengkap | 321 test / 1.437 assertion lulus setelah P1 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
 
-## Checklist P1 — link publik, email, portal klien, ekspor/impor data
+## Checklist P1 — link publik, email, portal klien, ekspor/impor data, monitoring
 
 P1 pertama berfokus pada kebutuhan klien: melihat dan menerima invoice tanpa akun. Pengiriman email
 tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
@@ -297,6 +297,11 @@ tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
 | Heartbeat scheduler | Command `app:heartbeat` dijadwalkan setiap lima menit; batas umur default 90 menit | Selesai |
 | Konfigurasi monitoring | `MONITORING_HEARTBEAT_MAX_AGE_MINUTES` dan `MONITORING_QUEUE_BACKLOG_THRESHOLD` | Selesai |
 | Pengujian monitoring | `HealthCheckTest` (10 test, 18 assertion) | Selesai |
+| Impor proyek CSV | `GET/POST /projects/import` + template, klien via email/nama, status & tanggal fleksibel, insert transaksional | Selesai |
+| Batas impor proyek | Maksimal 2 MB/1.000 baris; klien harus berada di workspace aktif; kapasitas paket dicek sebelum insert | Selesai |
+| Otorisasi impor proyek | Hanya pemilik/admin melalui `ProjectPolicy@import`; anggota mendapat `403` | Selesai |
+| Audit impor proyek | Entri `projects.imported` berisi jumlah proyek | Selesai |
+| Pengujian impor proyek | `ProjectImportTest` (11 test, 38 assertion) | Selesai |
 | SMTP nyata | Belum diuji; email invoice dan pengingat baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
 ## Verifikasi terakhir
@@ -305,7 +310,7 @@ Dijalankan pada 2 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 310 test, 310 passed, 1.399 assertions, ±60 detik
+→ 321 test, 321 passed, 1.437 assertions, ±60 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -325,7 +330,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 - Modul penjualan, inventori, dan pengaturan produk.
 - Ekspor laporan ke PDF/Excel dan laporan terjadwal.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
-- Impor proyek/invoice dari CSV; impor klien dan ekspor klien/proyek/invoice sudah tersedia.
+- Impor invoice dari CSV; impor klien/proyek dan ekspor klien/proyek/invoice sudah tersedia.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
@@ -399,6 +404,10 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
     dan penyimpanan; backlog antrean serta heartbeat scheduler hanya terlihat lewat
     `app:health-check`. Jalankan command itu dari cron/monitor eksternal dan kirim alert bila gagal.
     Heartbeat menandai scheduler hidup, bukan bahwa setiap command terjadwal berhasil.
+29. **Impor proyek juga all-or-nothing.** Klien dicocokkan lewat email lebih dulu, lalu nama yang
+    harus unik di workspace; email klien dari workspace lain atau nama yang ambigu membatalkan
+    seluruh file. Status menerima nilai enum dan label Indonesia, sedangkan tanggal menerima
+    `YYYY-MM-DD` atau `DD/MM/YYYY`. Tidak ada pembuatan klien otomatis dari file impor.
 
 ## Langkah berikutnya
 
@@ -407,7 +416,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    `DEPLOYMENT.md`.
 3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-4. Lanjut P1: impor proyek/invoice dan 2FA (butuh persetujuan dependensi).
+4. Lanjut P1: impor invoice dan 2FA (butuh persetujuan dependensi).
 5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang

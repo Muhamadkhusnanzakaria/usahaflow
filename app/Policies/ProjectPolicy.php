@@ -36,6 +36,15 @@ class ProjectPolicy
             && $this->context->role()?->canDeleteProjects() === true;
     }
 
+    /**
+     * Bulk imports create many projects in one action; owner/admin only.
+     */
+    public function import(User $user): bool
+    {
+        return $this->hasActiveMembership($user)
+            && $this->context->role()?->canImportProjects() === true;
+    }
+
     private function canAccess(User $user, Project $project): bool
     {
         $workspace = $this->context->current();

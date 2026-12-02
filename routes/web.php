@@ -111,6 +111,14 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::post('clients/{client}/portal/rotate', [ClientController::class, 'rotatePortal'])
         ->name('clients.portal.rotate');
 
+    Route::get('projects/import', [ProjectController::class, 'importForm'])
+        ->name('projects.import.create');
+    Route::post('projects/import', [ProjectController::class, 'import'])
+        ->middleware('throttle:5,1')
+        ->name('projects.import.store');
+    Route::get('projects/import/template', [ProjectController::class, 'importTemplate'])
+        ->name('projects.import.template');
+
     Route::resource('projects', ProjectController::class);
 
     Route::get('projects/{project}/tasks/create', [TaskController::class, 'create'])

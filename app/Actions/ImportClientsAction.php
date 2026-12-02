@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\ClientType;
 use App\Models\Workspace;
 use App\Support\AuditTrail;
+use App\Support\CsvImport;
 use App\Support\WorkspaceEntitlements;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -20,14 +21,23 @@ use Illuminate\Validation\ValidationException;
  */
 final class ImportClientsAction
 {
-    private const MAX_ROWS = 1000;
-
     /**
      * @return int number of imported clients
      */
     public function execute(Workspace $workspace, UploadedFile $file, int $createdBy): int
     {
-        [$headers, $rows] = $this->parse($file);
+        [$headers, $rows] = CsvImport::parse($file, [
+            'nama' => 'name',
+            'telepon' => 'phone',
+            'perusahaan' => 'company_name',
+            'company' => 'company_name',
+            'tipe' => 'client_type',
+            'type' => 'client_type',
+            'alamat' => 'address',
+            'kota' => 'city',
+            'negara' => 'country',
+            'catatan' => 'notes',
+        ]);
 
         if (! in_array('name', $headers, true)) {
             throw ValidationException::withMessages([
@@ -72,75 +82,6 @@ final class ImportClientsAction
         ]);
 
         return count($validated);
-    }
-
-    /**
-     * @return array{0: list<string>, 1: list<array{line: int, values: array<string, string|null>}>}
-     */
-    private function parse(UploadedFile $file): array
-    {
-        $content = (string) file_get_contents($file->getRealPath());
-
-        if (! mb_check_encoding($content, 'UTF-8')) {
-            $content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252');
-        }
-
-        $handle = fopen('php://temp', 'r+');
-        fwrite($handle, $content);
-        rewind($handle);
-
-        $firstLine = (string) fgets($handle);
-        $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
-        rewind($handle);
-
-        $rawHeaders = fgetcsv($handle, 0, $delimiter, '"', '');
-
-        if ($rawHeaders === false) {
-            fclose($handle);
-
-            throw ValidationException::withMessages([
-                'file' => 'File CSV kosong atau tidak dapat dibaca.',
-            ]);
-        }
-
-        $headers = array_map(fn ($header): string => $this->normalizeHeader((string) $header), $rawHeaders);
-
-        $rows = [];
-        $line = 1;
-
-        while (($raw = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
-            $line++;
-
-            if ($this->isEmptyRow($raw)) {
-                continue;
-            }
-
-            if (count($rows) >= self::MAX_ROWS) {
-                fclose($handle);
-
-                throw ValidationException::withMessages([
-                    'file' => 'Impor dibatasi '.self::MAX_ROWS.' baris per file.',
-                ]);
-            }
-
-            $values = [];
-
-            foreach ($headers as $index => $header) {
-                $values[$header] = isset($raw[$index]) ? trim((string) $raw[$index]) : '';
-            }
-
-            $rows[] = ['line' => $line, 'values' => $values];
-        }
-
-        fclose($handle);
-
-        if ($rows === []) {
-            throw ValidationException::withMessages([
-                'file' => 'File CSV tidak berisi baris data.',
-            ]);
-        }
-
-        return [$headers, $rows];
     }
 
     /**
@@ -223,38 +164,5 @@ final class ImportClientsAction
         }
 
         return $validated;
-    }
-
-    private function normalizeHeader(string $header): string
-    {
-        $header = preg_replace('/^\xEF\xBB\xBF/', '', $header) ?? $header;
-        $header = strtolower(trim($header));
-        $header = str_replace([' ', '-'], '_', $header);
-
-        return match ($header) {
-            'nama' => 'name',
-            'telepon' => 'phone',
-            'perusahaan', 'company' => 'company_name',
-            'tipe', 'type' => 'client_type',
-            'alamat' => 'address',
-            'kota' => 'city',
-            'negara' => 'country',
-            'catatan' => 'notes',
-            default => $header,
-        };
-    }
-
-    /**
-     * @param  array<int, string|null>  $row
-     */
-    private function isEmptyRow(array $row): bool
-    {
-        foreach ($row as $value) {
-            if (trim((string) $value) !== '') {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

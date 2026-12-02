@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ImportProjectsAction;
 use App\Enums\ProjectStatus;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
+use App\Http\Requests\ImportProjectsRequest;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Client;
 use App\Models\Project;
+use App\Support\CsvExporter;
 use App\Support\WorkspaceContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectController extends Controller
 {
@@ -103,6 +108,61 @@ class ProjectController extends Controller
         return view('pages.projects.create', [
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name']),
         ]);
+    }
+
+    /**
+     * Show the CSV import form.
+     */
+    public function importForm(): View
+    {
+        Gate::authorize('import', Project::class);
+
+        return view('pages.projects.import');
+    }
+
+    /**
+     * Import projects from a CSV upload. Validation happens before any write.
+     */
+    public function import(ImportProjectsRequest $request, WorkspaceContext $context): RedirectResponse
+    {
+        Gate::authorize('import', Project::class);
+
+        $workspace = $context->current();
+        abort_unless($workspace !== null, 403);
+
+        $file = $request->file('file');
+
+        abort_unless($file instanceof UploadedFile, 422);
+
+        $count = app(ImportProjectsAction::class)->execute(
+            $workspace,
+            $file,
+            (int) $request->user()->getKey(),
+        );
+
+        return redirect()
+            ->route('projects.index')
+            ->with('status', $count.' proyek berhasil diimpor.');
+    }
+
+    /**
+     * Download an empty CSV template with the accepted columns and one sample
+     * row.
+     */
+    public function importTemplate(): StreamedResponse
+    {
+        Gate::authorize('import', Project::class);
+
+        return CsvExporter::stream('usahaflow-template-proyek.csv', [
+            'name', 'client_email', 'status', 'start_date', 'deadline', 'description',
+        ], [[
+            'Contoh Proyek',
+            'contoh@example.test',
+            'active',
+            '2026-12-01',
+            '2026-12-31',
+            'Deskripsi singkat proyek',
+        ]]);
     }
 
     /**
