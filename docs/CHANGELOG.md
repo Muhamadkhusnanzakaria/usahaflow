@@ -5,6 +5,27 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — pengingat jatuh tempo otomatis (1 Desember 2026)
+
+Invoice yang sudah diterbitkan dan belum lunas kini diingatkan otomatis lewat email pada jendela
+yang terbatas: beberapa hari sebelum jatuh tempo, pada hari jatuh tempo, lalu berkala saat lewat
+jatuh tempo. Email memakai tautan publik yang sama dengan pengiriman invoice.
+
+### Added
+
+- Command `invoices:send-reminders` (opsi `--dry-run`) yang dijadwalkan harian pukul 08:00.
+- Kolom `invoices.last_reminder_at` dan `invoices.reminder_count` untuk idempotensi dan riwayat.
+- `App\Support\InvoiceReminderSchedule` yang menentukan jenis pengingat (`upcoming`, `due`,
+  `overdue`) berdasarkan `due_date`, status, dan konfigurasi.
+- Mailable `InvoiceReminderMail` dan template `emails.invoice-reminder`.
+- Audit `invoice.reminder_sent` berisi penerima dan jenis pengingat.
+- Konfigurasi `config/invoices.php`: `INVOICE_REMINDERS_ENABLED`,
+  `INVOICE_REMINDER_DAYS_BEFORE` (default 3), dan `INVOICE_REMINDER_OVERDUE_INTERVAL_DAYS`
+  (default 7).
+- Status pengingat terakhir dan jumlahnya pada kartu "Bagikan ke klien".
+- `InvoiceReminderTest` (11 test) untuk jendela H-3/H/lewat tempo, idempotensi harian, pengulangan
+  interval, invoice lunas/draf/terhapus/tanpa email, dry-run, dan konfigurasi nonaktif.
+
 ### P1 — link invoice publik dan pengiriman email (1 Desember 2026)
 
 Invoice yang sudah diterbitkan kini memiliki tautan publik bertoken sehingga klien dapat melihat

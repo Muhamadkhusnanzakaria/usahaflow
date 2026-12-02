@@ -30,14 +30,15 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **25 tabel dan 18 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **25 tabel dan 19 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
 `platform_invoices`, `subscription_requests`, `workspace_invitations`) plus kolom
 `workspaces.billing_email` dan `users.is_platform_admin`. Fase 6 dan audit Fase 7 tidak menambahkan
 tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada. P1
-menambahkan kolom `invoices.public_token` tanpa tabel baru.
+menambahkan kolom `invoices.public_token`, `invoices.last_reminder_at`, dan
+`invoices.reminder_count` tanpa tabel baru.
 
 ### Tabel bawaan Laravel
 
@@ -219,6 +220,8 @@ Catatan perilaku:
 | `tax_amount` | decimal(18,2), default 0 | `Money::percent(subtotal, tax_rate)` |
 | `total` | decimal(18,2), default 0 | subtotal + pajak |
 | `paid_amount` | decimal(18,2), default 0 | jumlah pembayaran aktif |
+| `last_reminder_at` | timestamp, nullable | waktu pengingat jatuh tempo terakhir terkirim |
+| `reminder_count` | int unsigned, default 0 | jumlah pengingat yang sudah terkirim |
 | `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
 | `created_at`, `updated_at` | timestamp | UTC |
 | `deleted_at` | timestamp, nullable | soft delete (hanya draf) |
@@ -435,6 +438,7 @@ kursi terpakai bersama anggota aktif.
 | `2026_12_01_000001_create_commercial_billing_tables` | `plans`, `workspace_subscriptions`, `platform_invoices`, `platform_invoice_sequences`, `subscription_requests`, `users.is_platform_admin`; seed paket + backfill langganan |
 | `2026_12_01_000002_create_workspace_invitations_table` | `workspaces.billing_email` + `workspace_invitations` |
 | `2026_12_01_182630_add_public_token_to_invoices_table` | `invoices.public_token` unik untuk tautan klien; backfill invoice non-draf |
+| `2026_12_01_184527_add_reminder_fields_to_invoices_table` | `invoices.last_reminder_at` + `reminder_count` untuk pengingat jatuh tempo |
 
 ## 3. Konvensi skema
 

@@ -168,6 +168,7 @@ Cakupan Fase 2–6:
 | `InvoiceIsolationTest` | invoice, pembayaran, dan PDF lintas workspace ditolak (`404`) |
 | `InvoicePdfTest` | unduhan PDF, header konten, nama file, akses member |
 | `InvoiceSharingTest` | token publik, akses tanpa login, isolasi token, penolakan draf/soft delete, PDF publik, kirim email dan audit |
+| `InvoiceReminderTest` | jendela H-3/hari-H/lewat tempo, idempotensi harian, pengulangan interval, invoice lunas/draf/terhapus/tanpa email, dry-run |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
 | `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
 | `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
@@ -287,6 +288,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   Untuk menguji tautan, terbitkan invoice lebih dulu (token dibuat oleh `IssueInvoiceAction`)
   atau panggil `$invoice->ensurePublicToken()`. Pengiriman email invoice memakai `InvoiceMail`
   dan `Mail::fake()` pada test; driver `log` hanya menulis pesan ke `storage/logs/laravel.log`.
+- Pengingat jatuh tempo: `php artisan invoices:send-reminders --dry-run` untuk melihat kandidat,
+  lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
+  `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar
+  tanggal deterministik.
 - Prosedur produksi lengkap ada di [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 11. Struktur kerja dan Git

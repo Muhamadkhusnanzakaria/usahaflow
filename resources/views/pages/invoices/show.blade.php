@@ -259,6 +259,7 @@
                                             @elseif ($audit->action === 'invoice.updated') Invoice diperbarui
                                             @elseif ($audit->action === 'invoice.issued') Invoice diterbitkan
                                             @elseif ($audit->action === 'invoice.sent') Invoice dikirim ke klien
+                                            @elseif ($audit->action === 'invoice.reminder_sent') Pengingat jatuh tempo dikirim
                                             @elseif ($audit->action === 'invoice.payment_recorded') Pembayaran dicatat
                                             @elseif ($audit->action === 'invoice.payment_deleted') Pembayaran dihapus
                                             @elseif ($audit->action === 'invoice.deleted') Invoice dihapus
@@ -344,6 +345,13 @@
                                 <x-button type="submit" size="sm" icon="mail">Kirim invoice</x-button>
                             </form>
                         @endcan
+
+                        @if ($invoice->last_reminder_at)
+                            <p class="mt-4 border-t border-line/80 pt-3 text-[0.6875rem] text-muted">
+                                Pengingat terakhir terkirim {{ $invoice->last_reminder_at->translatedFormat('d M Y, H:i') }}
+                                · total {{ $invoice->reminder_count }} pengingat.
+                            </p>
+                        @endif
                     </x-card>
                 @endif
 

@@ -247,6 +247,10 @@ Konfigurasi minimum saat deploy:
 - Email invoice memakai pola yang sama: `Mail::to()->send()` sinkron, throttle `10,1` pada aksi
   kirim, dan audit `invoice.sent` hanya ditulis setelah mailer berhasil. Pastikan `APP_URL` HTTPS
   agar tautan invoice di email tidak menunjuk ke HTTP.
+- Pengingat jatuh tempo berjalan tanpa sesi pengguna dan melewati scope workspace untuk memindai
+  semua invoice. Command hanya memilih status `issued`/`partially_paid`, mengabaikan soft delete,
+  serta menulis audit `invoice.reminder_sent` dengan workspace dari invoice. Jangan menaruh data
+  sensitif tambahan di log command.
 - Scheduler wajib berjalan agar `subscriptions:sync` mengakhiri masa coba/periode berbayar. Tanpa
   scheduler, paket kedaluwarsa tetap memberi akses sampai diperbarui manual.
 

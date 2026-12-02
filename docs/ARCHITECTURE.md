@@ -349,6 +349,13 @@ disembunyikan dari serialisasi model.
 4. Detail invoice menampilkan kartu "Bagikan ke klien" dengan tautan, salin, PDF publik, dan
    formulir kirim. Anggota biasa tetap dapat melihat/mengunduh PDF lewat aplikasi, tetapi tidak
    dapat membagikan atau mengirim.
+5. Pengingat jatuh tempo berjalan lewat `invoices:send-reminders` (terjadwal 08:00).
+   `InvoiceReminderSchedule` memilih invoice berstatus `issued`/`partially_paid` pada jendela
+   H-`days_before`, hari jatuh tempo, atau kelipatan interval saat lewat tempo. Command melewati
+   `WorkspaceScope` seperti halaman publik, membuat token bila belum ada, mengirim
+   `InvoiceReminderMail`, mencatat `last_reminder_at`/`reminder_count`, dan menulis audit
+   `invoice.reminder_sent`. Jendela tetap dan penjaga hari yang sama membuat command idempoten;
+   invoice lunas, draf, terhapus, atau tanpa email dilewati.
 
 ## 9. Peran
 

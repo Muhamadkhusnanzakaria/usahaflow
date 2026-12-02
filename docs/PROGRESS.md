@@ -245,7 +245,7 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 256 test / 1.221 assertion lulus setelah P1 | Selesai |
+| Suite lengkap | 267 test / 1.254 assertion lulus setelah P1 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
 
@@ -267,7 +267,13 @@ tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
 | Otorisasi | Hanya pemilik/admin yang dapat mengirim; anggota tetap dapat melihat dan mengunduh PDF | Selesai |
 | Throttle | Halaman/PDF publik `60/menit`; aksi kirim `10/menit` | Selesai |
 | Pengujian | `InvoiceSharingTest` (15 test, 49 assertion) | Selesai |
-| SMTP nyata | Belum diuji; email invoice baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
+| Pengingat otomatis | Command `invoices:send-reminders` dijadwalkan harian 08:00; jendela H-3, hari-H, dan setiap 7 hari saat lewat tempo | Selesai |
+| Idempotensi pengingat | Kolom `last_reminder_at`/`reminder_count`; pengingat tidak dikirim dua kali pada hari yang sama | Selesai |
+| Email pengingat | `InvoiceReminderMail` + template `emails.invoice-reminder` memakai tautan publik yang sama | Selesai |
+| Konfigurasi pengingat | `config/invoices.php` dengan env `INVOICE_REMINDERS_ENABLED`, `INVOICE_REMINDER_DAYS_BEFORE`, `INVOICE_REMINDER_OVERDUE_INTERVAL_DAYS` | Selesai |
+| Audit pengingat | Entri `invoice.reminder_sent` berisi penerima dan jenis pengingat | Selesai |
+| Pengujian pengingat | `InvoiceReminderTest` (11 test, 33 assertion) | Selesai |
+| SMTP nyata | Belum diuji; email invoice dan pengingat baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
 ## Verifikasi terakhir
 
@@ -275,7 +281,7 @@ Dijalankan pada 1 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 256 test, 256 passed, 1.221 assertions, ±61 detik
+→ 267 test, 267 passed, 1.254 assertions, ±62 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -346,9 +352,13 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 22. **Tautan invoice publik adalah kredensial.** Siapa pun yang memegang token 64 karakter dapat
     melihat invoice tersebut. Jangan mencatat token di log, tiket dukungan, atau analitik; gunakan
     entri audit `invoice.sent` untuk melacak pengiriman.
-23. **Email invoice belum teruji di SMTP nyata.** `InvoiceMail` baru diverifikasi lewat
-    `Mail::fake()` dan driver `log`; kegagalan kirim dikembalikan sebagai error dan tidak mencatat
-    audit `invoice.sent`.
+23. **Email invoice belum teruji di SMTP nyata.** `InvoiceMail` dan `InvoiceReminderMail` baru
+    diverifikasi lewat `Mail::fake()` dan driver `log`; kegagalan kirim dikembalikan sebagai error
+    (untuk kirim manual) atau dicatat tanpa menandai invoice (untuk command pengingat).
+24. **Pengingat memakai jendela tetap.** Jika scheduler tidak berjalan pada hari H-3/hari-H,
+    pengingat sebelum jatuh tempo untuk siklus itu terlewat; pengingat lewat tempo berikutnya
+    baru dikirim pada kelipatan interval. Jalankan `php artisan schedule:work` atau cron
+    `schedule:run` di produksi dan pantau log command.
 
 ## Langkah berikutnya
 
