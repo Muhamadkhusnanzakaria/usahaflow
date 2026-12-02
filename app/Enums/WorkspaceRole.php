@@ -48,4 +48,13 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Bulk client imports write many records at once, so only owner and admin
+     * may run them.
+     */
+    public function canImportClients(): bool
+    {
+        return $this !== self::Member;
+    }
 }

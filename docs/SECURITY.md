@@ -118,6 +118,10 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     workspace, dan menulis audit `data.exported`. `CsvExporter` menetralkan sel yang dimulai
     `=`, `+`, `-`, `@`, tab, atau carriage return dengan awalan `'` untuk mencegah formula
     injection saat file dibuka di spreadsheet.
+12. **Impor klien CSV** dibatasi ke owner/admin melalui `ClientPolicy@import`, memakai aturan
+    validasi yang sama dengan form klien, dan menolak seluruh file bila ada satu baris tidak valid.
+    Email unik per workspace diperiksa termasuk terhadap klien soft-deleted; duplikat di dalam file
+    ditolak. File dibatasi 2 MB/1.000 baris dan tidak ada penulisan parsial.
 
 Aturan untuk modul berikutnya:
 
@@ -161,6 +165,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Membagikan tautan publik dan mengirim invoice lewat email | Ya | Ya | Tidak |
 | Mengaktifkan dan memperbarui tautan portal klien | Ya | Ya | Tidak |
 | Mengekspor data workspace ke CSV | Ya | Ya | Tidak |
+| Mengimpor klien dari CSV | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 | Mengajukan perubahan paket dan mengelola langganan | Ya | Ya | Tidak |
 | Mengundang anggota dan membatalkan undangan | Ya | Ya | Tidak |

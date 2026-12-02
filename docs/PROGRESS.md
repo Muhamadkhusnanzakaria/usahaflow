@@ -14,7 +14,7 @@ Terakhir diperbarui: **1 Desember 2026**
 | 6 | Dashboard & laporan (metrik aktual, filter periode, tren, piutang, jatuh tempo) | **Selesai** |
 | 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Selesai** |
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
-| P1 | Link invoice publik, pengiriman email, pengingat jatuh tempo, portal klien, dan ekspor data | **Berjalan** |
+| P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data | **Berjalan** |
 
 ## Checklist Fase 1
 
@@ -245,11 +245,11 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 289 test / 1.343 assertion lulus setelah P1 | Selesai |
+| Suite lengkap | 300 test / 1.381 assertion lulus setelah P1 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
 
-## Checklist P1 — link publik, email invoice, portal klien, dan ekspor data
+## Checklist P1 — link publik, email, portal klien, ekspor/impor data
 
 P1 pertama berfokus pada kebutuhan klien: melihat dan menerima invoice tanpa akun. Pengiriman email
 tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
@@ -286,6 +286,11 @@ tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
 | Otorisasi ekspor | Hanya pemilik/admin melalui `WorkspacePolicy@update`; anggota mendapat `403` | Selesai |
 | Audit ekspor | Entri `data.exported` berisi jenis data dan jumlah baris | Selesai |
 | Pengujian ekspor | `DataExportTest` (8 test, 32 assertion) | Selesai |
+| Impor klien CSV | `GET/POST /clients/import` + template, parsing koma/titik koma, validasi per baris, insert transaksional | Selesai |
+| Batas impor | Maksimal 2 MB/1.000 baris; email unik per workspace; kapasitas paket dicek sebelum insert | Selesai |
+| Otorisasi impor | Hanya pemilik/admin melalui `ClientPolicy@import`; anggota mendapat `403` | Selesai |
+| Audit impor | Entri `clients.imported` berisi jumlah klien | Selesai |
+| Pengujian impor | `ClientImportTest` (11 test, 38 assertion) | Selesai |
 | SMTP nyata | Belum diuji; email invoice dan pengingat baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
 ## Verifikasi terakhir
@@ -294,7 +299,7 @@ Dijalankan pada 2 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 289 test, 289 passed, 1.343 assertions, ±55 detik
+→ 300 test, 300 passed, 1.381 assertions, ±60 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -314,7 +319,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 - Modul penjualan, inventori, dan pengaturan produk.
 - Ekspor laporan ke PDF/Excel dan laporan terjadwal.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
-- Impor data dari CSV; ekspor klien, proyek, dan invoice sudah tersedia.
+- Impor proyek/invoice dari CSV; impor klien dan ekspor klien/proyek/invoice sudah tersedia.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
@@ -380,6 +385,10 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 26. **Ekspor CSV berisi data sensitif.** Hanya owner/admin yang dapat mengunduh, setiap ekspor
     dicatat sebagai `data.exported`, dan sel yang terlihat seperti formula dinetralkan. File hasil
     ekspor tidak dienkripsi; simpan dan bagikan secara aman, lalu hapus bila tidak diperlukan.
+27. **Impor klien bersifat all-or-nothing.** Satu baris tidak valid membatalkan seluruh file dan
+    tidak ada data yang ditulis. Tidak ada mode "lewati baris" atau penggabungan otomatis; pengguna
+    harus memperbaiki file lalu mengunggah ulang. Email kosong diperbolehkan, tetapi email yang
+    sudah ada di workspace (termasuk klien soft-deleted) ditolak.
 
 ## Langkah berikutnya
 
@@ -388,7 +397,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    `DEPLOYMENT.md`.
 3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-4. Lanjut P1: impor data dari CSV, 2FA (butuh persetujuan dependensi), dan monitoring.
+4. Lanjut P1: impor proyek/invoice, 2FA (butuh persetujuan dependensi), dan monitoring.
 5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang

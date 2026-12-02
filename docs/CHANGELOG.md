@@ -5,6 +5,31 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — impor klien dari CSV (2 Desember 2026)
+
+Owner dan admin dapat mengimpor klien dari file CSV. Seluruh baris divalidasi sebelum satu pun
+data ditulis; satu baris bermasalah membatalkan seluruh impor sehingga tidak ada data setengah
+jadi. Impor tetap menghormati kapasitas paket dan batas unik email per workspace.
+
+### Added
+
+- Halaman `GET /clients/import` dengan formulir unggah, petunjuk format kolom, dan tautan template.
+- Endpoint `POST /clients/import` (`throttle:5,1`) dan `GET /clients/import/template`.
+- `App\Actions\ImportClientsAction` untuk parsing CSV (koma/titik koma, BOM, Windows-1252),
+  validasi per baris, cek kapasitas paket, dan insert transaksional.
+- Dukungan header Inggris/Indonesia (`name`/`nama`, `phone`/`telepon`, dan seterusnya).
+- Audit `clients.imported` berisi jumlah klien yang dibuat.
+- `ClientImportTest` (11 test) untuk impor valid, header Indonesia/titik koma, penolakan seluruh
+  file saat satu baris salah, duplikat email, batas paket, otorisasi, template, CSV kosong, dan
+  header wajib.
+
+### Security
+
+- Impor hanya untuk owner/admin melalui `ClientPolicy@import`.
+- File dibatasi 2 MB dan 1.000 baris; email unik per workspace termasuk terhadap data
+  soft-deleted, dan duplikat di dalam file ditolak.
+- Tidak ada penulisan parsial: validasi selesai sebelum transaksi insert dimulai.
+
 ### P1 — ekspor data CSV (2 Desember 2026)
 
 Owner dan admin dapat mengunduh salinan data workspace aktif dalam format CSV untuk klien,

@@ -87,6 +87,14 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 
     Route::get('/design', fn () => view('pages.design-system'))->name('design-system');
 
+    Route::get('clients/import', [ClientController::class, 'importForm'])
+        ->name('clients.import.create');
+    Route::post('clients/import', [ClientController::class, 'import'])
+        ->middleware('throttle:5,1')
+        ->name('clients.import.store');
+    Route::get('clients/import/template', [ClientController::class, 'importTemplate'])
+        ->name('clients.import.template');
+
     Route::resource('clients', ClientController::class);
 
     Route::post('clients/{client}/archive', [ClientController::class, 'archive'])

@@ -25,9 +25,17 @@
                 </p>
             </div>
 
-            <x-button :href="route('clients.create')" icon="plus" class="shrink-0">
-                Tambah klien
-            </x-button>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                @can('import', \App\Models\Client::class)
+                    <x-button :href="route('clients.import.create')" variant="secondary" icon="archive">
+                        Impor
+                    </x-button>
+                @endcan
+
+                <x-button :href="route('clients.create')" icon="plus">
+                    Tambah klien
+                </x-button>
+            </div>
         </section>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

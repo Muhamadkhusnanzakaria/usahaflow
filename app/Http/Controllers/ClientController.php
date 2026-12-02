@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ImportClientsAction;
 use App\Enums\ClientStatus;
 use App\Enums\ClientType;
+use App\Http\Requests\ImportClientsRequest;
 use App\Http\Requests\StoreClientRequest;
 use App\Http\Requests\UpdateClientRequest;
 use App\Models\Client;
 use App\Models\Workspace;
 use App\Support\AuditTrail;
+use App\Support\CsvExporter;
 use App\Support\WorkspaceContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ClientController extends Controller
 {
@@ -72,6 +77,62 @@ class ClientController extends Controller
         Gate::authorize('create', Client::class);
 
         return view('pages.clients.create');
+    }
+
+    /**
+     * Show the CSV import form.
+     */
+    public function importForm(): View
+    {
+        Gate::authorize('import', Client::class);
+
+        return view('pages.clients.import');
+    }
+
+    /**
+     * Import clients from a CSV upload. Validation happens before any write.
+     */
+    public function import(ImportClientsRequest $request, WorkspaceContext $context): RedirectResponse
+    {
+        Gate::authorize('import', Client::class);
+
+        $file = $request->file('file');
+
+        abort_unless($file instanceof UploadedFile, 422);
+
+        $count = app(ImportClientsAction::class)->execute(
+            $this->workspace($context),
+            $file,
+            (int) $request->user()->getKey(),
+        );
+
+        return redirect()
+            ->route('clients.index')
+            ->with('status', $count.' klien berhasil diimpor.');
+    }
+
+    /**
+     * Download an empty CSV template with the accepted columns and one sample
+     * row.
+     */
+    public function importTemplate(): StreamedResponse
+    {
+        Gate::authorize('import', Client::class);
+
+        return CsvExporter::stream('usahaflow-template-klien.csv', [
+            'name', 'email', 'phone', 'company_name', 'client_type', 'address', 'city', 'country',
+            'notes',
+        ], [[
+            'Contoh Klien',
+            'contoh@example.test',
+            '08123456789',
+            'PT Contoh',
+            'company',
+            'Jl. Contoh No. 1',
+            'Jakarta',
+            'Indonesia',
+            'Contoh catatan',
+        ]]);
     }
 
     /**

@@ -56,6 +56,15 @@ class ClientPolicy
             && $this->context->role()?->canShareClientPortal() === true;
     }
 
+    /**
+     * Bulk imports create many clients in one action; owner/admin only.
+     */
+    public function import(User $user): bool
+    {
+        return $this->hasActiveMembership($user)
+            && $this->context->role()?->canImportClients() === true;
+    }
+
     private function canAccess(User $user, Client $client): bool
     {
         $workspace = $this->context->current();
