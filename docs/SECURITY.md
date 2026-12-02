@@ -114,6 +114,10 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     `public_token`. Draf, invoice terhapus, klien lain, dan workspace lain tidak pernah tampil.
     Token portal tidak fillable, disembunyikan dari serialisasi, dan dapat dirotasi untuk mencabut
     tautan lama.
+11. **Ekspor CSV** dibatasi ke owner/admin melalui `WorkspacePolicy@update`, memakai scope
+    workspace, dan menulis audit `data.exported`. `CsvExporter` menetralkan sel yang dimulai
+    `=`, `+`, `-`, `@`, tab, atau carriage return dengan awalan `'` untuk mencegah formula
+    injection saat file dibuka di spreadsheet.
 
 Aturan untuk modul berikutnya:
 
@@ -156,6 +160,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
 | Membagikan tautan publik dan mengirim invoice lewat email | Ya | Ya | Tidak |
 | Mengaktifkan dan memperbarui tautan portal klien | Ya | Ya | Tidak |
+| Mengekspor data workspace ke CSV | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 | Mengajukan perubahan paket dan mengelola langganan | Ya | Ya | Tidak |
 | Mengundang anggota dan membatalkan undangan | Ya | Ya | Tidak |

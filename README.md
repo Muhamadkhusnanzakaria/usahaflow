@@ -4,7 +4,7 @@ Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun
 modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial) dan slice P1 (tautan publik, email invoice, pengingat jatuh
-> tempo, portal klien) selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
+> tempo, portal klien, ekspor data) selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
@@ -12,8 +12,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > data nyata), dan Fase 7 (audit & hardening produksi) sudah berjalan dan diuji. P0 menambahkan
 > paket Gratis/Pro, langganan manual, entitlement, pengaturan workspace, undangan anggota, dan
 > halaman legal. P1 menambahkan tautan invoice publik bertoken, pengiriman invoice ke klien
-> lewat email, pengingat jatuh tempo otomatis, dan portal klien untuk riwayat invoice. Payment
-> gateway belum ada; aktivasi paket berbayar masih manual oleh admin
+> lewat email, pengingat jatuh tempo otomatis, portal klien untuk riwayat invoice, dan ekspor data
+> CSV. Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin
 > platform. Modul penjualan, inventori, dan pengaturan produk **belum** dibangun. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -121,7 +121,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P1: **281 test, 1.311 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P1: **289 test, 1.343 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -141,7 +141,8 @@ menambahkan `InvoiceSharingTest` untuk pembuatan token, akses publik, isolasi to
 draf/soft delete, PDF publik, pengiriman email, dan otorisasi pengiriman, serta
 `InvoiceReminderTest` untuk jendela pengingat, idempotensi harian, dan pengulangan saat lewat
 tempo, dan `ClientPortalTest` untuk aktivasi/rotasi token portal, isolasi klien/workspace, serta
-penolakan draf/invoice terhapus.
+penolakan draf/invoice terhapus, dan `DataExportTest` untuk isi CSV, isolasi workspace, proteksi
+formula injection, serta otorisasi ekspor.
 
 ## Struktur singkat
 
@@ -177,6 +178,7 @@ app/
   Http/Controllers/InvoiceController.php
   Http/Controllers/PublicInvoiceController.php  # tautan invoice publik bertoken
   Http/Controllers/PublicClientPortalController.php  # portal riwayat invoice klien
+  Http/Controllers/DataExportController.php  # ekspor CSV klien/proyek/invoice
   Http/Controllers/InvoicePaymentController.php
   Http/Controllers/DashboardController.php  # metrik live workspace
   Http/Controllers/ReportController.php     # laporan per periode
@@ -198,7 +200,7 @@ app/
                                        # InvoiceTotals, AuditTrail, SystemStatus,
                                        # WorkspaceContext, ReportPeriod, WorkspaceMetrics,
                                        # WorkspaceEntitlements, PlatformInvoiceNumberGenerator,
-                                       # InvoiceReminderSchedule
+                                       # InvoiceReminderSchedule, CsvExporter
 config/invoices.php                    # jendela pengingat jatuh tempo
 resources/
   css/app.css                          # token desain + Tailwind 4
@@ -217,9 +219,9 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 281 test termasuk billing, undangan, invoice publik,
-                                       # portal klien, email/pengingat invoice, isolasi tenant,
-                                       # PDF, dan regresi
+tests/Feature/                         # 289 test termasuk billing, undangan, invoice publik,
+                                       # portal klien, ekspor CSV, email/pengingat invoice,
+                                       # isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
 
@@ -292,6 +294,8 @@ Sudah ada:
   saat lewat tempo; idempoten per hari dan tercatat di audit.
 - Portal klien opt-in: satu tautan rahasia menampilkan riwayat invoice klien tanpa login, dapat
   diaktifkan/diperbarui oleh owner/admin, dan hanya memuat invoice terbit milik klien tersebut.
+- Ekspor data CSV untuk klien, proyek, dan invoice oleh owner/admin, dengan streaming, BOM UTF-8,
+  proteksi formula injection, dan audit `data.exported`.
 
 Belum ada:
 
@@ -300,7 +304,8 @@ Belum ada:
 - Transfer kepemilikan workspace lewat UI.
 - Modul penjualan, inventori, dan pengaturan produk.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan impor/ekspor.
+- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan impor data dari CSV
+  (ekspor klien/proyek/invoice sudah tersedia).
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
 - Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.

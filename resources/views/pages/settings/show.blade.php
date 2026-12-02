@@ -286,6 +286,26 @@
                         </li>
                     </ul>
                 </x-card>
+
+                <x-card title="Ekspor data" description="Unduh salinan data workspace aktif dalam format CSV.">
+                    <div class="space-y-2">
+                        <x-button :href="route('exports.clients')" variant="secondary" size="sm" icon="users" full>
+                            Ekspor klien (CSV)
+                        </x-button>
+
+                        <x-button :href="route('exports.projects')" variant="secondary" size="sm" icon="folder" full>
+                            Ekspor proyek (CSV)
+                        </x-button>
+
+                        <x-button :href="route('exports.invoices')" variant="secondary" size="sm" icon="receipt" full>
+                            Ekspor invoice (CSV)
+                        </x-button>
+                    </div>
+
+                    <p class="mt-3 text-[0.6875rem] leading-relaxed text-muted">
+                        Setiap ekspor dicatat di audit trail. File hanya berisi data workspace aktif.
+                    </p>
+                </x-card>
             </div>
         </div>
     </div>

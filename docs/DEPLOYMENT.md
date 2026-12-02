@@ -326,6 +326,8 @@ tersebut valid.
       mengembalikan `404`.
 - [ ] Portal klien menampilkan hanya invoice klien tersebut; draf, invoice terhapus, dan klien lain
       tidak muncul; tautan lama mati setelah "Perbarui tautan".
+- [ ] Ekspor klien/proyek/invoice menghasilkan CSV yang terbuka benar di Excel, hanya berisi
+      workspace aktif, dan tercatat sebagai `data.exported`.
 - [ ] Kirim invoice ke email nyata berhasil dan muncul di `audit_logs` sebagai `invoice.sent`.
 - [ ] `invoices:send-reminders --dry-run` menampilkan kandidat yang benar; pengingat nyata terkirim
       pada H-3/hari-H dan tidak terkirim dua kali pada hari yang sama.

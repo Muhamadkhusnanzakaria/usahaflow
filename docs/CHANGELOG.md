@@ -5,6 +5,29 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — ekspor data CSV (2 Desember 2026)
+
+Owner dan admin dapat mengunduh salinan data workspace aktif dalam format CSV untuk klien,
+proyek, dan invoice. Ekspor dialirkan per baris agar tidak memuat seluruh data ke memori, memakai
+BOM UTF-8 agar terbaca di Excel, dan menetralkan sel yang terlihat seperti formula.
+
+### Added
+
+- Endpoint `GET /exports/clients`, `GET /exports/projects`, dan `GET /exports/invoices` dengan
+  `throttle:10,1`.
+- `App\Support\CsvExporter` untuk streaming CSV, BOM UTF-8, dan proteksi formula injection.
+- Kartu "Ekspor data" pada halaman pengaturan workspace dengan tombol ekspor klien, proyek, dan
+  invoice.
+- Audit `data.exported` berisi jenis data dan jumlah baris.
+- `DataExportTest` (8 test) untuk isi CSV, isolasi workspace, proteksi formula, progres proyek,
+  otorisasi owner/admin, redirect tamu, dan audit.
+
+### Security
+
+- Ekspor hanya untuk owner/admin melalui `WorkspacePolicy@update`.
+- Sel yang dimulai dengan `=`, `+`, `-`, `@`, tab, atau carriage return diberi awalan `'` agar
+  tidak dieksekusi sebagai formula saat dibuka di spreadsheet.
+
 ### P1 — portal klien (2 Desember 2026)
 
 Klien kini dapat membuka satu tautan portal rahasia untuk melihat seluruh invoice yang sudah

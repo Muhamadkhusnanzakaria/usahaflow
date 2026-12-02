@@ -170,6 +170,7 @@ Cakupan Fase 2–6:
 | `InvoiceSharingTest` | token publik, akses tanpa login, isolasi token, penolakan draf/soft delete, PDF publik, kirim email dan audit |
 | `InvoiceReminderTest` | jendela H-3/hari-H/lewat tempo, idempotensi harian, pengulangan interval, invoice lunas/draf/terhapus/tanpa email, dry-run |
 | `ClientPortalTest` | aktivasi/rotasi token, otorisasi owner/admin, isolasi klien/workspace, penolakan draf/terhapus/tanpa token, empty state, header keamanan |
+| `DataExportTest` | isi CSV klien/proyek/invoice, isolasi workspace, proteksi formula injection, progres proyek, otorisasi owner/admin, redirect tamu, audit |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
 | `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
 | `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
@@ -292,6 +293,9 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
 - Portal klien memakai `clients.portal_token`; aktifkan lewat halaman klien atau panggil
   `$client->ensurePortalToken()`. `rotatePortalToken()` mengganti token sehingga tautan lama mati.
   Portal hanya menampilkan invoice dengan `public_token`; invoice draf/terhapus tidak akan muncul.
+- Ekspor CSV tersedia di halaman pengaturan workspace atau langsung lewat route `exports.clients`,
+  `exports.projects`, dan `exports.invoices`. Gunakan `streamedContent()` pada test untuk membaca
+  isi file; `CsvExporter` sudah menangani BOM dan formula injection.
 - Pengingat jatuh tempo: `php artisan invoices:send-reminders --dry-run` untuk melihat kandidat,
   lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
   `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar

@@ -376,6 +376,21 @@ mengaktifkan portal; tombol "Perbarui tautan" merotasi token sehingga tautan lam
    merotasi token; keduanya menulis audit `client.portal_enabled`/`client.portal_rotated`.
    Anggota biasa tidak dapat membagikan portal.
 
+## 8e. Ekspor data CSV P1
+
+Owner/admin dapat mengunduh klien, proyek, dan invoice workspace aktif sebagai CSV.
+
+1. `DataExportController` melayani `GET /exports/clients`, `/exports/projects`, dan
+   `/exports/invoices` dengan `throttle:10,1`. Otorisasi memakai `WorkspacePolicy@update`, jadi
+   hanya owner/admin; anggota mendapat `403`.
+2. Query memakai global scope workspace, sehingga file hanya berisi data workspace aktif. Ekspor
+   invoice menyertakan draf dan invoice terbit yang belum dihapus; invoice soft-deleted tidak ikut.
+3. `CsvExporter` mengalirkan baris dengan `lazy()` agar data besar tidak dimuat sekaligus, menulis
+   BOM UTF-8 untuk Excel, dan memberi awalan `'` pada sel yang dimulai `=`, `+`, `-`, `@`, tab,
+   atau carriage return agar tidak dieksekusi sebagai formula.
+4. Setiap ekspor menulis audit `data.exported` berisi `type` dan `count`. Kartu "Ekspor data" di
+   halaman pengaturan workspace menyediakan ketiga unduhan.
+
 ## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
@@ -432,7 +447,8 @@ workspace dan tidak diberikan lewat UI.
 - 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
   belum seluruh aplikasi.
 - Modul penjualan, inventori, dan pengaturan produk (belum dimulai).
-- Ekspor laporan ke PDF/Excel, laporan terjadwal, pengingat invoice, dan impor/ekspor data.
+- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan impor data dari CSV (ekspor klien, proyek,
+  dan invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).

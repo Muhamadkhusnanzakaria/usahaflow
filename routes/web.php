@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
@@ -129,6 +130,16 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 
     Route::get('/settings', [WorkspaceSettingsController::class, 'show'])->name('settings.show');
     Route::patch('/settings', [WorkspaceSettingsController::class, 'update'])->name('settings.update');
+
+    Route::get('exports/clients', [DataExportController::class, 'clients'])
+        ->middleware('throttle:10,1')
+        ->name('exports.clients');
+    Route::get('exports/projects', [DataExportController::class, 'projects'])
+        ->middleware('throttle:10,1')
+        ->name('exports.projects');
+    Route::get('exports/invoices', [DataExportController::class, 'invoices'])
+        ->middleware('throttle:10,1')
+        ->name('exports.invoices');
 
     Route::post('/settings/invitations', [WorkspaceInvitationController::class, 'store'])
         ->name('settings.invitations.store');
