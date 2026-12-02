@@ -357,6 +357,25 @@ disembunyikan dari serialisasi model.
    `invoice.reminder_sent`. Jendela tetap dan penjaga hari yang sama membuat command idempoten;
    invoice lunas, draf, terhapus, atau tanpa email dilewati.
 
+## 8d. Portal klien P1
+
+Portal klien adalah tautan opt-in per klien (`clients.portal_token`, 64 karakter, unik) yang
+menampilkan seluruh invoice terbit milik klien tersebut. Token baru dibuat saat owner/admin
+mengaktifkan portal; tombol "Perbarui tautan" merotasi token sehingga tautan lama berhenti bekerja.
+
+1. `PublicClientPortalController` melayani `GET /portal/{token}` tanpa login. Pencarian klien
+   melewati `WorkspaceScope` tetapi tetap memakai soft delete; token tak dikenal menghasilkan `404`.
+2. Query invoice dibatasi `workspace_id` dan `client_id` milik klien tersebut, hanya status
+   non-draf, dan hanya invoice yang memiliki `public_token`. Invoice terhapus, draf, klien lain,
+   dan workspace lain tidak pernah ikut terbaca.
+3. Respons memakai `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, dan
+   `X-Robots-Tag: noindex`, dengan route `throttle:60,1`.
+4. Halaman klien menampilkan kartu "Portal klien" untuk owner/admin: aktifkan, salin, buka, dan
+   perbarui tautan. Detail invoice juga menautkan ke portal bila sudah aktif.
+5. Aksi `POST clients/{client}/portal` idempoten dan `POST clients/{client}/portal/rotate`
+   merotasi token; keduanya menulis audit `client.portal_enabled`/`client.portal_rotated`.
+   Anggota biasa tidak dapat membagikan portal.
+
 ## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
@@ -368,9 +387,10 @@ disembunyikan dari serialisasi model.
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
 Pemilik dapat mengubah peran admin/anggota dan mengeluarkan anggota lewat halaman Pengaturan; admin
-dapat mengundang anggota tetapi tidak dapat mengubah peran atau mengeluarkan anggota. Transfer
-kepemilikan belum tersedia lewat UI. Selain peran workspace, flag `users.is_platform_admin`
-memberi akses ke panel platform lintas workspace dan tidak diberikan lewat UI.
+dapat mengundang anggota tetapi tidak dapat mengubah peran atau mengeluarkan anggota. Membagikan
+portal klien mengikuti aturan invoice: hanya owner/admin. Transfer kepemilikan belum tersedia lewat
+UI. Selain peran workspace, flag `users.is_platform_admin` memberi akses ke panel platform lintas
+workspace dan tidak diberikan lewat UI.
 
 ## 10. Frontend dan design system
 

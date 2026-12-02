@@ -5,6 +5,34 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — portal klien (2 Desember 2026)
+
+Klien kini dapat membuka satu tautan portal rahasia untuk melihat seluruh invoice yang sudah
+diterbitkan untuknya tanpa akun. Portal bersifat opt-in: tautan baru dibuat saat owner/admin
+mengaktifkannya, dan dapat diperbarui kapan saja agar tautan lama berhenti bekerja.
+
+### Added
+
+- Kolom `clients.portal_token` (64 karakter, unik, nullable) yang hanya dibuat saat portal
+  diaktifkan; klien lama tetap privat sampai dibagikan.
+- Halaman publik `GET /portal/{token}` yang menampilkan ringkasan dan daftar invoice klien
+  (nomor, status, tanggal, total, sisa tagihan) beserta tautan ke invoice publik.
+- Aksi `POST clients/{client}/portal` untuk mengaktifkan portal (idempoten) dan
+  `POST clients/{client}/portal/rotate` untuk mengganti token sehingga tautan lama tidak berlaku.
+- Kartu "Portal klien" pada detail klien: tautan, tombol salin, buka portal, aktifkan, dan
+  perbarui tautan.
+- Tautan "Portal klien" pada kartu "Bagikan ke klien" di detail invoice bila portal sudah aktif.
+- Audit `client.portal_enabled` dan `client.portal_rotated`.
+- `ClientPortalTest` (14 test) untuk pembuatan/rotasi token, otorisasi owner/admin, isolasi klien
+  dan workspace, penolakan draf/invoice terhapus/tanpa token, empty state, dan header keamanan.
+
+### Security
+
+- Portal hanya membaca invoice dengan `public_token` pada workspace dan klien yang sama; draf,
+  invoice terhapus, invoice tanpa token, klien lain, dan workspace lain tidak pernah muncul.
+- Token portal tidak fillable dan disembunyikan dari array/JSON model; respons memakai
+  `no-store`, `no-referrer`, dan `noindex` dengan `throttle:60,1`.
+
 ### P1 — pengingat jatuh tempo otomatis (1 Desember 2026)
 
 Invoice yang sudah diterbitkan dan belum lunas kini diingatkan otomatis lewat email pada jendela

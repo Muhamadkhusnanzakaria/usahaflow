@@ -39,4 +39,13 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Sharing a client's invoice history exposes financial data, so it follows
+     * the same owner/admin rule as invoices.
+     */
+    public function canShareClientPortal(): bool
+    {
+        return $this !== self::Member;
+    }
 }

@@ -108,6 +108,12 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
 9. **Tautan invoice publik** adalah pengecualian terkontrol: hanya `PublicInvoiceController` yang
    melewati `WorkspaceScope`, mencari berdasarkan `public_token` unik, tetap memakai soft delete,
    dan tidak pernah menerima `workspace_id` dari request. Semua jalur lain tetap memakai scope.
+10. **Portal klien** memakai pengecualian yang sama: `PublicClientPortalController` mencari
+    `clients.portal_token` tanpa scope workspace, lalu membatasi setiap invoice pada `workspace_id`
+    dan `client_id` klien tersebut, hanya status non-draf dan hanya invoice yang punya
+    `public_token`. Draf, invoice terhapus, klien lain, dan workspace lain tidak pernah tampil.
+    Token portal tidak fillable, disembunyikan dari serialisasi, dan dapat dirotasi untuk mencabut
+    tautan lama.
 
 Aturan untuk modul berikutnya:
 
@@ -149,6 +155,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
 | Membagikan tautan publik dan mengirim invoice lewat email | Ya | Ya | Tidak |
+| Mengaktifkan dan memperbarui tautan portal klien | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 | Mengajukan perubahan paket dan mengelola langganan | Ya | Ya | Tidak |
 | Mengundang anggota dan membatalkan undangan | Ya | Ya | Tidak |

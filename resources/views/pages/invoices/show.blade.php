@@ -325,6 +325,12 @@
                                     <x-button :href="$invoice->publicPdfUrl()" variant="ghost" size="sm" icon="receipt">
                                         PDF publik
                                     </x-button>
+
+                                    @if ($invoice->client?->portalUrl())
+                                        <x-button :href="$invoice->client->portalUrl()" target="_blank" rel="noopener" variant="ghost" size="sm" icon="external-link" iconPosition="right">
+                                            Portal klien
+                                        </x-button>
+                                    @endif
                                 </div>
                             </div>
                         @endif

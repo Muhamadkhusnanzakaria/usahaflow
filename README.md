@@ -4,7 +4,7 @@ Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun
 modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial) dan slice P1 (tautan publik, email invoice, pengingat jatuh
-> tempo) selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
+> tempo, portal klien) selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
@@ -12,8 +12,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > data nyata), dan Fase 7 (audit & hardening produksi) sudah berjalan dan diuji. P0 menambahkan
 > paket Gratis/Pro, langganan manual, entitlement, pengaturan workspace, undangan anggota, dan
 > halaman legal. P1 menambahkan tautan invoice publik bertoken, pengiriman invoice ke klien
-> lewat email, dan pengingat jatuh tempo otomatis. Payment gateway belum ada; aktivasi paket
-> berbayar masih manual oleh admin
+> lewat email, pengingat jatuh tempo otomatis, dan portal klien untuk riwayat invoice. Payment
+> gateway belum ada; aktivasi paket berbayar masih manual oleh admin
 > platform. Modul penjualan, inventori, dan pengaturan produk **belum** dibangun. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -121,7 +121,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P1: **267 test, 1.254 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P1: **281 test, 1.311 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -140,7 +140,8 @@ langganan, entitlement, panel platform, pengaturan workspace, undangan, dan hala
 menambahkan `InvoiceSharingTest` untuk pembuatan token, akses publik, isolasi token, penolakan
 draf/soft delete, PDF publik, pengiriman email, dan otorisasi pengiriman, serta
 `InvoiceReminderTest` untuk jendela pengingat, idempotensi harian, dan pengulangan saat lewat
-tempo.
+tempo, dan `ClientPortalTest` untuk aktivasi/rotasi token portal, isolasi klien/workspace, serta
+penolakan draf/invoice terhapus.
 
 ## Struktur singkat
 
@@ -175,6 +176,7 @@ app/
   Http/Controllers/TaskController.php
   Http/Controllers/InvoiceController.php
   Http/Controllers/PublicInvoiceController.php  # tautan invoice publik bertoken
+  Http/Controllers/PublicClientPortalController.php  # portal riwayat invoice klien
   Http/Controllers/InvoicePaymentController.php
   Http/Controllers/DashboardController.php  # metrik live workspace
   Http/Controllers/ReportController.php     # laporan per periode
@@ -205,17 +207,19 @@ resources/
     auth/                              # login, register, lupa/reset, verifikasi
     emails/                            # template email undangan, invoice, dan pengingat
     components/                        # button, card, badge, input, alert, layout, period-filter
-    pages/                             # dashboard, klien, proyek, tugas, invoice, laporan,
-                                       # billing, settings, invitations, platform,
+    pages/                             # dashboard, klien, portal, proyek, tugas, invoice,
+                                       # laporan, billing, settings, invitations, platform,
                                        # legal, design system, privacy
     pdf/invoice.blade.php              # template dompdf mandiri
-routes/web.php                         # rute auth, workspace, billing, settings, platform, laporan
+routes/web.php                         # rute auth, workspace, billing, settings, platform,
+                                       # laporan, invoice publik, dan portal klien
 routes/console.php                     # jadwal subscriptions:sync + invoices:send-reminders
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 267 test termasuk billing, undangan, invoice publik,
-                                       # email/pengingat invoice, isolasi tenant, PDF, dan regresi
+tests/Feature/                         # 281 test termasuk billing, undangan, invoice publik,
+                                       # portal klien, email/pengingat invoice, isolasi tenant,
+                                       # PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
 
@@ -286,6 +290,8 @@ Sudah ada:
   sebagai fallback bila snapshot klien tidak punya email.
 - Pengingat jatuh tempo otomatis lewat command harian: H-3, hari jatuh tempo, dan setiap 7 hari
   saat lewat tempo; idempoten per hari dan tercatat di audit.
+- Portal klien opt-in: satu tautan rahasia menampilkan riwayat invoice klien tanpa login, dapat
+  diaktifkan/diperbarui oleh owner/admin, dan hanya memuat invoice terbit milik klien tersebut.
 
 Belum ada:
 

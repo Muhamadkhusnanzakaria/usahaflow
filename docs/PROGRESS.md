@@ -14,7 +14,7 @@ Terakhir diperbarui: **1 Desember 2026**
 | 6 | Dashboard & laporan (metrik aktual, filter periode, tren, piutang, jatuh tempo) | **Selesai** |
 | 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Selesai** |
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
-| P1 | Link invoice publik bertoken dan pengiriman invoice ke klien lewat email | **Berjalan** |
+| P1 | Link invoice publik, pengiriman email, pengingat jatuh tempo, dan portal klien | **Berjalan** |
 
 ## Checklist Fase 1
 
@@ -245,11 +245,11 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 267 test / 1.254 assertion lulus setelah P1 | Selesai |
+| Suite lengkap | 281 test / 1.311 assertion lulus setelah P1 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
 
-## Checklist P1 — link publik dan email invoice
+## Checklist P1 — link publik, email invoice, dan portal klien
 
 P1 pertama berfokus pada kebutuhan klien: melihat dan menerima invoice tanpa akun. Pengiriman email
 tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
@@ -273,6 +273,13 @@ tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
 | Konfigurasi pengingat | `config/invoices.php` dengan env `INVOICE_REMINDERS_ENABLED`, `INVOICE_REMINDER_DAYS_BEFORE`, `INVOICE_REMINDER_OVERDUE_INTERVAL_DAYS` | Selesai |
 | Audit pengingat | Entri `invoice.reminder_sent` berisi penerima dan jenis pengingat | Selesai |
 | Pengujian pengingat | `InvoiceReminderTest` (11 test, 33 assertion) | Selesai |
+| Token portal klien | Kolom `clients.portal_token` unik 64 karakter, dibuat saat portal diaktifkan dan dapat dirotasi | Selesai |
+| Halaman portal | `GET /portal/{token}` menampilkan ringkasan dan daftar invoice klien tanpa login | Selesai |
+| Isolasi portal | Hanya invoice dengan `public_token` pada workspace dan klien yang sama; draf, invoice terhapus, klien lain, dan workspace lain dikecualikan | Selesai |
+| UI portal | Kartu "Portal klien" di detail klien dengan tautan, salin, buka, aktifkan, dan perbarui tautan | Selesai |
+| Otorisasi portal | Hanya pemilik/admin yang dapat mengaktifkan atau merotasi portal | Selesai |
+| Audit portal | Entri `client.portal_enabled` dan `client.portal_rotated` | Selesai |
+| Pengujian portal | `ClientPortalTest` (14 test, 57 assertion) | Selesai |
 | SMTP nyata | Belum diuji; email invoice dan pengingat baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
 ## Verifikasi terakhir
@@ -281,7 +288,7 @@ Dijalankan pada 1 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 267 test, 267 passed, 1.254 assertions, ±62 detik
+→ 281 test, 281 passed, 1.311 assertions, ±63 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -299,7 +306,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 - Payment gateway otomatis, proration, dan penagihan berulang otomatis (P0 masih manual).
 - Trial Pro otomatis: `BILLING_TRIAL_DAYS` default `0` sampai durasi masa coba disetujui.
 - Modul penjualan, inventori, dan pengaturan produk.
-- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan pengingat invoice otomatis.
+- Ekspor laporan ke PDF/Excel dan laporan terjadwal.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
@@ -359,6 +366,10 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
     pengingat sebelum jatuh tempo untuk siklus itu terlewat; pengingat lewat tempo berikutnya
     baru dikirim pada kelipatan interval. Jalankan `php artisan schedule:work` atau cron
     `schedule:run` di produksi dan pantau log command.
+25. **Tautan portal klien juga kredensial.** Satu token 64 karakter membuka riwayat invoice satu
+    klien. Jangan mencatat token di log, tiket dukungan, atau analitik; gunakan tombol "Perbarui
+    tautan" untuk mencabut tautan lama. Portal belum dikirim otomatis lewat email, jadi bagikan
+    tautannya secara manual dari halaman klien.
 
 ## Langkah berikutnya
 
@@ -367,7 +378,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    `DEPLOYMENT.md`.
 3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-4. Lanjut P1: pengingat jatuh tempo otomatis, portal klien, impor/ekspor, 2FA, dan monitoring.
+4. Lanjut P1: impor/ekspor, 2FA (butuh persetujuan dependensi), dan monitoring.
 5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang

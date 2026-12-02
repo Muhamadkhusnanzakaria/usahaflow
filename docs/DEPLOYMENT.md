@@ -110,8 +110,8 @@ INVOICE_REMINDER_OVERDUE_INTERVAL_DAYS=7
 php artisan migrate --force
 ```
 
-- Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi dan P1 dua migrasi, sehingga total
-  19 migrasi dan 25 tabel.
+- Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi dan P1 tiga migrasi, sehingga total
+  20 migrasi dan 25 tabel.
 - Migrasi P0 membuat tabel billing/invitations, men-seed paket Gratis/Pro, dan mem-backfill
   langganan untuk workspace lama. Periksa jumlah langganan setelah migrasi.
 - Jangan memakai `migrate:fresh` di produksi.
@@ -324,6 +324,8 @@ tersebut valid.
 - [ ] Alur manual diverifikasi: ajukan paket → invoice platform → tandai lunas → paket aktif.
 - [ ] Tautan invoice publik dibuka tanpa login, PDF publik terunduh, dan draf/token salah
       mengembalikan `404`.
+- [ ] Portal klien menampilkan hanya invoice klien tersebut; draf, invoice terhapus, dan klien lain
+      tidak muncul; tautan lama mati setelah "Perbarui tautan".
 - [ ] Kirim invoice ke email nyata berhasil dan muncul di `audit_logs` sebagai `invoice.sent`.
 - [ ] `invoices:send-reminders --dry-run` menampilkan kandidat yang benar; pengingat nyata terkirim
       pada H-3/hari-H dan tidak terkirim dua kali pada hari yang sama.

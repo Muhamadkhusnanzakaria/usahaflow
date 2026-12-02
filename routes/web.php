@@ -16,6 +16,7 @@ use App\Http\Controllers\Platform\PlatformInvoiceController;
 use App\Http\Controllers\Platform\SubscriptionRequestController as PlatformSubscriptionRequestController;
 use App\Http\Controllers\Platform\WorkspaceController as PlatformWorkspaceController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\PublicClientPortalController;
 use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
@@ -37,6 +38,8 @@ Route::middleware('throttle:60,1')->group(function () {
         ->name('invoices.public.show');
     Route::get('/invoice/{token}/pdf', [PublicInvoiceController::class, 'pdf'])
         ->name('invoices.public.pdf');
+    Route::get('/portal/{token}', [PublicClientPortalController::class, 'show'])
+        ->name('portal.public.show');
 });
 
 Route::middleware('guest')->group(function () {
@@ -89,6 +92,10 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
         ->name('clients.archive');
     Route::post('clients/{client}/restore', [ClientController::class, 'restore'])
         ->name('clients.restore');
+    Route::post('clients/{client}/portal', [ClientController::class, 'enablePortal'])
+        ->name('clients.portal.enable');
+    Route::post('clients/{client}/portal/rotate', [ClientController::class, 'rotatePortal'])
+        ->name('clients.portal.rotate');
 
     Route::resource('projects', ProjectController::class);
 

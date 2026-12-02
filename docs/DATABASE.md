@@ -30,14 +30,14 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **25 tabel dan 19 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **25 tabel dan 20 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
 `platform_invoices`, `subscription_requests`, `workspace_invitations`) plus kolom
 `workspaces.billing_email` dan `users.is_platform_admin`. Fase 6 dan audit Fase 7 tidak menambahkan
 tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada. P1
-menambahkan kolom `invoices.public_token`, `invoices.last_reminder_at`, dan
+menambahkan kolom `clients.portal_token`, `invoices.public_token`, `invoices.last_reminder_at`, dan
 `invoices.reminder_count` tanpa tabel baru.
 
 ### Tabel bawaan Laravel
@@ -111,6 +111,7 @@ data (kolom baru di-drop per kolom, bukan per baris; telah diverifikasi pada dat
 | `city` | varchar(80), nullable | |
 | `country` | varchar(80), nullable | |
 | `notes` | text, nullable | catatan bebas tentang klien |
+| `portal_token` | varchar(64), nullable, unique | token tautan portal klien; `null` sampai portal diaktifkan |
 | `status` | varchar(20), default `active` | `active` atau `archived` (enum `ClientStatus`) |
 | `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
 | `created_at`, `updated_at` | timestamp | UTC |
@@ -119,6 +120,7 @@ data (kolom baru di-drop per kolom, bukan per baris; telah diverifikasi pada dat
 Indeks:
 
 - `unique (workspace_id, email)` — email yang sama boleh dipakai di workspace berbeda.
+- `unique (portal_token)` — token portal klien tidak boleh berulang dan tidak dapat ditebak.
 - `index (workspace_id, name)` — mempercepat daftar klien per workspace.
 - `index (workspace_id, status)` — mempercepat tab aktif/arsip.
 - `index (workspace_id, client_type)` — mempercepat filter tipe.
@@ -132,6 +134,8 @@ Catatan perilaku:
   klien historis tetap tampil di halaman proyek.
 - Unique email per workspace tetap berlaku untuk klien arsip dan soft-deleted karena berada di
   level database; ini keputusan sadar untuk mencegah duplikasi pada riwayat transaksi masa depan.
+- **Portal klien** bersifat opt-in. `portal_token` dibuat saat owner/admin mengaktifkan portal,
+  dapat dirotasi untuk mencabut tautan lama, dan tidak di-backfill untuk klien lama.
 
 ### Tabel domain Fase 4
 
@@ -439,6 +443,7 @@ kursi terpakai bersama anggota aktif.
 | `2026_12_01_000002_create_workspace_invitations_table` | `workspaces.billing_email` + `workspace_invitations` |
 | `2026_12_01_182630_add_public_token_to_invoices_table` | `invoices.public_token` unik untuk tautan klien; backfill invoice non-draf |
 | `2026_12_01_184527_add_reminder_fields_to_invoices_table` | `invoices.last_reminder_at` + `reminder_count` untuk pengingat jatuh tempo |
+| `2026_12_02_092328_add_portal_token_to_clients_table` | `clients.portal_token` unik untuk portal riwayat invoice klien |
 
 ## 3. Konvensi skema
 

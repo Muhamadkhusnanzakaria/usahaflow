@@ -151,5 +151,75 @@
                 </x-card>
             </div>
         </div>
+
+        @can('sharePortal', $client)
+            <x-card
+                title="Portal klien"
+                description="Satu tautan rahasia untuk melihat seluruh invoice klien ini tanpa login."
+            >
+                @if ($client->portal_token)
+                    <div class="space-y-4" x-data="{ copied: false, link: @js($client->portalUrl()) }">
+                        <div>
+                            <label for="client-portal-link" class="block text-xs font-semibold text-ink-soft">Tautan portal</label>
+
+                            <div class="mt-1.5 flex items-center gap-2">
+                                <input
+                                    id="client-portal-link"
+                                    type="text"
+                                    readonly
+                                    value="{{ $client->portalUrl() }}"
+                                    class="h-9 w-full min-w-0 rounded-xl border border-line bg-surface-muted px-3 text-xs text-ink-soft"
+                                >
+
+                                <button
+                                    type="button"
+                                    class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink transition hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    @click="navigator.clipboard.writeText(link).then(() => { copied = true; setTimeout(() => copied = false, 2000) }).catch(() => {})"
+                                >
+                                    <x-icon name="copy" class="size-3.5" />
+                                    <span x-text="copied ? 'Tersalin' : 'Salin'">Salin</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            <x-button :href="$client->portalUrl()" target="_blank" rel="noopener" variant="secondary" size="sm" icon="external-link" iconPosition="right">
+                                Buka portal
+                            </x-button>
+
+                            <form
+                                method="POST"
+                                action="{{ route('clients.portal.rotate', $client) }}"
+                                onsubmit="return confirm(@js('Perbarui tautan portal? Tautan lama tidak akan bisa dibuka lagi.'))"
+                            >
+                                @csrf
+
+                                <x-button type="submit" variant="ghost" size="sm" icon="refresh">
+                                    Perbarui tautan
+                                </x-button>
+                            </form>
+                        </div>
+
+                        <p class="text-[0.6875rem] leading-relaxed text-muted">
+                            Portal hanya menampilkan invoice yang sudah diterbitkan. Draf dan invoice terhapus tidak pernah muncul.
+                        </p>
+                    </div>
+                @else
+                    <div class="rounded-xl border border-dashed border-line bg-surface-muted/40 px-4 py-5 text-center">
+                        <p class="text-xs leading-relaxed text-muted">
+                            Portal belum aktif. Aktifkan untuk membuat tautan rahasia yang bisa dibagikan ke klien.
+                        </p>
+
+                        <form method="POST" action="{{ route('clients.portal.enable', $client) }}" class="mt-3">
+                            @csrf
+
+                            <x-button type="submit" size="sm" icon="globe">
+                                Aktifkan portal klien
+                            </x-button>
+                        </form>
+                    </div>
+                @endif
+            </x-card>
+        @endcan
     </div>
 </x-layouts.app>

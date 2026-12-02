@@ -11,12 +11,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 #[Fillable(['client_type', 'name', 'company_name', 'email', 'phone', 'address', 'city', 'country', 'notes', 'created_by'])]
 class Client extends Model
 {
     /** @use HasFactory<ClientFactory> */
     use HasFactory, SoftDeletes;
+
+    /**
+     * The portal token must never leak through array or JSON output.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['portal_token'];
 
     /**
      * Every query is constrained to the active workspace. When no workspace
@@ -57,5 +65,43 @@ class Client extends Model
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
+    }
+
+    /**
+     * @return HasMany<Invoice, $this>
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /**
+     * Enabling the portal is idempotent: the first share creates the token and
+     * later calls keep it so already-sent links stay valid.
+     */
+    public function ensurePortalToken(): string
+    {
+        if ($this->portal_token === null) {
+            $this->forceFill(['portal_token' => Str::random(64)])->save();
+        }
+
+        return $this->portal_token;
+    }
+
+    /**
+     * Replace the token so a leaked or outdated portal link stops working.
+     */
+    public function rotatePortalToken(): string
+    {
+        $this->forceFill(['portal_token' => Str::random(64)])->save();
+
+        return $this->portal_token;
+    }
+
+    public function portalUrl(): ?string
+    {
+        return $this->portal_token === null
+            ? null
+            : route('portal.public.show', ['token' => $this->portal_token]);
     }
 }

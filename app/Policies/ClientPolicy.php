@@ -46,6 +46,16 @@ class ClientPolicy
         return $this->canAccess($user, $client);
     }
 
+    /**
+     * A portal link exposes the client's invoice history, so only owner and
+     * admin may create or rotate it.
+     */
+    public function sharePortal(User $user, Client $client): bool
+    {
+        return $this->canAccess($user, $client)
+            && $this->context->role()?->canShareClientPortal() === true;
+    }
+
     private function canAccess(User $user, Client $client): bool
     {
         $workspace = $this->context->current();

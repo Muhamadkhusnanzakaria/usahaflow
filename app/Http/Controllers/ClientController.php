@@ -8,6 +8,7 @@ use App\Http\Requests\StoreClientRequest;
 use App\Http\Requests\UpdateClientRequest;
 use App\Models\Client;
 use App\Models\Workspace;
+use App\Support\AuditTrail;
 use App\Support\WorkspaceContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -143,6 +144,45 @@ class ClientController extends Controller
         return redirect()
             ->route('clients.index')
             ->with('status', 'Klien '.$client->name.' berhasil dipulihkan.');
+    }
+
+    /**
+     * Enable the client portal. The first call creates the token; later calls
+     * are idempotent so an already-shared link keeps working.
+     */
+    public function enablePortal(Client $client): RedirectResponse
+    {
+        Gate::authorize('sharePortal', $client);
+
+        $alreadyEnabled = $client->portal_token !== null;
+
+        $client->ensurePortalToken();
+
+        if (! $alreadyEnabled) {
+            AuditTrail::record('client.portal_enabled', $client);
+        }
+
+        return redirect()
+            ->route('clients.show', $client)
+            ->with('status', $alreadyEnabled
+                ? 'Portal klien sudah aktif.'
+                : 'Portal klien berhasil diaktifkan.');
+    }
+
+    /**
+     * Rotate the portal token so an old or leaked link stops working.
+     */
+    public function rotatePortal(Client $client): RedirectResponse
+    {
+        Gate::authorize('sharePortal', $client);
+
+        $client->rotatePortalToken();
+
+        AuditTrail::record('client.portal_rotated', $client);
+
+        return redirect()
+            ->route('clients.show', $client)
+            ->with('status', 'Tautan portal klien berhasil diperbarui. Tautan lama tidak berlaku lagi.');
     }
 
     /**
