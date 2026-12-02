@@ -83,6 +83,9 @@ BILLING_TRIAL_DAYS=0
 INVOICE_REMINDERS_ENABLED=true
 INVOICE_REMINDER_DAYS_BEFORE=3
 INVOICE_REMINDER_OVERDUE_INTERVAL_DAYS=7
+
+MONITORING_HEARTBEAT_MAX_AGE_MINUTES=90
+MONITORING_QUEUE_BACKLOG_THRESHOLD=1000
 ```
 
 - `MAIL_*` wajib diisi dengan penyedia SMTP nyata. Tanpa itu undangan anggota dan email verifikasi
@@ -94,6 +97,9 @@ INVOICE_REMINDER_OVERDUE_INTERVAL_DAYS=7
 - `INVOICE_REMINDER_DAYS_BEFORE` mengatur jarak pengingat sebelum jatuh tempo, sedangkan
   `INVOICE_REMINDER_OVERDUE_INTERVAL_DAYS` mengatur interval pengingat saat lewat tempo. Set
   `INVOICE_REMINDERS_ENABLED=false` untuk mematikan pengingat tanpa mengubah kode.
+- `MONITORING_HEARTBEAT_MAX_AGE_MINUTES` adalah batas umur heartbeat scheduler; naikkan bila
+  interval scheduler lebih longgar dari lima menit. `MONITORING_QUEUE_BACKLOG_THRESHOLD` adalah
+  jumlah job `database` yang dianggap backlog berlebih.
 
 - `APP_DEBUG=false` mencegah stack trace dan query bocor ke pengguna.
 - `APP_FORCE_HTTPS=true` memaksa URL dan redirect memakai HTTPS. Hanya aktifkan bila TLS
@@ -239,6 +245,8 @@ Verifikasi scheduler:
 
 ```bash
 php artisan schedule:list
+php artisan app:heartbeat
+php artisan app:health-check
 php artisan subscriptions:sync
 php artisan invoices:send-reminders --dry-run
 ```
@@ -248,9 +256,16 @@ php artisan invoices:send-reminders --dry-run
 - Log aplikasi: `storage/logs/laravel-YYYY-MM-DD.log` (kanal `daily`, retensi
   `LOG_DAILY_DAYS`).
 - Log worker dan web server sebaiknya dikirim ke agregator log (mis. Loki, CloudWatch).
-- Health check tersedia di `GET /up` (status 200 bila aplikasi hidup).
-- Pantau setidaknya: error rate, latensi, ruang disk `storage`, koneksi database, dan
-  kegagalan queue.
+- Health check tersedia di `GET /up` (status 200 bila aplikasi hidup) dan `GET /health`
+  (200/503 berdasarkan database, cache, dan penyimpanan; body minimal).
+- Jalankan `php artisan app:health-check --json` dari cron/monitor eksternal setiap beberapa menit.
+  Command ini juga memeriksa backlog antrean dan heartbeat scheduler, lalu keluar non-zero bila ada
+  pemeriksaan gagal. Kirim alert dari exit code tersebut.
+- Heartbeat scheduler ditulis oleh `app:heartbeat` setiap lima menit; pastikan
+  `php artisan schedule:work` atau cron `schedule:run` benar-benar berjalan. Sesuaikan
+  `MONITORING_HEARTBEAT_MAX_AGE_MINUTES` bila interval scheduler berbeda.
+- Pantau setidaknya: error rate, latensi, ruang disk `storage`, koneksi database, backlog antrean,
+  heartbeat scheduler, dan kegagalan queue.
 - Jangan mengaktifkan `APP_DEBUG=true` di produksi, termasuk saat investigasi insiden.
   Gunakan log dan staging.
 
@@ -317,6 +332,11 @@ tersebut valid.
 - [ ] Backup harian berjalan serta restore sudah diuji.
 - [ ] Log produksi terisi dan tidak ada `APP_DEBUG` bocor.
 - [ ] Health check `/up` mengembalikan 200.
+- [ ] `/health` mengembalikan 200 dengan body minimal dan `app:health-check --json` lulus.
+- [ ] Heartbeat scheduler segar setelah scheduler berjalan minimal lima menit; mematikan scheduler
+      membuat `app:health-check` gagal pada pemeriksaan scheduler.
+- [ ] Cron/monitor eksternal memanggil `app:health-check --json` dan mengirim alert saat exit
+      code non-zero.
 - [ ] Email transaksional (verifikasi/reset/undangan/invoice) teruji dengan penyedia SMTP nyata.
 - [ ] `subscriptions:sync` terdaftar di scheduler dan berjalan pada staging.
 - [ ] Akun platform admin dibuat dan panel platform hanya dapat diakses akun tersebut.

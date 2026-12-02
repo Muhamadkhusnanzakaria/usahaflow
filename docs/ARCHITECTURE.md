@@ -411,6 +411,25 @@ Owner/admin dapat menambahkan klien secara massal lewat unggahan CSV.
 5. Batas teknis: 2 MB dan 1.000 baris per file. Tidak ada mode lewati baris atau penggabungan
    otomatis.
 
+## 8g. Monitoring dan health check P1
+
+Monitoring dipisah menjadi dua lapisan agar probe publik tetap aman dan murah.
+
+1. `HealthCheck` menyediakan `critical()` (database, cache, penyimpanan) dan `extended()`
+   (backlog antrean, heartbeat scheduler). Pemeriksaan cache dan penyimpanan melakukan uji
+   tulis/baca/hapus nyata; database menjalankan `select 1`.
+2. `GET /health` hanya memakai pemeriksaan kritis, dibatasi `throttle:60,1`, dan mengembalikan
+   body minimal `{"status":"ok"}` (200) atau `{"status":"unavailable"}` (503) dengan
+   `Cache-Control: no-store`. Detail teknis tidak pernah dikirim ke publik.
+3. `app:health-check` menjalankan semua pemeriksaan, menampilkan tabel atau JSON (`--json`), dan
+   keluar `FAILURE` bila ada yang gagal. Command ini ditujukan untuk cron/monitor eksternal.
+4. `app:heartbeat` menulis timestamp ke cache dan dijadwalkan setiap lima menit. Pemeriksaan
+   scheduler gagal bila heartbeat tidak ada atau lebih tua dari
+   `MONITORING_HEARTBEAT_MAX_AGE_MINUTES` (default 90).
+5. Backlog antrean hanya diperiksa saat `QUEUE_CONNECTION=database`; jumlah `jobs` di atas
+   `MONITORING_QUEUE_BACKLOG_THRESHOLD` (default 1.000) dianggap gagal. Jumlah `failed_jobs`
+   dilaporkan sebagai bagian detail.
+
 ## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |

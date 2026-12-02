@@ -14,7 +14,7 @@ Terakhir diperbarui: **1 Desember 2026**
 | 6 | Dashboard & laporan (metrik aktual, filter periode, tren, piutang, jatuh tempo) | **Selesai** |
 | 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Selesai** |
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
-| P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data | **Berjalan** |
+| P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Berjalan** |
 
 ## Checklist Fase 1
 
@@ -245,7 +245,7 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 300 test / 1.381 assertion lulus setelah P1 | Selesai |
+| Suite lengkap | 310 test / 1.399 assertion lulus setelah P1 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
 
@@ -291,6 +291,12 @@ tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
 | Otorisasi impor | Hanya pemilik/admin melalui `ClientPolicy@import`; anggota mendapat `403` | Selesai |
 | Audit impor | Entri `clients.imported` berisi jumlah klien | Selesai |
 | Pengujian impor | `ClientImportTest` (11 test, 38 assertion) | Selesai |
+| Health check | `GET /health` minimal 200/503 dan command `app:health-check` dengan opsi `--json` | Selesai |
+| Pemeriksaan kritis | Database, cache, dan penyimpanan diuji baca/tulis; kegagalan kritis membuat probe `503` | Selesai |
+| Pemeriksaan lanjutan | Backlog antrean dan heartbeat scheduler; tidak memengaruhi probe publik | Selesai |
+| Heartbeat scheduler | Command `app:heartbeat` dijadwalkan setiap lima menit; batas umur default 90 menit | Selesai |
+| Konfigurasi monitoring | `MONITORING_HEARTBEAT_MAX_AGE_MINUTES` dan `MONITORING_QUEUE_BACKLOG_THRESHOLD` | Selesai |
+| Pengujian monitoring | `HealthCheckTest` (10 test, 18 assertion) | Selesai |
 | SMTP nyata | Belum diuji; email invoice dan pengingat baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
 ## Verifikasi terakhir
@@ -299,7 +305,7 @@ Dijalankan pada 2 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 300 test, 300 passed, 1.381 assertions, ±60 detik
+→ 310 test, 310 passed, 1.399 assertions, ±60 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -389,6 +395,10 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
     tidak ada data yang ditulis. Tidak ada mode "lewati baris" atau penggabungan otomatis; pengguna
     harus memperbaiki file lalu mengunggah ulang. Email kosong diperbolehkan, tetapi email yang
     sudah ada di workspace (termasuk klien soft-deleted) ditolak.
+28. **Monitoring bukan pengganti observabilitas penuh.** `/health` hanya memeriksa database, cache,
+    dan penyimpanan; backlog antrean serta heartbeat scheduler hanya terlihat lewat
+    `app:health-check`. Jalankan command itu dari cron/monitor eksternal dan kirim alert bila gagal.
+    Heartbeat menandai scheduler hidup, bukan bahwa setiap command terjadwal berhasil.
 
 ## Langkah berikutnya
 
@@ -397,7 +407,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    `DEPLOYMENT.md`.
 3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-4. Lanjut P1: impor proyek/invoice, 2FA (butuh persetujuan dependensi), dan monitoring.
+4. Lanjut P1: impor proyek/invoice dan 2FA (butuh persetujuan dependensi).
 5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang

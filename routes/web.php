@@ -9,6 +9,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
@@ -33,6 +34,10 @@ Route::view('/kebijakan-pengembalian', 'pages.refund')->name('refund');
 
 Route::get('/undangan/{token}', [InvitationAcceptanceController::class, 'show'])
     ->name('invitations.show');
+
+Route::get('/health', HealthController::class)
+    ->middleware('throttle:60,1')
+    ->name('health');
 
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/invoice/{token}', [PublicInvoiceController::class, 'show'])

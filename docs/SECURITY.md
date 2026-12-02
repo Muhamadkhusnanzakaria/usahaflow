@@ -122,6 +122,10 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     validasi yang sama dengan form klien, dan menolak seluruh file bila ada satu baris tidak valid.
     Email unik per workspace diperiksa termasuk terhadap klien soft-deleted; duplikat di dalam file
     ditolak. File dibatasi 2 MB/1.000 baris dan tidak ada penulisan parsial.
+13. **Probe `/health` publik** hanya mengevaluasi pemeriksaan kritis dan mengembalikan body minimal
+    tanpa detail database, cache, storage, atau antrean. Endpoint dibatasi `throttle:60,1` dan
+    `Cache-Control: no-store`. Pemeriksaan lanjutan hanya tersedia lewat command
+    `app:health-check` yang dijalankan operator.
 
 Aturan untuk modul berikutnya:
 

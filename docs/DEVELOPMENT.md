@@ -172,6 +172,7 @@ Cakupan Fase 2–6:
 | `ClientPortalTest` | aktivasi/rotasi token, otorisasi owner/admin, isolasi klien/workspace, penolakan draf/terhapus/tanpa token, empty state, header keamanan |
 | `DataExportTest` | isi CSV klien/proyek/invoice, isolasi workspace, proteksi formula injection, progres proyek, otorisasi owner/admin, redirect tamu, audit |
 | `ClientImportTest` | impor valid, header Indonesia/titik koma, all-or-nothing, duplikat email, batas paket, otorisasi, template, CSV kosong, header wajib |
+| `HealthCheckTest` | probe publik 200/503, body minimal, kegagalan kritis, heartbeat segar/basi/tidak ada, backlog antrean, output JSON, daftar pemeriksaan |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
 | `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
 | `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
@@ -304,6 +305,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
   `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar
   tanggal deterministik.
+- Monitoring: `php artisan app:heartbeat` menulis heartbeat, lalu `php artisan app:health-check`
+  menampilkan semua pemeriksaan (`--json` untuk konsumsi mesin). Heartbeat dijadwalkan setiap lima
+  menit; pada test, tulis heartbeat manual lewat `Cache::forever()` atau jalankan command heartbeat.
+  `/health` hanya memeriksa database, cache, dan penyimpanan, jadi tidak gagal saat scheduler mati.
 - Prosedur produksi lengkap ada di [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 11. Struktur kerja dan Git

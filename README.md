@@ -4,7 +4,7 @@ Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun
 modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial) dan slice P1 (tautan publik, email invoice, pengingat jatuh
-> tempo, portal klien, ekspor/impor data) selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
+> tempo, portal klien, ekspor/impor data, monitoring) selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
@@ -64,6 +64,7 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Syarat & ketentuan | `http://127.0.0.1:8000/syarat-ketentuan` | Publik |
 | Kebijakan pengembalian | `http://127.0.0.1:8000/kebijakan-pengembalian` | Publik |
 | Health check | `http://127.0.0.1:8000/up` | Publik |
+| Probe kesehatan | `http://127.0.0.1:8000/health` | Publik |
 
 Dashboard, laporan, klien, proyek, dan invoice hanya menampilkan data dari workspace aktif. Tidak
 ada data bisnis contoh yang dibuat otomatis.
@@ -121,7 +122,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P1: **300 test, 1.381 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P1: **310 test, 1.399 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -143,7 +144,8 @@ draf/soft delete, PDF publik, pengiriman email, dan otorisasi pengiriman, serta
 tempo, dan `ClientPortalTest` untuk aktivasi/rotasi token portal, isolasi klien/workspace, serta
 penolakan draf/invoice terhapus, dan `DataExportTest` untuk isi CSV, isolasi workspace, proteksi
 formula injection, serta otorisasi ekspor, dan `ClientImportTest` untuk impor klien
-all-or-nothing, header Indonesia, duplikat email, dan batas paket.
+all-or-nothing, header Indonesia, duplikat email, dan batas paket, serta `HealthCheckTest` untuk
+probe publik, kegagalan kritis, heartbeat, backlog antrean, dan output JSON.
 
 ## Struktur singkat
 
@@ -160,7 +162,7 @@ app/
   Actions/RecordInvoicePaymentAction.php
   Actions/DeleteInvoicePaymentAction.php
   Console/Commands/                    # platform:make-admin, subscriptions:sync,
-                                       # invoices:send-reminders
+                                       # invoices:send-reminders, app:health-check, app:heartbeat
   Enums/                               # WorkspaceRole, ClientType, ClientStatus,
                                        # ProjectStatus, TaskStatus, TaskPriority,
                                        # InvoiceStatus, PaymentMethod,
@@ -202,8 +204,9 @@ app/
                                        # InvoiceTotals, AuditTrail, SystemStatus,
                                        # WorkspaceContext, ReportPeriod, WorkspaceMetrics,
                                        # WorkspaceEntitlements, PlatformInvoiceNumberGenerator,
-                                       # InvoiceReminderSchedule, CsvExporter
+                                       # InvoiceReminderSchedule, CsvExporter, HealthCheck
 config/invoices.php                    # jendela pengingat jatuh tempo
+config/monitoring.php                  # heartbeat scheduler dan ambang backlog antrean
 resources/
   css/app.css                          # token desain + Tailwind 4
   js/app.js                            # Alpine + store tema/UI
@@ -221,9 +224,9 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 300 test termasuk billing, undangan, invoice publik,
-                                       # portal klien, ekspor/impor CSV, email/pengingat invoice,
-                                       # isolasi tenant, PDF, dan regresi
+tests/Feature/                         # 310 test termasuk billing, undangan, invoice publik,
+                                       # portal klien, ekspor/impor CSV, monitoring,
+                                       # email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
 
@@ -300,6 +303,9 @@ Sudah ada:
   proteksi formula injection, dan audit `data.exported`.
 - Impor klien dari CSV oleh owner/admin: header Inggris/Indonesia, delimiter koma/titik koma,
   validasi per baris, batas paket, dan insert transaksional tanpa data parsial.
+- Monitoring: probe publik `/health` (200/503, body minimal) dan command `app:health-check`
+  (`--json`) untuk database, cache, penyimpanan, backlog antrean, serta heartbeat scheduler
+  yang ditulis `app:heartbeat` setiap lima menit.
 
 Belum ada:
 

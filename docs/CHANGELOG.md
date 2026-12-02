@@ -5,6 +5,32 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — monitoring dan health check (2 Desember 2026)
+
+Monitoring runtime kini tersedia untuk operator dan probe publik. Probe `/health` hanya memeriksa
+dependensi kritis dan mengembalikan body minimal, sedangkan command `app:health-check` melaporkan
+pemeriksaan lengkap termasuk antrean dan heartbeat scheduler.
+
+### Added
+
+- `App\Support\HealthCheck` dengan pemeriksaan kritis (database, cache, penyimpanan) dan
+  pemeriksaan lanjutan (backlog antrean, heartbeat scheduler).
+- Command `app:health-check` (opsi `--json`) yang keluar dengan kode `FAILURE` bila ada
+  pemeriksaan gagal.
+- Command `app:heartbeat` yang menulis timestamp ke cache dan dijadwalkan setiap lima menit.
+- Endpoint publik `GET /health` dengan `throttle:60,1`, body minimal `{"status":"ok"}` (200) atau
+  `{"status":"unavailable"}` (503), dan `Cache-Control: no-store`.
+- Konfigurasi `config/monitoring.php`: `MONITORING_HEARTBEAT_MAX_AGE_MINUTES` (default 90) dan
+  `MONITORING_QUEUE_BACKLOG_THRESHOLD` (default 1.000).
+- `HealthCheckTest` (10 test) untuk probe publik, kegagalan kritis, heartbeat segar/basi/tidak ada,
+  backlog antrean, output JSON, dan daftar pemeriksaan.
+
+### Security
+
+- `/health` tidak pernah mengembalikan detail database, cache, storage, atau antrean; hanya status.
+- Pemeriksaan lanjutan tidak memengaruhi probe publik, sehingga scheduler yang berhenti tidak
+  membuat load balancer menganggap aplikasi mati.
+
 ### P1 — impor klien dari CSV (2 Desember 2026)
 
 Owner dan admin dapat mengimpor klien dari file CSV. Seluruh baris divalidasi sebelum satu pun
