@@ -18,8 +18,8 @@
             'items' => [
                 ['label' => 'Penjualan', 'icon' => 'box', 'badge' => 'Segera'],
                 ['route' => 'invoices.index', 'label' => 'Invoice', 'icon' => 'receipt', 'active' => request()->routeIs('invoices.*') || request()->routeIs('payments.*')],
+                ['route' => 'products.index', 'label' => 'Produk & stok', 'icon' => 'box', 'active' => request()->routeIs('products.*')],
                 ['route' => 'reports.index', 'label' => 'Laporan', 'icon' => 'chart', 'active' => request()->routeIs('reports.*')],
-                ['label' => 'Inventori', 'icon' => 'layers', 'badge' => 'Segera'],
             ],
         ],
         [

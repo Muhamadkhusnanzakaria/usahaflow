@@ -5,6 +5,37 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P2 — fondasi produk & stok (3 Desember 2026)
+
+Slice pertama P2 menambahkan master data produk dan jasa beserta ledger stok. Penjualan, pengurangan
+stok otomatis dari penjualan, dan tautan penjualan ke invoice belum termasuk pada slice ini.
+
+### Added
+
+- Migrasi `products` dengan `workspace_id`, SKU unik per workspace, tipe produk/jasa, satuan,
+  harga jual, harga modal, `track_stock`, `stock_quantity`, status aktif, dan soft delete.
+- Migrasi `stock_movements` sebagai ledger append-only dengan kuantitas bertanda,
+  `stock_before`/`stock_after`, catatan, referensi polimorfik, dan `created_by`.
+- Enum `App\Enums\ProductType` dan `App\Enums\StockMovementType`.
+- Model `Product` dan `StockMovement` dengan scope workspace, relasi, cast decimal, dan helper stok.
+- `App\Actions\RecordStockMovementAction` yang mengunci baris produk, menghitung delta dengan
+  `Money` skala 3, menulis ledger, dan menolak stok negatif.
+- `ProductPolicy` dengan aturan semua anggota dapat mengelola produk dan mencatat stok, sedangkan
+  hapus hanya pemilik/admin.
+- `ProductController` dengan CRUD, pencarian, filter tipe/status, detail berisi riwayat stok, dan
+  endpoint `POST products/{product}/stock` (`throttle:30,1`).
+- Halaman produk: daftar, form tambah/edit, dan detail dengan formulir pergerakan stok.
+- Item sidebar "Produk & stok" menggantikan penanda "Inventori" yang sebelumnya terkunci.
+- Audit `product.created`, `product.updated`, `product.stock_recorded`, dan `product.deleted`.
+
+### Security
+
+- Produk dan pergerakan stok memakai scope workspace; akses lintas workspace menghasilkan `404`.
+- Stok tidak boleh negatif; jasa tidak memiliki stok; produk berstok tidak dapat dihapus atau
+  diubah menjadi jasa sebelum stoknya 0.
+- Hapus produk hanya untuk pemilik/admin; anggota tetap dapat menambah, mengubah, dan mencatat stok.
+- Setiap mutasi stok berjalan dalam transaksi dan menulis entri audit.
+
 ### P1 — impor invoice dari CSV (3 Desember 2026)
 
 Owner dan admin dapat membuat banyak invoice draf dari file CSV. Setiap baris menjadi satu invoice

@@ -75,4 +75,13 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Products are master data, but removing them is owner/admin only like
+     * projects and clients.
+     */
+    public function canDeleteProducts(): bool
+    {
+        return $this !== self::Member;
+    }
 }

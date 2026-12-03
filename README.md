@@ -3,8 +3,9 @@
 Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
 modular monolith Laravel dengan isolasi data per workspace.
 
-> **Status: P0 (fondasi komersial) dan slice P1 (tautan publik, email invoice, pengingat jatuh
-> tempo, portal klien, ekspor/impor data, monitoring) selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
+> **Status: P0 (fondasi komersial), slice P1 (tautan publik, email invoice, pengingat jatuh
+> tempo, portal klien, ekspor/impor data, monitoring), dan slice pertama P2 (produk & stok) selesai
+> serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
@@ -13,8 +14,9 @@ modular monolith Laravel dengan isolasi data per workspace.
 > paket Gratis/Pro, langganan manual, entitlement, pengaturan workspace, undangan anggota, dan
 > halaman legal. P1 menambahkan tautan invoice publik bertoken, pengiriman invoice ke klien
 > lewat email, pengingat jatuh tempo otomatis, portal klien untuk riwayat invoice, serta ekspor dan
-> impor data CSV. Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin
-> platform. Modul penjualan, inventori, dan pengaturan produk **belum** dibangun. Aplikasi
+> impor data CSV. P2 slice pertama menambahkan master data produk/jasa dan ledger stok. Payment
+> gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Modul penjualan dan
+> pengurangan stok otomatis dari penjualan **belum** dibangun. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -122,7 +124,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P1: **335 test, 1.505 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P2 slice 1: **370 test, 1.668 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -148,7 +150,11 @@ all-or-nothing, header Indonesia, duplikat email, dan batas paket, serta `Health
 probe publik, kegagalan kritis, heartbeat, backlog antrean, dan output JSON, dan
 `ProjectImportTest` untuk impor proyek, resolusi klien, validasi tanggal, serta batas paket, dan
 `InvoiceImportTest` untuk impor invoice draf, resolusi klien, validasi uang/tanggal, kuota bulanan,
-serta jaminan tanpa penerbitan/pembayaran/token publik.
+serta jaminan tanpa penerbitan/pembayaran/token publik. P2 slice pertama menambahkan
+`ProductManagementTest` untuk CRUD produk/jasa, SKU unik, aturan stok/hapus, peran, dan render
+halaman, `StockMovementTest` untuk stok masuk/keluar/koreksi, stok negatif, jasa, audit, dan ledger,
+`ProductIsolationTest` untuk isolasi lintas workspace, serta `Policies/ProductPolicyTest` untuk
+matriks peran produk.
 
 ## Struktur singkat
 
@@ -167,6 +173,7 @@ app/
   Actions/ImportInvoicesAction.php     # impor invoice draf CSV all-or-nothing
   Actions/RecordInvoicePaymentAction.php
   Actions/DeleteInvoicePaymentAction.php
+  Actions/RecordStockMovementAction.php # mutasi stok terkunci + ledger + audit
   Console/Commands/                    # platform:make-admin, subscriptions:sync,
                                        # invoices:send-reminders, app:health-check, app:heartbeat
   Enums/                               # WorkspaceRole, ClientType, ClientStatus,
@@ -174,7 +181,7 @@ app/
                                        # InvoiceStatus, PaymentMethod,
                                        # BillingCycle, SubscriptionStatus,
                                        # PlatformInvoiceStatus, SubscriptionRequestStatus,
-                                       # InvoiceReminderKind
+                                       # InvoiceReminderKind, ProductType, StockMovementType
   Http/Controllers/Auth/               # registrasi, login, verifikasi, reset sandi
   Http/Controllers/BillingController.php
   Http/Controllers/WorkspaceSettingsController.php
@@ -185,6 +192,7 @@ app/
   Http/Controllers/ClientController.php
   Http/Controllers/ProjectController.php
   Http/Controllers/TaskController.php
+  Http/Controllers/ProductController.php  # produk/jasa + pergerakan stok
   Http/Controllers/InvoiceController.php
   Http/Controllers/PublicInvoiceController.php  # tautan invoice publik bertoken
   Http/Controllers/PublicClientPortalController.php  # portal riwayat invoice klien
@@ -196,16 +204,18 @@ app/
   Http/Middleware/SecurityHeaders.php    # header keamanan + HSTS
   Http/Middleware/EnsurePlatformAdmin.php
   Http/Requests/                       # validasi registrasi, login, klien, proyek,
-                                       # tugas, invoice, pembayaran, billing, undangan
+                                       # tugas, invoice, pembayaran, billing, undangan,
+                                       # produk, dan pergerakan stok
   Mail/WorkspaceInvitationMail.php
   Mail/InvoiceMail.php                 # kirim invoice + tautan publik ke klien
   Mail/InvoiceReminderMail.php         # pengingat jatuh tempo
-  Models/                              # User, Workspace, Client, Project, Task,
-                                       # Invoice, InvoiceItem, Payment, InvoiceSequence,
-                                       # AuditLog, Plan, WorkspaceSubscription,
+  Models/                              # User, Workspace, Client, Project, Task, Product,
+                                       # StockMovement, Invoice, InvoiceItem, Payment,
+                                       # InvoiceSequence, AuditLog, Plan, WorkspaceSubscription,
                                        # PlatformInvoice, SubscriptionRequest,
                                        # WorkspaceInvitation, scope workspace
-  Policies/                            # Workspace, Client, Project, Task, Invoice, Payment
+  Policies/                            # Workspace, Client, Project, Task, Product, Invoice,
+                                       # Payment
   Support/                             # Money, Formatter, InvoiceNumberGenerator,
                                        # InvoiceTotals, AuditTrail, SystemStatus,
                                        # WorkspaceContext, ReportPeriod, WorkspaceMetrics,
@@ -222,17 +232,17 @@ resources/
     emails/                            # template email undangan, invoice, dan pengingat
     components/                        # button, card, badge, input, alert, layout, period-filter
     pages/                             # dashboard, klien, portal, proyek, tugas, invoice,
-                                       # laporan, billing, settings, invitations, platform,
-                                       # legal, design system, privacy
+                                       # produk, laporan, billing, settings, invitations,
+                                       # platform, legal, design system, privacy
     pdf/invoice.blade.php              # template dompdf mandiri
 routes/web.php                         # rute auth, workspace, billing, settings, platform,
-                                       # laporan, invoice publik, dan portal klien
+                                       # laporan, produk, invoice publik, dan portal klien
 routes/console.php                     # jadwal subscriptions:sync + invoices:send-reminders
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 335 test termasuk billing, undangan, invoice publik,
-                                       # portal klien, ekspor/impor CSV, monitoring,
+tests/Feature/                         # 370 test termasuk billing, undangan, invoice publik,
+                                       # portal klien, ekspor/impor CSV, produk/stok, monitoring,
                                        # email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
@@ -315,6 +325,9 @@ Sudah ada:
 - Impor invoice draf dari CSV oleh owner/admin: satu baris menjadi satu invoice dengan satu item,
   klien wajib sudah ada, kuota bulanan dicek, dan impor tidak pernah menerbitkan invoice, mencatat
   pembayaran, atau membuat token publik.
+- Produk & stok: master data produk/jasa dengan SKU unik per workspace, harga jual/modal, dan status
+  aktif. Ledger stok append-only mencatat stok masuk, keluar, dan koreksi dengan snapshot sebelum/
+  sesudah; stok tidak boleh negatif, jasa tidak memiliki stok, dan setiap mutasi diaudit.
 - Monitoring: probe publik `/health` (200/503, body minimal) dan command `app:health-check`
   (`--json`) untuk database, cache, penyimpanan, backlog antrean, serta heartbeat scheduler
   yang ditulis `app:heartbeat` setiap lima menit.
@@ -324,7 +337,7 @@ Belum ada:
 - Payment gateway otomatis, rekonsiliasi pembayaran, proration, dan penagihan berulang.
 - Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
 - Transfer kepemilikan workspace lewat UI.
-- Modul penjualan, inventori, dan pengaturan produk.
+- Modul penjualan dan pengurangan stok otomatis dari penjualan (produk & stok sudah tersedia).
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan komentar/lampiran
   (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

@@ -17,6 +17,7 @@ use App\Http\Controllers\Platform\DashboardController as PlatformDashboardContro
 use App\Http\Controllers\Platform\PlatformInvoiceController;
 use App\Http\Controllers\Platform\SubscriptionRequestController as PlatformSubscriptionRequestController;
 use App\Http\Controllers\Platform\WorkspaceController as PlatformWorkspaceController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PublicClientPortalController;
 use App\Http\Controllers\PublicInvoiceController;
@@ -130,6 +131,11 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::patch('tasks/{task}/status', [TaskController::class, 'updateStatus'])->name('tasks.status');
     Route::patch('tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
     Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
+
+    Route::resource('products', ProductController::class);
+    Route::post('products/{product}/stock', [ProductController::class, 'stock'])
+        ->middleware('throttle:30,1')
+        ->name('products.stock.store');
 
     Route::get('invoices/import', [InvoiceController::class, 'importForm'])
         ->name('invoices.import.create');

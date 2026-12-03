@@ -470,13 +470,35 @@ invoice, mencatat pembayaran, atau membuat token publik.
 5. Audit mencatat `invoices.imported` dengan jumlah invoice, ditambah `invoice.created` per invoice.
    Batas teknis: 2 MB dan 1.000 baris; tidak ada penulisan parsial.
 
+## 8j. Produk dan stok P2
+
+Slice pertama P2 menambahkan master data produk/jasa dan ledger stok. Penjualan belum ada.
+
+1. `products` menyimpan `workspace_id`, nama, SKU opsional unik per workspace, deskripsi, tipe
+   (`product`/`service`), satuan, harga jual, harga modal opsional, `track_stock`, `stock_quantity`
+   (decimal 15,3), status aktif, `created_by`, dan soft delete. Produk baru selalu berstok 0.
+2. `stock_movements` adalah ledger append-only: `type` (`in`/`out`/`adjustment`), kuantitas
+   bertanda, `stock_before`, `stock_after`, catatan, referensi polimorfik opsional, dan
+   `created_by`. Tabel ini tidak pernah di-update atau dihapus oleh aplikasi.
+3. `RecordStockMovementAction` membuka transaksi, mengunci baris produk (`lockForUpdate`),
+   menghitung delta dengan `Money` skala 3, menolak jasa, kuantitas nol, dan hasil negatif, lalu
+   menyimpan `stock_quantity` dan baris ledger. Audit `product.stock_recorded` mencatat tipe, delta,
+   dan stok akhir.
+4. `ProductController` melayani resource `products` dan `POST products/{product}/stock`
+   (`throttle:30,1`). Daftar mendukung pencarian nama/SKU serta filter tipe dan status; detail
+   menampilkan riwayat stok terbaru.
+5. Aturan hapus: produk hanya dapat dihapus saat stok 0. Produk berstok harus dinonaktifkan agar
+   riwayat tetap ada. Produk berstok juga tidak dapat diubah menjadi jasa sampai stoknya 0.
+6. Otorisasi memakai `ProductPolicy`: semua anggota dapat melihat, menambah, mengubah, dan mencatat
+   stok; hapus hanya owner/admin. Scope workspace membuat akses lintas workspace menjadi `404`.
+
 ## 9. Peran
 
-| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Tidak | Tidak |
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Tidak |
 
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
@@ -525,7 +547,8 @@ workspace dan tidak diberikan lewat UI.
 - Realtime/broadcasting.
 - 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
   belum seluruh aplikasi.
-- Modul penjualan, inventori, dan pengaturan produk (belum dimulai).
+- Modul penjualan (produk & stok sudah tersedia; transaksi penjualan dan pengurangan stok otomatis
+  belum).
 - Ekspor laporan ke PDF/Excel, laporan terjadwal (impor klien/proyek/invoice serta ekspor
   klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

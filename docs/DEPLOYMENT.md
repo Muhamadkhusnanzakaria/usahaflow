@@ -3,8 +3,9 @@
 Dokumen ini menjelaskan cara menyiapkan UsahaFlow di server produksi. Isinya adalah
 **prosedur yang sudah disiapkan**, bukan bukti bahwa aplikasi sudah diuji di server nyata.
 
-> **Status Fase 7:** audit MVP dan hardening produksi. Modul penjualan, inventori, dan
-> pengaturan workspace belum dibangun. Aplikasi **belum boleh disebut production ready**
+> **Status P2 slice 1:** audit MVP, hardening produksi, P1 (tautan publik, pengingat, portal, ekspor/
+> impor, monitoring), dan fondasi produk & stok sudah ada. Modul penjualan dan pengurangan stok
+> otomatis dari penjualan belum dibangun. Aplikasi **belum boleh disebut production ready**
 > sebelum seluruh item di bagian [Checklist go-live](#checklist-go-live) terpenuhi dan
 > diverifikasi di lingkungan staging/produksi.
 
@@ -354,6 +355,12 @@ tersebut valid.
       tidak ada proyek yang tertulis sebagian.
 - [ ] Impor invoice dari template menghasilkan draf tanpa `public_token`; file dengan satu baris
       salah ditolak seluruhnya dan kuota invoice bulanan tidak terlampaui.
+- [ ] Produk dibuat dengan stok 0; stok masuk/keluar/koreksi memperbarui jumlah dan menulis baris
+      ledger serta audit `product.stock_recorded`.
+- [ ] Stok tidak dapat menjadi negatif; jasa menolak pencatatan stok; produk berstok tidak dapat
+      dihapus atau diubah menjadi jasa sebelum stok 0.
+- [ ] Produk lintas workspace mengembalikan `404`; anggota dapat mencatat stok tetapi tidak dapat
+      menghapus produk.
 - [ ] Kirim invoice ke email nyata berhasil dan muncul di `audit_logs` sebagai `invoice.sent`.
 - [ ] `invoices:send-reminders --dry-run` menampilkan kandidat yang benar; pengingat nyata terkirim
       pada H-3/hari-H dan tidak terkirim dua kali pada hari yang sama.
@@ -376,4 +383,5 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
 - Email produksi bergantung pada penyedia SMTP yang harus dikonfigurasi dan diuji.
 - CSP masih mengizinkan inline script/style dan `unsafe-eval` demi kompatibilitas Alpine.js; ini
   bukan CSP ketat.
-- Modul penjualan, inventori, dan pengaturan produk belum ada.
+- Modul penjualan dan pengurangan stok otomatis dari penjualan belum ada; produk & stok sudah
+  tersedia.

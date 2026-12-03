@@ -420,6 +420,69 @@ diizinkan per workspace.
 Indeks: `(workspace_id, email)`, `(workspace_id, accepted_at)`. Undangan `pending` dihitung sebagai
 kursi terpakai bersama anggota aktif.
 
+### Tabel domain P2 (produk & stok)
+
+#### `products`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `name` | varchar(120) | nama produk atau jasa |
+| `sku` | varchar(64), nullable | opsional, unik per workspace |
+| `description` | text, nullable | spesifikasi/cakupan |
+| `type` | varchar(20), default `product` | `product` atau `service` (enum `ProductType`) |
+| `unit` | varchar(20), default `pcs` | satuan tampil |
+| `price` | decimal(15,2), default 0 | harga jual |
+| `cost_price` | decimal(15,2), nullable | harga modal opsional |
+| `track_stock` | boolean, default true | hanya berlaku untuk produk, bukan jasa |
+| `stock_quantity` | decimal(15,3), default 0 | saldo stok berjalan; hanya diubah lewat action stok |
+| `is_active` | boolean, default true | item nonaktif tidak dipakai untuk transaksi baru |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+| `deleted_at` | timestamp, nullable | soft delete, hanya saat stok 0 |
+
+Indeks dan constraint:
+
+- `unique (workspace_id, sku)` — SKU tidak boleh berulang dalam satu workspace; `NULL` boleh banyak.
+- `index (workspace_id, type, is_active)` dan `index (workspace_id, name)`.
+
+Catatan perilaku:
+
+- Produk baru selalu dibuat dengan `stock_quantity = 0`; stok awal dicatat lewat pergerakan
+  "Stok masuk".
+- `Product::tracksStock()` mengembalikan `false` untuk jasa meskipun flag `track_stock` benar.
+- Produk berstok tidak dapat dihapus atau diubah menjadi jasa sebelum stoknya 0; gunakan
+  `is_active = false` untuk menyimpan riwayat.
+
+#### `stock_movements`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `product_id` | bigint unsigned | FK `products.id`, cascade delete |
+| `type` | varchar(20) | `in`, `out`, atau `adjustment` (enum `StockMovementType`) |
+| `quantity` | decimal(15,3) | bertanda: positif menambah, negatif mengurangi |
+| `stock_before` | decimal(15,3) | saldo sebelum pergerakan |
+| `stock_after` | decimal(15,3) | saldo sesudah pergerakan |
+| `note` | text, nullable | alasan/keterangan |
+| `reference_type`, `reference_id` | varchar(255) + bigint unsigned, nullable | referensi polimorfik opsional (mis. penjualan) |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Indeks dan constraint:
+
+- `index (workspace_id, product_id, created_at)` untuk riwayat per produk.
+
+Catatan perilaku:
+
+- Tabel ini append-only; aplikasi tidak pernah meng-update atau menghapus barisnya.
+- `RecordStockMovementAction` mengunci baris produk, menghitung delta dengan `Money` skala 3,
+  menolak kuantitas nol, jasa, dan hasil negatif, lalu menyimpan `stock_quantity` serta baris ledger
+  dalam satu transaksi.
+- `stock_before`/`stock_after` menjadi bukti audit saldo pada saat pergerakan.
+
 ### Ringkasan migrasi
 
 | Migrasi | Isi |
@@ -444,6 +507,8 @@ kursi terpakai bersama anggota aktif.
 | `2026_12_01_182630_add_public_token_to_invoices_table` | `invoices.public_token` unik untuk tautan klien; backfill invoice non-draf |
 | `2026_12_01_184527_add_reminder_fields_to_invoices_table` | `invoices.last_reminder_at` + `reminder_count` untuk pengingat jatuh tempo |
 | `2026_12_02_092328_add_portal_token_to_clients_table` | `clients.portal_token` unik untuk portal riwayat invoice klien |
+| `2026_12_03_074726_create_products_table` | `products` + unique `(workspace_id, sku)`, indeks tipe/status dan nama |
+| `2026_12_03_074727_create_stock_movements_table` | `stock_movements` append-only + FK produk, snapshot stok, referensi polimorfik |
 
 ## 3. Konvensi skema
 
@@ -494,14 +559,12 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 
 | Tabel | Ringkasan |
 | --- | --- |
-| `products` | Produk/jasa, SKU, harga, stok |
 | `sales` / `sale_items` | Transaksi penjualan dan barisnya |
 | `expenses` | Pengeluaran dan kategori |
-| `stock_movements` | Mutasi stok masuk/keluar |
 | `payment_gateway_events` | (Usulan P2) event webhook pembayaran otomatis |
 
-Tabel-tabel tersebut adalah rencana, bukan skema aktif. `workspace_invitations` sudah dibuat pada
-P0 dan tidak lagi menjadi rencana.
+Tabel-tabel tersebut adalah rencana, bukan skema aktif. `products` dan `stock_movements` sudah
+dibuat pada slice pertama P2, dan `workspace_invitations` sudah dibuat pada P0.
 
 ## 5. Migrasi
 

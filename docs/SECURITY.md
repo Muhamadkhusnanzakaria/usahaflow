@@ -135,6 +135,11 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     `public_token`, sehingga file impor tidak dapat memicu pengiriman atau membuka tautan publik.
     Klien hanya dicocokkan di workspace aktif; kuota invoice bulanan dicek sebelum insert dan semua
     baris divalidasi lebih dulu tanpa penulisan parsial.
+16. **Produk dan stok** memakai scope workspace dan `ProductPolicy`. Semua anggota boleh melihat,
+    menambah, mengubah, dan mencatat stok; hapus produk hanya owner/admin. Mutasi stok hanya lewat
+    `RecordStockMovementAction` yang mengunci baris produk dalam transaksi. Stok tidak boleh negatif,
+    jasa tidak memiliki stok, dan produk berstok tidak dapat dihapus atau diubah menjadi jasa
+    sebelum stoknya 0. Endpoint stok dibatasi `throttle:30,1` dan setiap mutasi menulis audit.
 
 Aturan untuk modul berikutnya:
 
@@ -172,6 +177,8 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat/menambah/mengubah proyek | Ya | Ya | Ya |
 | Menghapus proyek (soft delete) | Ya | Ya | Tidak |
 | Melihat/menambah/mengubah/hapus tugas | Ya | Ya | Ya |
+| Melihat/menambah/mengubah produk dan mencatat stok | Ya | Ya | Ya |
+| Menghapus produk (soft delete, hanya saat stok 0) | Ya | Ya | Tidak |
 | Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
@@ -191,8 +198,9 @@ Peran aktif: `owner`, `admin`, `member`.
 `platform` menolak pengguna lain dengan `403`.
 
 - Hak akses diperiksa di server melalui policy; UI hanya menyembunyikan tombol.
-- Aksi destruktif tetap memerlukan konfirmasi di UI. Aksi keuangan (invoice dan pembayaran)
-  menulis entri `audit_logs`; aksi klien, proyek, dan tugas belum memiliki audit trail.
+- Aksi destruktif tetap memerlukan konfirmasi di UI. Aksi keuangan (invoice dan pembayaran) serta
+  aksi produk/stok menulis entri `audit_logs`; aksi klien, proyek, dan tugas belum memiliki audit
+  trail.
 - Owner terakhir tidak boleh dihapus atau diturunkan tanpa proses transfer kepemilikan. Alur
   transfer belum diimplementasikan pada Fase 2.
 - Audit trail bersifat append-only; jangan menambahkan update atau delete pada `audit_logs`.

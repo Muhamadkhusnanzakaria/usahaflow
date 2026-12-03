@@ -175,6 +175,10 @@ Cakupan Fase 2–6:
 | `HealthCheckTest` | probe publik 200/503, body minimal, kegagalan kritis, heartbeat segar/basi/tidak ada, backlog antrean, output JSON, daftar pemeriksaan |
 | `ProjectImportTest` | impor valid, header Indonesia/titik koma, klien lintas workspace, nama ambigu, tanggal tidak valid, tenggat terbalik, all-or-nothing, batas paket, otorisasi, template |
 | `InvoiceImportTest` | impor draf valid, header Indonesia/titik koma, klien lintas workspace, nama ambigu, uang negatif, jatuh tempo lewat/tidak valid, all-or-nothing, batas kuota bulanan, otorisasi, template, header wajib |
+| `ProductManagementTest` | CRUD produk, SKU unik per workspace, harga negatif, jasa tanpa stok, konversi produk berstok ke jasa, hapus hanya saat stok 0, peran anggota, render halaman, filter tipe |
+| `StockMovementTest` | stok masuk/keluar/koreksi, snapshot before/after, stok negatif, kuantitas nol/desimal berlebih, penolakan jasa, peran anggota, tipe tidak dikenal, audit, catatan kosong |
+| `ProductIsolationTest` | detail/edit/update/hapus/stok lintas workspace ditolak (`404`), daftar terisolasi, scope fail-closed |
+| `Policies/ProductPolicyTest` | matriks peran produk, stok, produk asing, dan konteks kosong |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
 | `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
 | `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
@@ -310,6 +314,12 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   `invoices.import.store`. Setiap baris menjadi satu invoice draf dengan satu item; impor tidak
   menerbitkan invoice atau mencatat pembayaran. Klien memakai `App\Support\ClientMatcher` dan
   tanggal memakai `App\Support\CsvDate`, sama seperti impor proyek.
+- Produk dan stok tersedia di `/products` (route `products.*`). Produk baru selalu berstok
+  `0.000`; catat stok awal lewat `POST products/{product}/stock` atau formulir di halaman detail.
+  Jangan memperbarui `products.stock_quantity` langsung — selalu pakai
+  `App\Actions\RecordStockMovementAction` agar ledger `stock_movements` dan audit tetap konsisten.
+  Jasa tidak memiliki stok, stok tidak boleh negatif, dan produk berstok tidak dapat dihapus atau
+  diubah menjadi jasa sebelum stok 0.
 - Pengingat jatuh tempo: `php artisan invoices:send-reminders --dry-run` untuk melihat kandidat,
   lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
   `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar
