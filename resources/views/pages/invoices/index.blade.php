@@ -15,11 +15,19 @@
                 </p>
             </div>
 
-            @can('create', \App\Models\Invoice::class)
-                <x-button :href="route('invoices.create')" icon="plus" class="shrink-0">
-                    Tambah invoice
-                </x-button>
-            @endcan
+            <div class="flex flex-wrap items-center gap-2">
+                @can('import', \App\Models\Invoice::class)
+                    <x-button :href="route('invoices.import.create')" variant="secondary" icon="archive" class="shrink-0">
+                        Impor
+                    </x-button>
+                @endcan
+
+                @can('create', \App\Models\Invoice::class)
+                    <x-button :href="route('invoices.create')" icon="plus" class="shrink-0">
+                        Tambah invoice
+                    </x-button>
+                @endcan
+            </div>
         </section>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

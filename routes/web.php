@@ -131,6 +131,14 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::patch('tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
     Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
 
+    Route::get('invoices/import', [InvoiceController::class, 'importForm'])
+        ->name('invoices.import.create');
+    Route::post('invoices/import', [InvoiceController::class, 'import'])
+        ->middleware('throttle:5,1')
+        ->name('invoices.import.store');
+    Route::get('invoices/import/template', [InvoiceController::class, 'importTemplate'])
+        ->name('invoices.import.template');
+
     Route::resource('invoices', InvoiceController::class);
     Route::post('invoices/{invoice}/issue', [InvoiceController::class, 'issue'])->name('invoices.issue');
     Route::post('invoices/{invoice}/send', [InvoiceController::class, 'send'])

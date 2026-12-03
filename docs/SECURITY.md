@@ -130,6 +130,11 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     dicocokkan di dalam workspace aktif (email lebih dulu, lalu nama yang unik); email klien dari
     workspace lain atau nama ambigu membatalkan seluruh file. Semua baris divalidasi sebelum
     transaksi insert dan tidak ada penulisan parsial.
+15. **Impor invoice CSV** dibatasi ke owner/admin melalui `InvoicePolicy@import` dan hanya membuat
+    invoice draf. Impor tidak menerbitkan invoice, tidak mencatat pembayaran, dan tidak membuat
+    `public_token`, sehingga file impor tidak dapat memicu pengiriman atau membuka tautan publik.
+    Klien hanya dicocokkan di workspace aktif; kuota invoice bulanan dicek sebelum insert dan semua
+    baris divalidasi lebih dulu tanpa penulisan parsial.
 
 Aturan untuk modul berikutnya:
 
@@ -175,6 +180,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Mengekspor data workspace ke CSV | Ya | Ya | Tidak |
 | Mengimpor klien dari CSV | Ya | Ya | Tidak |
 | Mengimpor proyek dari CSV | Ya | Ya | Tidak |
+| Mengimpor invoice draf dari CSV | Ya | Ya | Tidak |
 | Mencatat dan menghapus pembayaran | Ya | Ya | Tidak |
 | Mengajukan perubahan paket dan mengelola langganan | Ya | Ya | Tidak |
 | Mengundang anggota dan membatalkan undangan | Ya | Ya | Tidak |

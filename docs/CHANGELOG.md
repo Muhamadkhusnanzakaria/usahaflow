@@ -5,6 +5,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P1 — impor invoice dari CSV (3 Desember 2026)
+
+Owner dan admin dapat membuat banyak invoice draf dari file CSV. Setiap baris menjadi satu invoice
+dengan satu item, dan seluruh baris divalidasi sebelum data ditulis. Impor tidak pernah menerbitkan
+invoice, mencatat pembayaran, atau membuat token publik; invoice hasil impor tetap draf sampai
+diterbitkan manual.
+
+### Added
+
+- Halaman `GET /invoices/import` dengan formulir unggah, petunjuk format kolom, dan tautan template.
+- Endpoint `POST /invoices/import` (`throttle:5,1`) dan `GET /invoices/import/template`.
+- `App\Actions\ImportInvoicesAction` untuk parsing CSV, validasi per baris, resolusi klien,
+  cek kuota invoice bulanan, dan insert transaksional.
+- `App\Actions\CreateDraftInvoiceAction` dan `App\Support\InvoiceWriter` sebagai jalur pembuatan
+  draf bersama untuk form invoice dan impor, sehingga snapshot klien, item, dan total selalu sama.
+- `App\Support\ClientMatcher` dan `App\Support\CsvDate` sebagai helper bersama impor klien/proyek/
+  invoice untuk resolusi klien dan parsing tanggal.
+- Dukungan header Inggris/Indonesia, default jumlah `1` dan pajak `0`, serta jatuh tempo
+  `YYYY-MM-DD`/`DD/MM/YYYY` yang tidak boleh sebelum hari ini.
+- Audit `invoices.imported` berisi jumlah invoice, ditambah audit `invoice.created` per invoice.
+- `InvoiceImportTest` (14 test) untuk impor valid, header Indonesia/titik koma, klien lintas
+  workspace, nama ambigu, uang negatif, tanggal tidak valid/lewat, all-or-nothing, batas paket,
+  otorisasi, template, dan header wajib.
+
+### Security
+
+- Impor hanya untuk owner/admin melalui `InvoicePolicy@import`.
+- Klien hanya dicocokkan di dalam workspace aktif; email klien dari workspace lain ditolak.
+- Invoice hasil impor selalu draf tanpa `public_token`, sehingga tidak dapat dibagikan atau
+  dikirim sebelum diterbitkan.
+- File dibatasi 2 MB dan 1.000 baris, dan tidak ada penulisan parsial.
+
 ### P1 — impor proyek dari CSV (2 Desember 2026)
 
 Owner dan admin dapat mengimpor proyek dari file CSV. Sama seperti impor klien, seluruh baris

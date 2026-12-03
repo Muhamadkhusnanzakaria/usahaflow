@@ -174,6 +174,7 @@ Cakupan Fase 2–6:
 | `ClientImportTest` | impor valid, header Indonesia/titik koma, all-or-nothing, duplikat email, batas paket, otorisasi, template, CSV kosong, header wajib |
 | `HealthCheckTest` | probe publik 200/503, body minimal, kegagalan kritis, heartbeat segar/basi/tidak ada, backlog antrean, output JSON, daftar pemeriksaan |
 | `ProjectImportTest` | impor valid, header Indonesia/titik koma, klien lintas workspace, nama ambigu, tanggal tidak valid, tenggat terbalik, all-or-nothing, batas paket, otorisasi, template |
+| `InvoiceImportTest` | impor draf valid, header Indonesia/titik koma, klien lintas workspace, nama ambigu, uang negatif, jatuh tempo lewat/tidak valid, all-or-nothing, batas kuota bulanan, otorisasi, template, header wajib |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
 | `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
 | `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
@@ -305,6 +306,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
 - Impor proyek tersedia di `/projects/import` atau route `projects.import.create`/`projects.import.store`.
   Klien dicocokkan lewat email atau nama yang unik di workspace aktif; impor tidak membuat klien
   baru. Pembaca CSV bersama ada di `App\Support\CsvImport`.
+- Impor invoice tersedia di `/invoices/import` atau route `invoices.import.create`/
+  `invoices.import.store`. Setiap baris menjadi satu invoice draf dengan satu item; impor tidak
+  menerbitkan invoice atau mencatat pembayaran. Klien memakai `App\Support\ClientMatcher` dan
+  tanggal memakai `App\Support\CsvDate`, sama seperti impor proyek.
 - Pengingat jatuh tempo: `php artisan invoices:send-reminders --dry-run` untuk melihat kandidat,
   lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
   `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar

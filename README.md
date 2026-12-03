@@ -122,7 +122,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P1: **321 test, 1.437 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P1: **335 test, 1.505 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -146,7 +146,9 @@ penolakan draf/invoice terhapus, dan `DataExportTest` untuk isi CSV, isolasi wor
 formula injection, serta otorisasi ekspor, dan `ClientImportTest` untuk impor klien
 all-or-nothing, header Indonesia, duplikat email, dan batas paket, serta `HealthCheckTest` untuk
 probe publik, kegagalan kritis, heartbeat, backlog antrean, dan output JSON, dan
-`ProjectImportTest` untuk impor proyek, resolusi klien, validasi tanggal, serta batas paket.
+`ProjectImportTest` untuk impor proyek, resolusi klien, validasi tanggal, serta batas paket, dan
+`InvoiceImportTest` untuk impor invoice draf, resolusi klien, validasi uang/tanggal, kuota bulanan,
+serta jaminan tanpa penerbitan/pembayaran/token publik.
 
 ## Struktur singkat
 
@@ -159,8 +161,10 @@ app/
   Actions/MarkPlatformInvoicePaid.php
   Actions/ApproveSubscriptionRequest.php / RejectSubscriptionRequest.php
   Actions/IssueInvoiceAction.php       # terbitkan draf + audit
+  Actions/CreateDraftInvoiceAction.php # buat draf dari form maupun impor
   Actions/ImportClientsAction.php      # impor klien CSV all-or-nothing
   Actions/ImportProjectsAction.php     # impor proyek CSV all-or-nothing
+  Actions/ImportInvoicesAction.php     # impor invoice draf CSV all-or-nothing
   Actions/RecordInvoicePaymentAction.php
   Actions/DeleteInvoicePaymentAction.php
   Console/Commands/                    # platform:make-admin, subscriptions:sync,
@@ -207,7 +211,7 @@ app/
                                        # WorkspaceContext, ReportPeriod, WorkspaceMetrics,
                                        # WorkspaceEntitlements, PlatformInvoiceNumberGenerator,
                                        # InvoiceReminderSchedule, CsvExporter, CsvImport,
-                                       # HealthCheck
+                                       # ClientMatcher, CsvDate, InvoiceWriter, HealthCheck
 config/invoices.php                    # jendela pengingat jatuh tempo
 config/monitoring.php                  # heartbeat scheduler dan ambang backlog antrean
 resources/
@@ -227,7 +231,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 321 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 335 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, monitoring,
                                        # email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -308,6 +312,9 @@ Sudah ada:
   validasi per baris, batas paket, dan insert transaksional tanpa data parsial.
 - Impor proyek dari CSV oleh owner/admin: klien dihubungkan lewat email atau nama unik, status dan
   tanggal fleksibel, validasi all-or-nothing, batas paket, dan audit `projects.imported`.
+- Impor invoice draf dari CSV oleh owner/admin: satu baris menjadi satu invoice dengan satu item,
+  klien wajib sudah ada, kuota bulanan dicek, dan impor tidak pernah menerbitkan invoice, mencatat
+  pembayaran, atau membuat token publik.
 - Monitoring: probe publik `/health` (200/503, body minimal) dan command `app:health-check`
   (`--json`) untuk database, cache, penyimpanan, backlog antrean, serta heartbeat scheduler
   yang ditulis `app:heartbeat` setiap lima menit.
@@ -318,9 +325,9 @@ Belum ada:
 - Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
 - Transfer kepemilikan workspace lewat UI.
 - Modul penjualan, inventori, dan pengaturan produk.
+- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan komentar/lampiran
+  (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan impor invoice dari CSV
-  (impor klien/proyek serta ekspor klien/proyek/invoice sudah tersedia).
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
 - Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.

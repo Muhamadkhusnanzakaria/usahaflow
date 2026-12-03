@@ -29,6 +29,15 @@ class InvoicePolicy
         return $this->canManage($user);
     }
 
+    /**
+     * Bulk imports create many draft invoices in one action; owner/admin only.
+     */
+    public function import(User $user): bool
+    {
+        return $this->hasActiveMembership($user)
+            && $this->context->role()?->canImportInvoices() === true;
+    }
+
     public function update(User $user, Invoice $invoice): bool
     {
         return $this->canAccess($user, $invoice)

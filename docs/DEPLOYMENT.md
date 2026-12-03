@@ -352,6 +352,8 @@ tersebut valid.
       tidak meninggalkan data parsial.
 - [ ] Impor proyek dari template berhasil; klien dari workspace lain atau nama ambigu ditolak dan
       tidak ada proyek yang tertulis sebagian.
+- [ ] Impor invoice dari template menghasilkan draf tanpa `public_token`; file dengan satu baris
+      salah ditolak seluruhnya dan kuota invoice bulanan tidak terlampaui.
 - [ ] Kirim invoice ke email nyata berhasil dan muncul di `audit_logs` sebagai `invoice.sent`.
 - [ ] `invoices:send-reminders --dry-run` menampilkan kandidat yang benar; pengingat nyata terkirim
       pada H-3/hari-H dan tidak terkirim dua kali pada hari yang sama.

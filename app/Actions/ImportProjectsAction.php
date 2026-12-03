@@ -4,12 +4,12 @@ namespace App\Actions;
 
 use App\Enums\ProjectStatus;
 use App\Models\Client;
-use App\Models\Scopes\WorkspaceScope;
 use App\Models\Workspace;
 use App\Support\AuditTrail;
+use App\Support\ClientMatcher;
+use App\Support\CsvDate;
 use App\Support\CsvImport;
 use App\Support\WorkspaceEntitlements;
-use DateTimeImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -127,14 +127,14 @@ final class ImportProjectsAction
                 $rowFailed = true;
             }
 
-            $startDate = $this->parseDate($row['values']['start_date'] ?? null);
+            $startDate = CsvDate::parse($row['values']['start_date'] ?? null);
 
             if ($startDate === false) {
                 $errors[] = 'Baris '.$row['line'].': tanggal mulai harus berformat YYYY-MM-DD atau DD/MM/YYYY.';
                 $rowFailed = true;
             }
 
-            $deadline = $this->parseDate($row['values']['deadline'] ?? null);
+            $deadline = CsvDate::parse($row['values']['deadline'] ?? null);
 
             if ($deadline === false) {
                 $errors[] = 'Baris '.$row['line'].': tenggat harus berformat YYYY-MM-DD atau DD/MM/YYYY.';
@@ -146,7 +146,11 @@ final class ImportProjectsAction
                 $rowFailed = true;
             }
 
-            $client = $this->resolveClient($workspace, $data);
+            $client = ClientMatcher::resolve(
+                $workspace,
+                $data['client_email'] ?? null,
+                $data['client_name'] ?? null,
+            );
 
             if ($client === false) {
                 $errors[] = 'Baris '.$row['line'].': klien tidak ditemukan atau ambigu di workspace ini.';
@@ -174,43 +178,6 @@ final class ImportProjectsAction
         return $validated;
     }
 
-    /**
-     * Resolve an optional client by email, then by an exact, unambiguous name.
-     * Returns null when no client column was supplied and false when a lookup
-     * was attempted but did not match exactly one client.
-     *
-     * @param  array<string, string|null>  $data
-     */
-    private function resolveClient(Workspace $workspace, array $data): Client|false|null
-    {
-        $email = isset($data['client_email']) && $data['client_email'] !== null
-            ? mb_strtolower($data['client_email'])
-            : null;
-
-        if ($email !== null) {
-            return Client::query()
-                ->withoutGlobalScope(WorkspaceScope::class)
-                ->where('workspace_id', $workspace->getKey())
-                ->where('email', $email)
-                ->first() ?? false;
-        }
-
-        $name = $data['client_name'] ?? null;
-
-        if ($name === null) {
-            return null;
-        }
-
-        $matches = Client::query()
-            ->withoutGlobalScope(WorkspaceScope::class)
-            ->where('workspace_id', $workspace->getKey())
-            ->where('name', $name)
-            ->limit(2)
-            ->get();
-
-        return $matches->count() === 1 ? $matches->first() : false;
-    }
-
     private function parseStatus(?string $value): ProjectStatus|false
     {
         if ($value === null || trim($value) === '') {
@@ -227,34 +194,5 @@ final class ImportProjectsAction
             'dibatalkan', 'cancelled', 'canceled' => ProjectStatus::Cancelled,
             default => false,
         };
-    }
-
-    private function parseDate(?string $value): string|false|null
-    {
-        if ($value === null || trim($value) === '') {
-            return null;
-        }
-
-        $value = trim($value);
-
-        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y'] as $format) {
-            $date = DateTimeImmutable::createFromFormat('!'.$format, $value);
-
-            if ($date === false) {
-                continue;
-            }
-
-            $errors = DateTimeImmutable::getLastErrors();
-
-            if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
-                continue;
-            }
-
-            if ($date->format($format) === $value) {
-                return $date->format('Y-m-d');
-            }
-        }
-
-        return false;
     }
 }

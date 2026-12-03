@@ -245,7 +245,7 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 321 test / 1.437 assertion lulus setelah P1 | Selesai |
+| Suite lengkap | 335 test / 1.505 assertion lulus setelah P1 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
 
@@ -302,15 +302,22 @@ tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
 | Otorisasi impor proyek | Hanya pemilik/admin melalui `ProjectPolicy@import`; anggota mendapat `403` | Selesai |
 | Audit impor proyek | Entri `projects.imported` berisi jumlah proyek | Selesai |
 | Pengujian impor proyek | `ProjectImportTest` (11 test, 38 assertion) | Selesai |
+| Impor invoice CSV | `GET/POST /invoices/import` + template; satu baris = satu invoice draf dengan satu item | Selesai |
+| Batas impor invoice | Maksimal 2 MB/1.000 baris; klien harus ada di workspace aktif; kuota invoice bulanan dicek sebelum insert | Selesai |
+| Otorisasi impor invoice | Hanya pemilik/admin melalui `InvoicePolicy@import`; anggota mendapat `403` | Selesai |
+| Keamanan impor invoice | Invoice hasil impor selalu draf, tanpa penerbitan, pembayaran, atau `public_token` | Selesai |
+| Audit impor invoice | Entri `invoices.imported` berisi jumlah invoice, ditambah `invoice.created` per baris | Selesai |
+| Pengujian impor invoice | `InvoiceImportTest` (14 test, 68 assertion) | Selesai |
+| Helper impor bersama | `ClientMatcher` dan `CsvDate` dipakai impor klien/proyek/invoice; `CreateDraftInvoiceAction` + `InvoiceWriter` dipakai form dan impor invoice | Selesai |
 | SMTP nyata | Belum diuji; email invoice dan pengingat baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
 ## Verifikasi terakhir
 
-Dijalankan pada 2 Desember 2026:
+Dijalankan pada 3 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 321 test, 321 passed, 1.437 assertions, ±60 detik
+→ 335 test, 335 passed, 1.505 assertions, ±130 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -330,7 +337,6 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 - Modul penjualan, inventori, dan pengaturan produk.
 - Ekspor laporan ke PDF/Excel dan laporan terjadwal.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
-- Impor invoice dari CSV; impor klien/proyek dan ekspor klien/proyek/invoice sudah tersedia.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - CI/CD, remote GitHub, dan environment staging/produksi otomatis.
@@ -408,6 +414,10 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
     harus unik di workspace; email klien dari workspace lain atau nama yang ambigu membatalkan
     seluruh file. Status menerima nilai enum dan label Indonesia, sedangkan tanggal menerima
     `YYYY-MM-DD` atau `DD/MM/YYYY`. Tidak ada pembuatan klien otomatis dari file impor.
+30. **Impor invoice hanya membuat draf.** Setiap baris menjadi satu invoice dengan satu item; impor
+    tidak menerbitkan invoice, tidak mencatat pembayaran, dan tidak membuat `public_token`. Klien
+    harus sudah ada, jatuh tempo tidak boleh sebelum hari ini, dan kuota invoice bulanan paket aktif
+    dicek sebelum insert. Invoice hasil impor harus diperiksa lalu diterbitkan manual.
 
 ## Langkah berikutnya
 
@@ -416,7 +426,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
    `DEPLOYMENT.md`.
 3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-4. Lanjut P1: impor invoice dan 2FA (butuh persetujuan dependensi).
+4. Lanjut P1: 2FA (butuh persetujuan dependensi) atau mulai P2 (penjualan/inventori).
 5. Rancang tabel `products`, `sales`, `sale_items`, dan `stock_movements` dengan `workspace_id`
    serta indeks komposit, mengikuti pola `clients`, `projects`, dan `invoices`.
 6. Terapkan scope, policy, dan test isolasi untuk setiap tabel baru, termasuk aturan stok yang

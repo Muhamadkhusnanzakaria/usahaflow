@@ -66,4 +66,13 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Bulk invoice imports create financial documents in one action, so only
+     * owner and admin may run them.
+     */
+    public function canImportInvoices(): bool
+    {
+        return $this !== self::Member;
+    }
 }

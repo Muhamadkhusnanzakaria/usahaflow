@@ -450,6 +450,26 @@ Owner/admin dapat menambahkan proyek secara massal lewat unggahan CSV.
    Kapasitas paket `projects` dicek lebih dulu, lalu insert berjalan dalam satu transaksi dan
    menulis audit `projects.imported`. Batas teknis: 2 MB dan 1.000 baris.
 
+## 8i. Impor invoice CSV P1
+
+Owner/admin dapat membuat banyak invoice draf lewat unggahan CSV. Impor sengaja tidak menerbitkan
+invoice, mencatat pembayaran, atau membuat token publik.
+
+1. `InvoiceController@importForm`/`import` melayani `GET/POST /invoices/import`; template tersedia
+   di `GET /invoices/import/template`. Otorisasi memakai `InvoicePolicy@import` (owner/admin) dan
+   POST dibatasi `throttle:5,1`.
+2. `ImportInvoicesAction` memakai `CsvImport` bersama. Satu baris menghasilkan satu invoice draf
+   dengan satu item. Kolom `description` dan `unit_price` wajib; `client_email` atau `client`
+   wajib diisi sebagai referensi klien; `quantity` default `1`, `tax_rate` default `0`.
+3. Klien dicocokkan lewat `ClientMatcher` yang sama dengan impor proyek: email lebih dulu
+   (case-insensitive), lalu nama yang cocok tepat satu klien di workspace. Tanggal memakai
+   `CsvDate` dan harus hari ini atau setelahnya.
+4. Setelah seluruh baris valid, kuota `invoices_per_month` paket aktif dicek. Insert berjalan dalam
+   satu transaksi memakai `CreateDraftInvoiceAction`, sehingga snapshot klien, item, dan total
+   dihitung oleh `InvoiceWriter` yang sama dengan form invoice.
+5. Audit mencatat `invoices.imported` dengan jumlah invoice, ditambah `invoice.created` per invoice.
+   Batas teknis: 2 MB dan 1.000 baris; tidak ada penulisan parsial.
+
 ## 9. Peran
 
 | Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
@@ -506,8 +526,8 @@ workspace dan tidak diberikan lewat UI.
 - 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
   belum seluruh aplikasi.
 - Modul penjualan, inventori, dan pengaturan produk (belum dimulai).
-- Ekspor laporan ke PDF/Excel, laporan terjadwal, dan impor proyek/invoice dari CSV (impor klien
-  serta ekspor klien/proyek/invoice sudah tersedia).
+- Ekspor laporan ke PDF/Excel, laporan terjadwal (impor klien/proyek/invoice serta ekspor
+  klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).

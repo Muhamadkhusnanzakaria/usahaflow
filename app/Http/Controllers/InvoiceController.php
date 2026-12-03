@@ -2,26 +2,31 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CreateDraftInvoiceAction;
+use App\Actions\ImportInvoicesAction;
 use App\Actions\IssueInvoiceAction;
 use App\Enums\InvoiceStatus;
+use App\Http\Requests\ImportInvoicesRequest;
 use App\Http\Requests\StoreInvoiceRequest;
 use App\Http\Requests\UpdateInvoiceRequest;
 use App\Mail\InvoiceMail;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Support\AuditTrail;
-use App\Support\InvoiceNumberGenerator;
-use App\Support\InvoiceTotals;
+use App\Support\CsvExporter;
+use App\Support\InvoiceWriter;
 use App\Support\Money;
 use App\Support\WorkspaceContext;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class InvoiceController extends Controller
@@ -104,6 +109,64 @@ class InvoiceController extends Controller
     }
 
     /**
+     * Show the CSV import form.
+     */
+    public function importForm(): View
+    {
+        Gate::authorize('import', Invoice::class);
+
+        return view('pages.invoices.import');
+    }
+
+    /**
+     * Import draft invoices from a CSV upload. Validation happens before any
+     * write so a single bad row rejects the whole file.
+     */
+    public function import(ImportInvoicesRequest $request, WorkspaceContext $context): RedirectResponse
+    {
+        Gate::authorize('import', Invoice::class);
+
+        $workspace = $context->current();
+        abort_unless($workspace !== null, 403);
+
+        $file = $request->file('file');
+
+        abort_unless($file instanceof UploadedFile, 422);
+
+        $count = app(ImportInvoicesAction::class)->execute(
+            $workspace,
+            $file,
+            (int) $request->user()->getKey(),
+        );
+
+        return redirect()
+            ->route('invoices.index')
+            ->with('status', $count.' invoice berhasil diimpor sebagai draf.');
+    }
+
+    /**
+     * Download an empty CSV template with the accepted columns and one sample
+     * row.
+     */
+    public function importTemplate(): StreamedResponse
+    {
+        Gate::authorize('import', Invoice::class);
+
+        return CsvExporter::stream('usahaflow-template-invoice.csv', [
+            'client_email', 'client', 'description', 'quantity', 'unit_price', 'tax_rate', 'due_date', 'notes',
+        ], [[
+            'contoh@example.test',
+            'Contoh Klien',
+            'Jasa desain logo',
+            '1',
+            '1500000.00',
+            '11',
+            '2026-12-31',
+            'Catatan singkat',
+        ]]);
+    }
+
+    /**
      * Store a draft invoice with its items, number, billing snapshot, and
      * computed totals — all inside one database transaction.
      */
@@ -115,38 +178,20 @@ class InvoiceController extends Controller
 
         $client = Client::query()->findOrFail($clientId);
 
-        $invoice = DB::transaction(function () use ($request, $client): Invoice {
-            $workspace = app(WorkspaceContext::class)->current();
-            $workspace ??= $client->workspace()->withoutGlobalScopes()->first();
+        $workspace = app(WorkspaceContext::class)->current();
+        $workspace ??= $client->workspace()->withoutGlobalScopes()->first();
 
-            $invoice = new Invoice([
-                'workspace_id' => $workspace->getKey(),
-                'client_id' => $client->getKey(),
+        $invoice = app(CreateDraftInvoiceAction::class)->execute(
+            $workspace,
+            $client,
+            [
                 'due_date' => $request->validated('due_date'),
-                'tax_rate' => $request->validated('tax_rate') ?? '0',
+                'tax_rate' => $request->validated('tax_rate'),
                 'notes' => $request->validated('notes'),
-                'created_by' => $request->user()->getKey(),
-            ]);
-
-            // The number and status are server-owned: they are never fillable
-            // from request input.
-            $invoice->forceFill([
-                'invoice_number' => InvoiceNumberGenerator::next((int) $workspace->getKey()),
-                'status' => InvoiceStatus::Draft,
-            ]);
-
-            $this->applySnapshot($invoice, $client);
-            $invoice->save();
-
-            $this->replaceItems($invoice, $request->validated('items'));
-
-            AuditTrail::record('invoice.created', $invoice, [
-                'total' => $invoice->total,
-                'items_count' => $invoice->items()->count(),
-            ]);
-
-            return $invoice;
-        });
+                'items' => $request->validated('items'),
+            ],
+            (int) $request->user()->getKey(),
+        );
 
         return redirect()
             ->route('invoices.show', $invoice)
@@ -184,10 +229,10 @@ class InvoiceController extends Controller
                 'notes' => $request->validated('notes'),
             ]);
 
-            $this->applySnapshot($invoice, $client);
+            InvoiceWriter::applySnapshot($invoice, $client);
             $invoice->save();
 
-            $this->replaceItems($invoice, $request->validated('items'));
+            InvoiceWriter::replaceItems($invoice, $request->validated('items'));
 
             AuditTrail::record('invoice.updated', $invoice, [
                 'total' => $invoice->total,
@@ -291,48 +336,5 @@ class InvoiceController extends Controller
         return redirect()
             ->route('invoices.index')
             ->with('status', 'Invoice '.$number.' berhasil dihapus.');
-    }
-
-    /**
-     * Freeze the client's billing identity onto the invoice.
-     */
-    private function applySnapshot(Invoice $invoice, Client $client): void
-    {
-        $invoice->forceFill([
-            'client_name' => $client->name,
-            'client_email' => $client->email,
-            'client_phone' => $client->phone,
-            'client_address' => collect([
-                $client->address,
-                $client->city,
-                $client->country,
-            ])->filter()->implode(', '),
-        ]);
-    }
-
-    /**
-     * Replace the invoice items and recompute subtotal, tax, and total using
-     * exact decimal arithmetic.
-     *
-     * @param  array<int, array{description: string, quantity: string, unit_price: string}>  $items
-     */
-    private function replaceItems(Invoice $invoice, array $items): void
-    {
-        $invoice->items()->delete();
-
-        foreach (array_values($items) as $index => $item) {
-            $quantity = (string) $item['quantity'];
-            $unitPrice = (string) $item['unit_price'];
-
-            $invoice->items()->create([
-                'description' => $item['description'],
-                'quantity' => Money::round($quantity, 3),
-                'unit_price' => Money::round($unitPrice),
-                'line_total' => Money::mul($quantity, $unitPrice),
-                'sort_order' => $index,
-            ]);
-        }
-
-        InvoiceTotals::recalculate($invoice);
     }
 }
