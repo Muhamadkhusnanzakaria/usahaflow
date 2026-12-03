@@ -22,6 +22,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PublicClientPortalController;
 use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SaleController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceInvitationController;
 use App\Http\Controllers\WorkspaceMemberController;
@@ -136,6 +137,11 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::post('products/{product}/stock', [ProductController::class, 'stock'])
         ->middleware('throttle:30,1')
         ->name('products.stock.store');
+
+    Route::resource('sales', SaleController::class)->only(['index', 'create', 'store', 'show']);
+    Route::post('sales/{sale}/invoice', [SaleController::class, 'invoice'])
+        ->middleware('throttle:10,1')
+        ->name('sales.invoice');
 
     Route::get('invoices/import', [InvoiceController::class, 'importForm'])
         ->name('invoices.import.create');

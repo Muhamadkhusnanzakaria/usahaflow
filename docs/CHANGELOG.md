@@ -5,6 +5,47 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P2 — penjualan & tautan invoice (3 Desember 2026)
+
+Slice kedua P2 menambahkan modul penjualan append-only di atas katalog produk. Setiap penjualan
+membekukan deskripsi, satuan, dan harga dari katalog, mengurangi stok produk yang dilacak lewat
+ledger yang sama, lalu dapat diubah menjadi satu invoice draf tanpa menduplikasi logika uang.
+
+### Added
+
+- Migrasi `sale_sequences` (counter unik per workspace/periode), `sales` (klien opsional, invoice
+  opsional, nomor `SAL/YYYYMM/seq`, total desimal), dan `sale_items` (snapshot produk, satuan,
+  kuantitas, harga, total baris).
+- Enum/model `Sale`, `SaleItem`, dan `SaleSequence` dengan scope workspace, relasi, cast decimal,
+  serta helper `hasInvoice()`.
+- `App\Support\DocumentTotals` sebagai jalur hitung subtotal/pajak/total bersama; `InvoiceTotals`
+  kini mendelegasikan ke sana sehingga invoice dan penjualan memakai aturan uang yang sama.
+- `App\Support\SaleNumberGenerator` (`SAL/{YYYYMM}/{seq}`), `App\Support\SaleWriter` (penggantian
+  item + rekalkulasi total), dan `SaleFactory` dengan state `withItems()`/`forClient()`.
+- `App\Actions\CreateSaleAction` yang memvalidasi produk aktif milik workspace, menolak produk
+  duplikat, membekukan item, menghitung total, dan mengurangi stok dalam satu transaksi.
+- `App\Actions\CreateInvoiceFromSaleAction` yang mengunci baris penjualan, menolak invoice kedua,
+  mewajibkan klien, mengecek kuota invoice bulanan, lalu membuat draft lewat
+  `CreateDraftInvoiceAction`.
+- `SalePolicy` (semua anggota boleh melihat/mencatat; buat invoice hanya owner/admin) dan
+  `StoreSaleRequest` (tanggal tidak boleh masa depan, pajak ≤ 100%, kuantitas 1–3 desimal).
+- `SaleController` + route `sales.index/create/store/show` dan `POST sales/{sale}/invoice`
+  (`throttle:10,1`).
+- Halaman penjualan: daftar dengan pencarian dan ringkasan bulanan, form catat dinamis, serta detail
+  berisi item, total, klien, invoice terkait, dan jejak audit.
+- Item sidebar "Penjualan" kini mengarah ke `sales.index` (sebelumnya bertanda "Segera").
+- Audit `sale.created` dan `sale.invoiced`.
+
+### Security
+
+- Penjualan dan item memakai scope workspace; akses lintas workspace menghasilkan `404`.
+- Produk/klien dari workspace lain atau produk nonaktif ditolak saat validasi dan saat aksi.
+- Stok yang tidak cukup membatalkan seluruh transaksi (tidak ada penjualan, item, atau ledger
+  parsial); stok tidak pernah negatif.
+- Membuat invoice dari penjualan hanya untuk owner/admin, dibatasi sekali per penjualan, dan hanya
+  menghasilkan draf tanpa `public_token`.
+- Setiap pembuatan penjualan dan konversi invoice berjalan dalam transaksi dan menulis audit.
+
 ### P2 — fondasi produk & stok (3 Desember 2026)
 
 Slice pertama P2 menambahkan master data produk dan jasa beserta ledger stok. Penjualan, pengurangan

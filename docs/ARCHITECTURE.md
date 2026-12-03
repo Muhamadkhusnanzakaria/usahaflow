@@ -15,7 +15,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
   modul proyek dan tugas sebagai bukti isolasi tenant yang dapat direplikasi; Fase 5 menambahkan
   invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
   yang dihitung dari data aktual; Fase 7 adalah audit dan pengerasan MVP tanpa modul bisnis baru.
-  Modul penjualan dan inventori belum ada.
+  P0 menambahkan fondasi komersial, P1 tautan invoice publik dan data, serta P2 produk, stok, dan
+  penjualan.
 
 ## 2. Gaya arsitektur
 
@@ -472,7 +473,8 @@ invoice, mencatat pembayaran, atau membuat token publik.
 
 ## 8j. Produk dan stok P2
 
-Slice pertama P2 menambahkan master data produk/jasa dan ledger stok. Penjualan belum ada.
+Slice pertama P2 menambahkan master data produk/jasa dan ledger stok. Penjualan yang memakai katalog
+ini dibahas pada bagian 8k.
 
 1. `products` menyimpan `workspace_id`, nama, SKU opsional unik per workspace, deskripsi, tipe
    (`product`/`service`), satuan, harga jual, harga modal opsional, `track_stock`, `stock_quantity`
@@ -492,13 +494,37 @@ Slice pertama P2 menambahkan master data produk/jasa dan ledger stok. Penjualan 
 6. Otorisasi memakai `ProductPolicy`: semua anggota dapat melihat, menambah, mengubah, dan mencatat
    stok; hapus hanya owner/admin. Scope workspace membuat akses lintas workspace menjadi `404`.
 
+## 8k. Penjualan P2
+
+Slice kedua P2 menambahkan penjualan append-only di atas katalog produk dan menautkannya ke invoice.
+
+1. `sales` menyimpan `workspace_id`, `client_id` opsional, `invoice_id` opsional, `sale_number`
+   unik per workspace, `sale_date`, catatan, `subtotal`, `tax_rate`, `tax_amount`, `total`, dan
+   `created_by`. `sale_items` membekukan `product_id` opsional, deskripsi, satuan, kuantitas, harga
+   satuan, total baris, dan urutan. `sale_sequences` menyimpan counter per workspace/periode.
+2. `SaleNumberGenerator` menghasilkan `SAL/{YYYYMM}/{seq}` dengan pola yang sama seperti invoice:
+   `insertOrIgnore` lalu `lockForUpdate` di dalam transaksi pemanggil.
+3. `CreateSaleAction` membuka transaksi, menolak produk duplikat, memuat produk aktif milik workspace
+   lewat query ber-scope, membekukan deskripsi/satuan/harga dari katalog, lalu memanggil
+   `SaleWriter` untuk item dan `DocumentTotals` untuk total.
+4. Pengurangan stok memakai `RecordStockMovementAction` tipe `out` dengan referensi polimorfik ke
+   penjualan, hanya untuk produk yang `tracksStock()`. Stok kurang membatalkan seluruh transaksi.
+5. `CreateInvoiceFromSaleAction` mengunci baris penjualan, menolak invoice kedua, mewajibkan klien,
+   mengecek kuota `invoices_per_month`, lalu membuat satu draf lewat `CreateDraftInvoiceAction`.
+   Nomor, status, snapshot klien, dan `public_token` tetap dikelola jalur invoice yang sama.
+6. `DocumentTotals` menjadi satu-satunya jalur hitung subtotal/pajak/total untuk invoice dan
+   penjualan; `InvoiceTotals` hanya mendelegasikan. Tidak ada perhitungan uang duplikat.
+7. Otorisasi memakai `SalePolicy`: semua anggota dapat melihat dan mencatat penjualan, sedangkan
+   pembuatan invoice hanya owner/admin dan hanya sekali per penjualan. Scope workspace membuat akses
+   lintas workspace menjadi `404`. Penjualan belum memiliki edit/hapus/retur.
+
 ## 9. Peran
 
-| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Tidak |
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Kelola penjualan | Buat invoice dari penjualan | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Ya | Tidak | Tidak |
 
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
@@ -547,8 +573,7 @@ workspace dan tidak diberikan lewat UI.
 - Realtime/broadcasting.
 - 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
   belum seluruh aplikasi.
-- Modul penjualan (produk & stok sudah tersedia; transaksi penjualan dan pengurangan stok otomatis
-  belum).
+- Penyuntingan/penghapusan penjualan, retur, dan void (penjualan append-only).
 - Ekspor laporan ke PDF/Excel, laporan terjadwal (impor klien/proyek/invoice serta ekspor
   klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

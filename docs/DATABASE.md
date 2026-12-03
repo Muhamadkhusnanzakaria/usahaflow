@@ -30,7 +30,7 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **25 tabel dan 20 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **28 tabel dan 25 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
@@ -38,7 +38,8 @@ dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_seq
 `workspaces.billing_email` dan `users.is_platform_admin`. Fase 6 dan audit Fase 7 tidak menambahkan
 tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada. P1
 menambahkan kolom `clients.portal_token`, `invoices.public_token`, `invoices.last_reminder_at`, dan
-`invoices.reminder_count` tanpa tabel baru.
+`invoices.reminder_count` tanpa tabel baru. P2 menambahkan 5 tabel: `products`, `stock_movements`,
+`sales`, `sale_items`, dan `sale_sequences`.
 
 ### Tabel bawaan Laravel
 
@@ -420,7 +421,7 @@ diizinkan per workspace.
 Indeks: `(workspace_id, email)`, `(workspace_id, accepted_at)`. Undangan `pending` dihitung sebagai
 kursi terpakai bersama anggota aktif.
 
-### Tabel domain P2 (produk & stok)
+### Tabel domain P2 (produk, stok & penjualan)
 
 #### `products`
 
@@ -483,6 +484,69 @@ Catatan perilaku:
   dalam satu transaksi.
 - `stock_before`/`stock_after` menjadi bukti audit saldo pada saat pergerakan.
 
+#### `sales`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `client_id` | bigint unsigned, nullable | FK `clients.id`, `nullOnDelete`; wajib untuk membuat invoice |
+| `invoice_id` | bigint unsigned, nullable | FK `invoices.id`, `nullOnDelete`; satu invoice per penjualan |
+| `sale_number` | varchar(30) | `SAL/{YYYYMM}/{seq}`, unik per workspace |
+| `sale_date` | date | tidak boleh melewati hari ini |
+| `notes` | text, nullable | catatan internal |
+| `subtotal` | decimal(18,2), default 0 | jumlah total baris |
+| `tax_rate` | decimal(5,2), default 0 | persen 0–100 |
+| `tax_amount` | decimal(18,2), default 0 | hasil `Money::percent` |
+| `total` | decimal(18,2), default 0 | subtotal + pajak |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Indeks dan constraint:
+
+- `unique (workspace_id, sale_number)` — nomor unik per workspace.
+- `index (workspace_id, sale_date)`, `index (workspace_id, client_id)`, dan
+  `index (workspace_id, invoice_id)`.
+
+Catatan perilaku:
+
+- Penjualan append-only: aplikasi tidak menyediakan edit, hapus, retur, atau void.
+
+#### `sale_items`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `sale_id` | bigint unsigned | FK `sales.id`, cascade delete |
+| `product_id` | bigint unsigned, nullable | FK `products.id`, `nullOnDelete`; snapshot tetap utuh bila produk hilang |
+| `description` | varchar(190) | nama produk/jasa saat penjualan |
+| `unit` | varchar(20) | satuan saat penjualan |
+| `quantity` | decimal(12,3), default 1 | 1–3 desimal, harus > 0 |
+| `unit_price` | decimal(18,2), default 0 | harga katalog saat penjualan |
+| `line_total` | decimal(18,2), default 0 | `quantity × unit_price` via `Money` |
+| `sort_order` | smallint unsigned, default 0 | urutan baris |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Catatan perilaku:
+
+- Deskripsi, satuan, dan harga dibekukan saat penjualan dicatat; perubahan katalog tidak menulis
+  ulang riwayat.
+
+#### `sale_sequences`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `period` | varchar(6) | `YYYYMM` |
+| `last_number` | int unsigned, default 0 | nomor terakhir pada periode |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Indeks dan constraint:
+
+- `unique (workspace_id, period)` — satu counter per workspace/periode; dikunci `lockForUpdate`
+  saat membuat nomor penjualan.
+
 ### Ringkasan migrasi
 
 | Migrasi | Isi |
@@ -509,6 +573,9 @@ Catatan perilaku:
 | `2026_12_02_092328_add_portal_token_to_clients_table` | `clients.portal_token` unik untuk portal riwayat invoice klien |
 | `2026_12_03_074726_create_products_table` | `products` + unique `(workspace_id, sku)`, indeks tipe/status dan nama |
 | `2026_12_03_074727_create_stock_movements_table` | `stock_movements` append-only + FK produk, snapshot stok, referensi polimorfik |
+| `2026_12_03_080832_create_sale_sequences_table` | `sale_sequences` + unique `(workspace_id, period)` |
+| `2026_12_03_080833_create_sales_table` | `sales` + FK klien/invoice, nomor `SAL`, total desimal, unique `(workspace_id, sale_number)` |
+| `2026_12_03_080834_create_sale_items_table` | `sale_items` + FK penjualan/produk, snapshot deskripsi/satuan/harga |
 
 ## 3. Konvensi skema
 
@@ -559,12 +626,12 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 
 | Tabel | Ringkasan |
 | --- | --- |
-| `sales` / `sale_items` | Transaksi penjualan dan barisnya |
 | `expenses` | Pengeluaran dan kategori |
-| `payment_gateway_events` | (Usulan P2) event webhook pembayaran otomatis |
+| `payment_gateway_events` | (Usulan) event webhook pembayaran otomatis |
 
-Tabel-tabel tersebut adalah rencana, bukan skema aktif. `products` dan `stock_movements` sudah
-dibuat pada slice pertama P2, dan `workspace_invitations` sudah dibuat pada P0.
+Tabel-tabel tersebut adalah rencana, bukan skema aktif. `products`, `stock_movements`, `sales`,
+`sale_items`, dan `sale_sequences` sudah dibuat pada P2, dan `workspace_invitations` sudah dibuat
+pada P0.
 
 ## 5. Migrasi
 

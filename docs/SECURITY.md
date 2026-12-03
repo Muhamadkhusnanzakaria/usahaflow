@@ -140,6 +140,13 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     `RecordStockMovementAction` yang mengunci baris produk dalam transaksi. Stok tidak boleh negatif,
     jasa tidak memiliki stok, dan produk berstok tidak dapat dihapus atau diubah menjadi jasa
     sebelum stoknya 0. Endpoint stok dibatasi `throttle:30,1` dan setiap mutasi menulis audit.
+17. **Penjualan** memakai scope workspace dan `SalePolicy`. Semua anggota boleh melihat dan mencatat
+    penjualan; pembuatan invoice dari penjualan hanya owner/admin, sekali per penjualan, dan selalu
+    menghasilkan draf tanpa `public_token`. Produk/klien lintas workspace dan produk nonaktif ditolak.
+    Stok hanya dikurangi lewat `RecordStockMovementAction` di dalam transaksi
+    `CreateSaleAction`, sehingga stok kurang membatalkan seluruh penjualan dan stok tidak pernah
+    negatif. Endpoint invoice penjualan dibatasi `throttle:10,1`; `sale.created` dan `sale.invoiced`
+    dicatat di audit.
 
 Aturan untuk modul berikutnya:
 
@@ -179,6 +186,8 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat/menambah/mengubah/hapus tugas | Ya | Ya | Ya |
 | Melihat/menambah/mengubah produk dan mencatat stok | Ya | Ya | Ya |
 | Menghapus produk (soft delete, hanya saat stok 0) | Ya | Ya | Tidak |
+| Melihat dan mencatat penjualan | Ya | Ya | Ya |
+| Membuat invoice draf dari penjualan (sekali per penjualan) | Ya | Ya | Tidak |
 | Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
@@ -198,9 +207,9 @@ Peran aktif: `owner`, `admin`, `member`.
 `platform` menolak pengguna lain dengan `403`.
 
 - Hak akses diperiksa di server melalui policy; UI hanya menyembunyikan tombol.
-- Aksi destruktif tetap memerlukan konfirmasi di UI. Aksi keuangan (invoice dan pembayaran) serta
-  aksi produk/stok menulis entri `audit_logs`; aksi klien, proyek, dan tugas belum memiliki audit
-  trail.
+- Aksi destruktif tetap memerlukan konfirmasi di UI. Aksi keuangan (invoice dan pembayaran), produk/
+  stok, serta penjualan menulis entri `audit_logs`; aksi klien, proyek, dan tugas belum memiliki
+  audit trail.
 - Owner terakhir tidak boleh dihapus atau diturunkan tanpa proses transfer kepemilikan. Alur
   transfer belum diimplementasikan pada Fase 2.
 - Audit trail bersifat append-only; jangan menambahkan update atau delete pada `audit_logs`.

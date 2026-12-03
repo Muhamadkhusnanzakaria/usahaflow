@@ -15,7 +15,7 @@ Terakhir diperbarui: **3 Desember 2026**
 | 7 | Audit MVP menyeluruh + hardening produksi (tanpa modul bisnis baru) | **Selesai** |
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
-| P2 | Penjualan & inventori: produk, stok, penjualan | **Berjalan** |
+| P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
 
 ## Checklist Fase 1
 
@@ -246,7 +246,7 @@ setelah pembayaran dikonfirmasi.
 | Email undangan | Mailable `WorkspaceInvitationMail` + template HTML; kegagalan kirim tidak membatalkan undangan dan tautan tetap dapat disalin | Selesai |
 | Halaman legal | Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian publik beserta tautan footer | Selesai |
 | Pengujian | `BillingFoundationTest` (8), `PlatformAdminTest` (6), `WorkspaceSettingsTest` (12), dan tes halaman legal | Selesai |
-| Suite lengkap | 370 test / 1.668 assertion lulus setelah slice produk & stok P2 | Selesai |
+| Suite lengkap | 396 test / 1.815 assertion lulus setelah slice penjualan P2 | Selesai |
 | Gaya kode & view | Pint lolos; `artisan view:cache` berhasil | Selesai |
 | Production ready | Belum diklaim: SMTP nyata, staging, audit visual/aksesibilitas, dan tinjauan hukum masih terbuka | Belum |
 
@@ -312,10 +312,10 @@ tetap bergantung pada SMTP produksi; driver lokal hanya menulis ke log.
 | Helper impor bersama | `ClientMatcher` dan `CsvDate` dipakai impor klien/proyek/invoice; `CreateDraftInvoiceAction` + `InvoiceWriter` dipakai form dan impor invoice | Selesai |
 | SMTP nyata | Belum diuji; email invoice dan pengingat baru terverifikasi lewat `Mail::fake()` dan driver `log` | Belum |
 
-## Checklist P2 — fondasi produk & stok (slice 1)
+## Checklist P2 — produk, stok & penjualan
 
-P2 dimulai dengan master data produk dan ledger stok. Penjualan, pengurangan stok otomatis dari
-penjualan, dan tautan penjualan ke invoice belum dikerjakan pada slice ini.
+P2 mencakup master data produk, ledger stok, dan modul penjualan append-only. Penjualan membekukan
+harga katalog, mengurangi stok produk yang dilacak, dan dapat diubah menjadi satu invoice draf.
 
 | Item | Bukti | Status |
 | --- | --- | --- |
@@ -335,8 +335,20 @@ penjualan, dan tautan penjualan ke invoice belum dikerjakan pada slice ini.
 | Pengujian isolasi | `ProductIsolationTest` (7 test) untuk detail/edit/update/hapus/stok lintas workspace dan scope fail-closed | Selesai |
 | Pengujian policy | `ProductPolicyTest` (6 test) untuk owner, admin, anggota, outsider, produk asing, dan tanpa konteks | Selesai |
 | Throttle stok | Endpoint `POST products/{product}/stock` dibatasi `30/menit` | Selesai |
-| Suite lengkap | 370 test / 1.668 assertion lulus setelah slice produk & stok | Selesai |
-| Penjualan | Modul penjualan, pengurangan stok otomatis, dan tautan ke invoice belum dikerjakan | Belum |
+| Suite lengkap | 396 test / 1.815 assertion lulus setelah slice penjualan P2 | Selesai |
+| Tabel penjualan | Migrasi `sales` (klien/invoice opsional, `sale_number`, tanggal, total desimal) dan `sale_items` (snapshot produk/satuan/harga) | Selesai |
+| Nomor penjualan | `SaleNumberGenerator` menghasilkan `SAL/{YYYYMM}/{seq}` per workspace dengan counter terkunci | Selesai |
+| Pencatatan penjualan | `CreateSaleAction` memvalidasi produk aktif milik workspace, membekukan item, menghitung total, dan mengurangi stok dalam satu transaksi | Selesai |
+| Pengurangan stok | Penjualan produk berstok menulis `stock_movements` tipe `out` dengan referensi polimorfik ke penjualan; jasa tidak menggerakkan stok | Selesai |
+| Logika uang bersama | `DocumentTotals` dipakai invoice dan penjualan; `InvoiceTotals` mendelegasikan ke helper yang sama | Selesai |
+| Tautan invoice | `CreateInvoiceFromSaleAction` membuat satu invoice draf, mewajibkan klien, mengecek kuota bulanan, dan menolak invoice kedua | Selesai |
+| Otorisasi | Semua anggota dapat melihat/mencatat penjualan; buat invoice hanya owner/admin via `SalePolicy@invoice` | Selesai |
+| Audit | Entri `sale.created` dan `sale.invoiced` | Selesai |
+| Navigasi | Item sidebar "Penjualan" mengarah ke `sales.index` (sebelumnya "Segera") | Selesai |
+| Throttle invoice | `POST sales/{sale}/invoice` dibatasi `10/menit` | Selesai |
+| Pengujian penjualan | `SaleManagementTest` (14 test) untuk pencatatan, penomoran, stok, jasa, stok kurang, duplikat, produk/klien asing, uang eksak, dan konversi invoice | Selesai |
+| Pengujian isolasi | `SaleIsolationTest` (5 test) untuk detail/invoice/daftar lintas workspace, produk & klien asing, dan scope fail-closed | Selesai |
+| Pengujian policy | `Policies/SalePolicyTest` (7 test) untuk owner, admin, anggota, outsider, penjualan asing, tanpa konteks, dan invoice ganda | Selesai |
 
 ## Verifikasi terakhir
 
@@ -344,7 +356,7 @@ Dijalankan pada 3 Desember 2026:
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 370 test, 370 passed, 1.668 assertions, ±71 detik
+→ 396 test, 396 passed, 1.815 assertions, ±98 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -361,7 +373,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 
 - Payment gateway otomatis, proration, dan penagihan berulang otomatis (P0 masih manual).
 - Trial Pro otomatis: `BILLING_TRIAL_DAYS` default `0` sampai durasi masa coba disetujui.
-- Modul penjualan (produk & stok sudah tersedia; transaksi penjualan dan pengurangan stok otomatis belum).
+- Penyuntingan/penghapusan penjualan, retur, dan void (penjualan saat ini append-only).
 - Ekspor laporan ke PDF/Excel dan laporan terjadwal.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
@@ -450,21 +462,23 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
     memperbarui `products.stock_quantity` langsung. Stok tidak boleh negatif, jasa tidak boleh
     memiliki stok, dan produk berstok tidak dapat dihapus atau diubah menjadi jasa sebelum stok 0.
     Hitungan stok memakai `Money` dengan skala 3, bukan operator PHP biasa.
+32. **Penjualan bersifat append-only.** Harga dan satuan dibekukan dari katalog saat pencatatan;
+    jangan mengubah item penjualan setelah tersimpan. Pengurangan stok hanya lewat
+    `RecordStockMovementAction` yang dipanggil di dalam transaksi `CreateSaleAction`, sehingga stok
+    kurang membatalkan seluruh penjualan. Satu penjualan hanya boleh menjadi satu invoice, dan
+    konversi invoice memakai `CreateDraftInvoiceAction` agar aturan uang tetap sama dengan invoice
+    manual. Jangan menambah `public_token` pada penjualan.
 
 ## Langkah berikutnya
 
-1. Selesaikan audit visual responsif dan aksesibilitas manual (keyboard, fokus, pembaca layar).
-2. Jalankan staging deployment nyata dengan SMTP nyata dan verifikasi checklist go-live di
+4. Selesaikan audit visual responsif dan aksesibilitas manual (keyboard, fokus, pembaca layar).
+5. Jalankan staging deployment nyata dengan SMTP nyata dan verifikasi checklist go-live di
    `DEPLOYMENT.md`.
-3. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
+6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-4. Lanjut P2 slice 2: tabel `sales`/`sale_items`, pengurangan stok otomatis lewat
-   `RecordStockMovementAction`, dan tautan opsional ke invoice tanpa menduplikasi logika uang.
-5. Terapkan scope, policy, dan test isolasi untuk penjualan, termasuk larangan stok negatif saat
-   penjualan melebihi persediaan.
-6. Kerjakan 2FA setelah dependensi TOTP disetujui.
-7. Perbarui `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, dan dokumen ini setiap slice P2
-   selesai diverifikasi.
+7. Kerjakan 2FA setelah dependensi TOTP disetujui.
+8. Rencanakan P3 (mis. pengeluaran, retur penjualan, atau laporan penjualan lanjutan) setelah
+   audit visual dan staging selesai; jangan memperluas P2 sebelum itu.
 
 ## Riwayat
 
