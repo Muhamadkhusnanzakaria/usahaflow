@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **3 Desember 2026**
+Terakhir diperbarui: **4 Desember 2026**
 
 ## Status fase
 
@@ -16,6 +16,7 @@ Terakhir diperbarui: **3 Desember 2026**
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
+| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Berjalan** (slice pengeluaran selesai) |
 
 ## Checklist Fase 1
 
@@ -350,13 +351,42 @@ harga katalog, mengurangi stok produk yang dilacak, dan dapat diubah menjadi sat
 | Pengujian isolasi | `SaleIsolationTest` (5 test) untuk detail/invoice/daftar lintas workspace, produk & klien asing, dan scope fail-closed | Selesai |
 | Pengujian policy | `Policies/SalePolicyTest` (7 test) untuk owner, admin, anggota, outsider, penjualan asing, tanpa konteks, dan invoice ganda | Selesai |
 
+## Checklist P3 — keuangan operasional & kontrol penjualan
+
+P3 melengkapi sisi biaya dan laba setelah P2 menambahkan penjualan, lalu menangani koreksi
+penjualan. Slice pertama (pengeluaran) sudah selesai; laporan laba dan retur/void menyusul.
+
+### Slice 1 — pengeluaran
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Tabel pengeluaran | Migrasi `expenses` dengan kategori, deskripsi, jumlah `decimal(18,2)`, tanggal, catatan, `created_by`, soft delete, dan indeks tanggal/kategori | Selesai |
+| Enum kategori | `ExpenseCategory`: operasional, pemasaran, gaji, sewa, utilitas, pajak, lain-lain, lengkap dengan label dan tone badge | Selesai |
+| Model & factory | `Expense` ber-scope workspace, relasi `workspace`/`creator`, cast decimal dan tanggal; `ExpenseFactory` dengan state `forCategory()` | Selesai |
+| CRUD & filter | Index dengan pencarian, filter kategori, dan filter bulan; create, edit, detail, dan soft delete | Selesai |
+| Validasi | Jumlah positif maksimal dua desimal, tanggal tidak melewati hari ini, kategori valid, catatan opsional | Selesai |
+| Otorisasi | Semua anggota melihat; tambah/ubah/hapus hanya owner/admin via `ExpensePolicy` | Selesai |
+| Audit | Entri `expense.created`, `expense.updated`, dan `expense.deleted` | Selesai |
+| Navigasi | Item sidebar "Pengeluaran" dan halaman ringkasan pengeluaran | Selesai |
+| Pengujian perilaku | `ExpenseManagementTest` (8 test) untuk pencatatan, validasi jumlah/tanggal/kategori, update, soft delete, filter, render halaman, dan anggota | Selesai |
+| Pengujian isolasi | `ExpenseIsolationTest` (6 test) untuk detail/edit/update/hapus/daftar lintas workspace dan scope fail-closed | Selesai |
+| Pengujian policy | `Policies/ExpensePolicyTest` (6 test) untuk owner, admin, anggota, outsider, pengeluaran asing, dan tanpa konteks | Selesai |
+
+### Slice berikutnya (belum dikerjakan)
+
+| Item | Rencana | Status |
+| --- | --- | --- |
+| Snapshot modal | Tambah `cost_price` ke `sale_items` agar margin historis stabil | Belum |
+| Laporan laba | Pendapatan invoice lunas (basis kas) dikurangi pengeluaran, plus margin kotor per periode | Belum |
+| Retur/void penjualan | Dokumen retur baru yang mengembalikan stok dan menyesuaikan nilai finansial | Belum |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 3 Desember 2026:
+Dijalankan pada 4 Desember 2026 (setelah slice pengeluaran P3):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 396 test, 396 passed, 1.815 assertions, ±98 detik
+→ 416 test, 416 passed, 1.920 assertions, ±97 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -477,8 +507,10 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
 7. Kerjakan 2FA setelah dependensi TOTP disetujui.
-8. Rencanakan P3 (mis. pengeluaran, retur penjualan, atau laporan penjualan lanjutan) setelah
-   audit visual dan staging selesai; jangan memperluas P2 sebelum itu.
+8. Lanjutkan P3: tambah snapshot `cost_price` pada `sale_items`, lalu bangun laporan laba berbasis
+   invoice lunas (kas) dikurangi pengeluaran.
+9. Setelah pengeluaran dan laporan laba stabil, kerjakan retur/void penjualan sebagai dokumen baru
+   yang mengembalikan stok.
 
 ## Riwayat
 

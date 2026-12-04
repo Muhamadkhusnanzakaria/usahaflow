@@ -15,8 +15,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
   modul proyek dan tugas sebagai bukti isolasi tenant yang dapat direplikasi; Fase 5 menambahkan
   invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
   yang dihitung dari data aktual; Fase 7 adalah audit dan pengerasan MVP tanpa modul bisnis baru.
-  P0 menambahkan fondasi komersial, P1 tautan invoice publik dan data, serta P2 produk, stok, dan
-  penjualan.
+  P0 menambahkan fondasi komersial, P1 tautan invoice publik dan data, P2 produk, stok, dan
+  penjualan, serta P3 pengeluaran sebagai fondasi laporan laba.
 
 ## 2. Gaya arsitektur
 
@@ -518,13 +518,33 @@ Slice kedua P2 menambahkan penjualan append-only di atas katalog produk dan mena
    pembuatan invoice hanya owner/admin dan hanya sekali per penjualan. Scope workspace membuat akses
    lintas workspace menjadi `404`. Penjualan belum memiliki edit/hapus/retur.
 
+## 8l. Pengeluaran P3
+
+Slice pertama P3 menambahkan pencatatan biaya operasional sebagai fondasi laporan laba berbasis kas.
+
+1. `expenses` menyimpan `workspace_id`, `category`, `description` (190 karakter), `amount`
+   `decimal(18,2)`, `expense_date`, `notes`, `created_by`, timestamps, dan soft delete. Indeks
+   komposit melayani daftar per tanggal dan per kategori.
+2. `ExpenseCategory` membatasi kategori pada operasional, pemasaran, gaji, sewa, utilitas, pajak,
+   dan lain-lain. Label dan tone badge dikelola enum agar tampilan konsisten.
+3. `ExpenseController` menyediakan daftar dengan pencarian deskripsi/catatan, filter kategori, dan
+   filter bulan; form tambah/edit, detail, serta soft delete. Ringkasan halaman menampilkan total
+   pengeluaran, nilai bulan berjalan, jumlah transaksi bulan berjalan, dan total transaksi.
+4. `StoreExpenseRequest` memvalidasi jumlah sebagai literal desimal positif sebelum `Money`
+   dipanggil, sehingga input non-numerik ditolak oleh aturan validasi, bukan exception. Tanggal
+   tidak boleh melewati hari ini.
+5. `ExpensePolicy` mengikuti aturan invoice: semua anggota dapat melihat, sedangkan tambah, ubah,
+   dan hapus hanya owner/admin. Scope workspace membuat akses lintas workspace menjadi `404`.
+6. Setiap mutasi menulis audit `expense.created`, `expense.updated`, atau `expense.deleted`.
+   Penghapusan memakai soft delete agar laporan historis tetap konsisten.
+
 ## 9. Peran
 
-| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Kelola penjualan | Buat invoice dari penjualan | Lihat invoice | Kelola invoice | Catat/hapus pembayaran |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Ya | Tidak | Tidak |
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Kelola penjualan | Buat invoice dari penjualan | Lihat invoice | Kelola invoice | Catat/hapus pembayaran | Lihat pengeluaran | Kelola pengeluaran |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Ya | Tidak | Tidak | Ya | Tidak |
 
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.

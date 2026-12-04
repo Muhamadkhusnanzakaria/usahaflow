@@ -4,8 +4,9 @@ Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun
 modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
-> tempo, portal klien, ekspor/impor data, monitoring), dan P2 (produk, stok, serta penjualan)
-> selesai serta terverifikasi lewat test otomatis; belum production ready.** Fase 2
+> tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan), dan
+> slice pengeluaran P3 selesai serta terverifikasi lewat test otomatis; belum production ready.**
+> Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
@@ -15,7 +16,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > halaman legal. P1 menambahkan tautan invoice publik bertoken, pengiriman invoice ke klien
 > lewat email, pengingat jatuh tempo otomatis, portal klien untuk riwayat invoice, serta ekspor dan
 > impor data CSV. P2 menambahkan master data produk/jasa, ledger stok, dan modul penjualan yang
-> mengurangi stok otomatis serta dapat diubah menjadi invoice draf. Payment
+> mengurangi stok otomatis serta dapat diubah menjadi invoice draf. P3 menambahkan pencatatan
+> pengeluaran operasional sebagai fondasi laporan laba berbasis kas. Payment
 > gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -60,6 +62,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Penjualan (daftar) | `http://127.0.0.1:8000/sales` | Login + terverifikasi |
 | Penjualan (tambah) | `http://127.0.0.1:8000/sales/create` | Login + terverifikasi |
 | Penjualan (detail) | `http://127.0.0.1:8000/sales/{id}` | Login + terverifikasi |
+| Pengeluaran | `http://127.0.0.1:8000/expenses` | Login + terverifikasi |
+| Pengeluaran (tambah) | `http://127.0.0.1:8000/expenses/create` | Login + owner/admin |
 | Laporan | `http://127.0.0.1:8000/reports` | Login + terverifikasi |
 | Langganan | `http://127.0.0.1:8000/billing` | Login + terverifikasi |
 | Pengaturan workspace | `http://127.0.0.1:8000/settings` | Login + owner/admin |
@@ -128,7 +132,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P2: **396 test, 1.815 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P3 slice pengeluaran: **416 test, 1.920 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -160,7 +164,10 @@ halaman, `StockMovementTest` untuk stok masuk/keluar/koreksi, stok negatif, jasa
 `ProductIsolationTest` untuk isolasi lintas workspace, `Policies/ProductPolicyTest` untuk
 matriks peran produk, `SaleManagementTest` untuk pencatatan penjualan, penomoran, pengurangan stok,
 uang eksak, dan konversi invoice, `SaleIsolationTest` untuk isolasi penjualan lintas workspace, serta
-`Policies/SalePolicyTest` untuk matriks peran penjualan dan pembuatan invoice.
+`Policies/SalePolicyTest` untuk matriks peran penjualan dan pembuatan invoice. P3 menambahkan
+`ExpenseManagementTest` untuk pencatatan, validasi jumlah/tanggal/kategori, update, soft delete,
+filter, render halaman, dan peran anggota, `ExpenseIsolationTest` untuk isolasi lintas workspace,
+serta `Policies/ExpensePolicyTest` untuk matriks peran pengeluaran.
 
 ## Struktur singkat
 
@@ -252,7 +259,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 396 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 416 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -342,6 +349,8 @@ Sudah ada:
 - Penjualan: catat transaksi dari katalog dengan harga/satuan yang dibekukan, penomoran
   `SAL/YYYYMM/seq` per workspace, pengurangan stok otomatis untuk produk berstok, dan konversi satu
   penjualan menjadi satu invoice draf. Semua anggota dapat mencatat; buat invoice hanya owner/admin.
+- Pengeluaran: catat biaya operasional dengan kategori, jumlah, tanggal, dan catatan; filter per
+  kategori/bulan; soft delete dan audit. Semua anggota dapat melihat, mutasi hanya owner/admin.
 - Monitoring: probe publik `/health` (200/503, body minimal) dan command `app:health-check`
   (`--json`) untuk database, cache, penyimpanan, backlog antrean, serta heartbeat scheduler
   yang ditulis `app:heartbeat` setiap lima menit.
@@ -352,6 +361,7 @@ Belum ada:
 - Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
 - Transfer kepemilikan workspace lewat UI.
 - Penyuntingan/penghapusan penjualan, retur, dan void (penjualan append-only).
+- Laporan laba berbasis invoice lunas dikurangi pengeluaran dan margin kotor per periode.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan komentar/lampiran
   (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

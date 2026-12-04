@@ -147,6 +147,11 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     `CreateSaleAction`, sehingga stok kurang membatalkan seluruh penjualan dan stok tidak pernah
     negatif. Endpoint invoice penjualan dibatasi `throttle:10,1`; `sale.created` dan `sale.invoiced`
     dicatat di audit.
+18. **Pengeluaran** memakai scope workspace dan `ExpensePolicy`. Semua anggota boleh melihat, tetapi
+    tambah, ubah, dan hapus hanya owner/admin. Jumlah divalidasi sebagai literal desimal positif
+    sebelum `Money` dipanggil agar input bukan angka ditolak sebagai error validasi, bukan exception.
+    Penghapusan bersifat soft delete dan setiap mutasi (`expense.created`, `expense.updated`,
+    `expense.deleted`) menulis audit. Akses lintas workspace menghasilkan `404`.
 
 Aturan untuk modul berikutnya:
 

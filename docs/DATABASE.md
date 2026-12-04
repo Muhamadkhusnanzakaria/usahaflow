@@ -30,7 +30,7 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **28 tabel dan 25 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **29 tabel dan 26 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
@@ -39,7 +39,7 @@ dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_seq
 tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada. P1
 menambahkan kolom `clients.portal_token`, `invoices.public_token`, `invoices.last_reminder_at`, dan
 `invoices.reminder_count` tanpa tabel baru. P2 menambahkan 5 tabel: `products`, `stock_movements`,
-`sales`, `sale_items`, dan `sale_sequences`.
+`sales`, `sale_items`, dan `sale_sequences`. P3 menambahkan 1 tabel: `expenses`.
 
 ### Tabel bawaan Laravel
 
@@ -547,6 +547,28 @@ Indeks dan constraint:
 - `unique (workspace_id, period)` — satu counter per workspace/periode; dikunci `lockForUpdate`
   saat membuat nomor penjualan.
 
+### Tabel domain P3 (pengeluaran)
+
+#### `expenses`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `category` | varchar(30) | enum string `ExpenseCategory` |
+| `description` | varchar(190) | deskripsi pengeluaran |
+| `amount` | decimal(18,2) | jumlah positif |
+| `expense_date` | date | tanggal transaksi, tidak melewati hari ini |
+| `notes` | text, nullable | catatan tambahan |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, null on delete |
+| `created_at`, `updated_at` | timestamp | UTC |
+| `deleted_at` | timestamp, nullable | soft delete |
+
+Indeks dan constraint:
+
+- `(workspace_id, expense_date)` — daftar dan filter periode.
+- `(workspace_id, category)` — ringkasan dan filter kategori.
+
 ### Ringkasan migrasi
 
 | Migrasi | Isi |
@@ -576,6 +598,7 @@ Indeks dan constraint:
 | `2026_12_03_080832_create_sale_sequences_table` | `sale_sequences` + unique `(workspace_id, period)` |
 | `2026_12_03_080833_create_sales_table` | `sales` + FK klien/invoice, nomor `SAL`, total desimal, unique `(workspace_id, sale_number)` |
 | `2026_12_03_080834_create_sale_items_table` | `sale_items` + FK penjualan/produk, snapshot deskripsi/satuan/harga |
+| `2026_12_03_102403_create_expenses_table` | `expenses` + FK workspace/pembuat, soft delete, indeks tanggal dan kategori |
 
 ## 3. Konvensi skema
 
@@ -626,12 +649,11 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 
 | Tabel | Ringkasan |
 | --- | --- |
-| `expenses` | Pengeluaran dan kategori |
 | `payment_gateway_events` | (Usulan) event webhook pembayaran otomatis |
 
 Tabel-tabel tersebut adalah rencana, bukan skema aktif. `products`, `stock_movements`, `sales`,
-`sale_items`, dan `sale_sequences` sudah dibuat pada P2, dan `workspace_invitations` sudah dibuat
-pada P0.
+`sale_items`, dan `sale_sequences` sudah dibuat pada P2; `expenses` sudah dibuat pada P3; dan
+`workspace_invitations` sudah dibuat pada P0.
 
 ## 5. Migrasi
 

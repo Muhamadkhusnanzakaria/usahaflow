@@ -77,6 +77,14 @@ class Workspace extends Model
     }
 
     /**
+     * @return HasMany<Expense, $this>
+     */
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class);
+    }
+
+    /**
      * @return HasOne<WorkspaceSubscription, $this>
      */
     public function subscription(): HasOne

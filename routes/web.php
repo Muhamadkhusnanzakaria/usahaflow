@@ -9,6 +9,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\InvoiceController;
@@ -137,6 +138,8 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::post('products/{product}/stock', [ProductController::class, 'stock'])
         ->middleware('throttle:30,1')
         ->name('products.stock.store');
+
+    Route::resource('expenses', ExpenseController::class);
 
     Route::resource('sales', SaleController::class)->only(['index', 'create', 'store', 'show']);
     Route::post('sales/{sale}/invoice', [SaleController::class, 'invoice'])

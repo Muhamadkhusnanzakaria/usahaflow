@@ -329,6 +329,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   penjualan. Penjualan append-only (tanpa edit/hapus). `POST sales/{sale}/invoice` membuat satu
   invoice draf lewat `App\Actions\CreateInvoiceFromSaleAction`; jangan menduplikasi perhitungan uang
   — pakai `App\Support\DocumentTotals`/`SaleWriter`.
+- Pengeluaran tersedia di `/expenses` (route `expenses.*`). Semua anggota dapat melihat; tambah,
+  ubah, dan hapus hanya owner/admin. Jumlah divalidasi sebagai literal desimal positif sebelum
+  `Money` dipanggil, dan tanggal tidak boleh melewati hari ini. Hapus memakai soft delete agar
+  laporan historis stabil; setiap mutasi menulis audit `expense.*`.
 - Pengingat jatuh tempo: `php artisan invoices:send-reminders --dry-run` untuk melihat kandidat,
   lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
   `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar

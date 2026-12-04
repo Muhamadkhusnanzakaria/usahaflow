@@ -84,4 +84,13 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Expenses are financial records, so mutations follow the invoice rule:
+     * every member can view them, but only owner and admin can change them.
+     */
+    public function canManageExpenses(): bool
+    {
+        return $this !== self::Member;
+    }
 }

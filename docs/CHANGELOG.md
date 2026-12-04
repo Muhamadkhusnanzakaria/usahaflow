@@ -5,6 +5,36 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P3 — pengeluaran (4 Desember 2026)
+
+Slice pertama P3 menambahkan pencatatan pengeluaran operasional per workspace sebagai fondasi
+laporan laba berbasis kas. Semua anggota dapat melihat, sedangkan pencatatan, perubahan, dan
+penghapusan hanya untuk pemilik/admin.
+
+### Added
+
+- Migrasi `expenses` dengan `workspace_id`, kategori, deskripsi, jumlah `decimal(18,2)`, tanggal,
+  catatan, `created_by`, timestamps, dan soft delete; indeks `(workspace_id, expense_date)` dan
+  `(workspace_id, category)`.
+- Enum `ExpenseCategory` (operasional, pemasaran, gaji, sewa, utilitas, pajak, lain-lain),
+  model `Expense`, `ExpenseFactory`, dan relasi `Workspace::expenses()`.
+- `StoreExpenseRequest`/`UpdateExpenseRequest` memvalidasi kategori, jumlah positif maksimal dua
+  desimal, tanggal tidak melewati hari ini, serta catatan opsional.
+- `ExpenseController` + resource route `expenses` dengan daftar (pencarian, filter kategori, dan
+  filter bulan), form tambah/edit, detail, dan soft delete.
+- `ExpensePolicy`: semua anggota dapat melihat; tambah/ubah/hapus hanya owner/admin.
+- Audit `expense.created`, `expense.updated`, dan `expense.deleted`.
+- Halaman pengeluaran dan item sidebar "Pengeluaran".
+- Tes `ExpenseManagementTest` (8), `ExpenseIsolationTest` (6), dan `Policies/ExpensePolicyTest` (6).
+
+### Security
+
+- `Expense` memakai scope workspace; akses lintas workspace menghasilkan `404`.
+- Mutasi pengeluaran dibatasi owner/admin dan setiap perubahan menulis audit.
+- Penghapusan bersifat soft delete agar laporan historis tetap dapat direproduksi.
+- Jumlah divalidasi sebagai literal desimal sebelum disentuh `Money`, sehingga input bukan angka
+  tidak memicu exception.
+
 ### P2 — penjualan & tautan invoice (3 Desember 2026)
 
 Slice kedua P2 menambahkan modul penjualan append-only di atas katalog produk. Setiap penjualan
