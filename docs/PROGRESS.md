@@ -16,7 +16,7 @@ Terakhir diperbarui: **4 Desember 2026**
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
-| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Berjalan** (slice pengeluaran selesai) |
+| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Berjalan** (pengeluaran + laporan laba selesai) |
 
 ## Checklist Fase 1
 
@@ -354,7 +354,7 @@ harga katalog, mengurangi stok produk yang dilacak, dan dapat diubah menjadi sat
 ## Checklist P3 — keuangan operasional & kontrol penjualan
 
 P3 melengkapi sisi biaya dan laba setelah P2 menambahkan penjualan, lalu menangani koreksi
-penjualan. Slice pertama (pengeluaran) sudah selesai; laporan laba dan retur/void menyusul.
+penjualan. Slice pengeluaran dan laporan laba sudah selesai; retur/void penjualan menyusul.
 
 ### Slice 1 — pengeluaran
 
@@ -372,21 +372,33 @@ penjualan. Slice pertama (pengeluaran) sudah selesai; laporan laba dan retur/voi
 | Pengujian isolasi | `ExpenseIsolationTest` (6 test) untuk detail/edit/update/hapus/daftar lintas workspace dan scope fail-closed | Selesai |
 | Pengujian policy | `Policies/ExpensePolicyTest` (6 test) untuk owner, admin, anggota, outsider, pengeluaran asing, dan tanpa konteks | Selesai |
 
+### Slice 2 — laporan laba & margin
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Snapshot modal | Migrasi `sale_items.cost_price`; `CreateSaleAction` menyalin `products.cost_price` saat penjualan dibuat | Selesai |
+| Basis pendapatan | `WorkspaceMetrics::paidInvoiceRevenue()` menghitung invoice lunas pada tanggal pembayaran terakhir; invoice sebagian/terbit tidak dihitung | Selesai |
+| Laba bersih | `profitSummary()` mengurangi pendapatan kas dengan pengeluaran periode memakai `Money` | Selesai |
+| HPP & margin kotor | `costOfGoodsSold()` menjumlahkan kuantitas × snapshot `cost_price` dari penjualan tertaut invoice lunas; margin dihitung dari laba kotor dibagi pendapatan | Selesai |
+| Disclosure modal | Item tanpa snapshot modal dihitung Rp 0 dan jumlahnya ditampilkan sebagai peringatan di laporan | Selesai |
+| Breakdown pengeluaran | `expensesByCategory()` menyajikan total per kategori pada periode terpilih | Selesai |
+| UI laporan | Bagian "Laba & margin" dan tabel pengeluaran per kategori di `/reports` | Selesai |
+| UI dashboard | Strip pendapatan kas, pengeluaran, dan laba bersih di dashboard | Selesai |
+| Pengujian | `ProfitReportTest` (8 test) untuk basis kas, snapshot HPP, modal kosong, laba negatif, breakdown, isolasi tenant, dashboard, dan batas periode | Selesai |
+
 ### Slice berikutnya (belum dikerjakan)
 
 | Item | Rencana | Status |
 | --- | --- | --- |
-| Snapshot modal | Tambah `cost_price` ke `sale_items` agar margin historis stabil | Belum |
-| Laporan laba | Pendapatan invoice lunas (basis kas) dikurangi pengeluaran, plus margin kotor per periode | Belum |
 | Retur/void penjualan | Dokumen retur baru yang mengembalikan stok dan menyesuaikan nilai finansial | Belum |
 
 ## Verifikasi terakhir
 
-Dijalankan pada 4 Desember 2026 (setelah slice pengeluaran P3):
+Dijalankan pada 4 Desember 2026 (setelah slice laporan laba P3):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 416 test, 416 passed, 1.920 assertions, ±97 detik
+→ 424 test, 424 passed, 1.959 assertions, ±82 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -507,10 +519,8 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
 7. Kerjakan 2FA setelah dependensi TOTP disetujui.
-8. Lanjutkan P3: tambah snapshot `cost_price` pada `sale_items`, lalu bangun laporan laba berbasis
-   invoice lunas (kas) dikurangi pengeluaran.
-9. Setelah pengeluaran dan laporan laba stabil, kerjakan retur/void penjualan sebagai dokumen baru
-   yang mengembalikan stok.
+8. Lanjutkan P3 slice 3: kerjakan retur/void penjualan sebagai dokumen baru yang mengembalikan
+   stok dan menyesuaikan nilai finansial tanpa mengubah penjualan asal.
 
 ## Riwayat
 

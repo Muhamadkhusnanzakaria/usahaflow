@@ -5,6 +5,32 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P3 — laporan laba & margin (4 Desember 2026)
+
+Slice kedua P3 menambahkan laporan laba berbasis kas di halaman laporan dan ringkasan di dashboard.
+Pendapatan hanya menghitung invoice lunas pada tanggal pembayaran terakhir, lalu dikurangi
+pengeluaran periode dan harga pokok penjualan (HPP) dari penjualan yang tertaut ke invoice tersebut.
+
+### Added
+
+- Migrasi `sale_items.cost_price` (nullable, decimal 18,2) yang membekukan harga modal katalog saat
+  penjualan dibuat agar margin historis tidak berubah ketika harga modal produk diedit.
+- `CreateSaleAction` dan `SaleWriter` menyalin `products.cost_price` ke setiap baris penjualan;
+  `SaleItem` menambahkan `cost_price` pada fillable dan cast decimal.
+- `WorkspaceMetrics` menambahkan `paidInvoiceRevenue()`, `expensesTotal()`, `expensesByCategory()`,
+  `costOfGoodsSold()`, dan `profitSummary()` dengan aritmetika `Money`.
+- Halaman laporan menampilkan bagian "Laba & margin" (pendapatan kas, pengeluaran, laba bersih,
+  margin kotor), peringatan item tanpa snapshot modal, dan tabel pengeluaran per kategori.
+- Dashboard menampilkan strip ringkas pendapatan kas, pengeluaran, dan laba bersih.
+- `ProfitReportTest` (8 test) untuk basis kas, HPP snapshot, item tanpa modal, laba negatif,
+  breakdown kategori, isolasi tenant, dashboard, dan batas periode.
+
+### Security
+
+- Laporan laba hanya membaca data workspace aktif lewat scope model; invoice, penjualan, dan
+  pengeluaran tenant lain tidak ikut terhitung.
+- HPP hanya dijumlahkan dari penjualan yang tertaut ke invoice lunas milik workspace aktif.
+
 ### P3 — pengeluaran (4 Desember 2026)
 
 Slice pertama P3 menambahkan pencatatan pengeluaran operasional per workspace sebagai fondasi

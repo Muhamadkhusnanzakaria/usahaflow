@@ -30,7 +30,7 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **29 tabel dan 26 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **29 tabel dan 27 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
@@ -39,7 +39,8 @@ dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_seq
 tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada. P1
 menambahkan kolom `clients.portal_token`, `invoices.public_token`, `invoices.last_reminder_at`, dan
 `invoices.reminder_count` tanpa tabel baru. P2 menambahkan 5 tabel: `products`, `stock_movements`,
-`sales`, `sale_items`, dan `sale_sequences`. P3 menambahkan 1 tabel: `expenses`.
+`sales`, `sale_items`, dan `sale_sequences`. P3 menambahkan 1 tabel `expenses`, kolom
+`sale_items.cost_price`, serta tidak mengubah jumlah tabel.
 
 ### Tabel bawaan Laravel
 
@@ -523,14 +524,15 @@ Catatan perilaku:
 | `unit` | varchar(20) | satuan saat penjualan |
 | `quantity` | decimal(12,3), default 1 | 1–3 desimal, harus > 0 |
 | `unit_price` | decimal(18,2), default 0 | harga katalog saat penjualan |
+| `cost_price` | decimal(18,2), nullable | snapshot harga modal katalog saat penjualan (P3) |
 | `line_total` | decimal(18,2), default 0 | `quantity × unit_price` via `Money` |
 | `sort_order` | smallint unsigned, default 0 | urutan baris |
 | `created_at`, `updated_at` | timestamp | UTC |
 
 Catatan perilaku:
 
-- Deskripsi, satuan, dan harga dibekukan saat penjualan dicatat; perubahan katalog tidak menulis
-  ulang riwayat.
+- Deskripsi, satuan, harga, dan harga modal dibekukan saat penjualan dicatat; perubahan katalog
+  tidak menulis ulang riwayat. `cost_price` nullable untuk produk tanpa modal dan baris lama.
 
 #### `sale_sequences`
 
@@ -599,6 +601,7 @@ Indeks dan constraint:
 | `2026_12_03_080833_create_sales_table` | `sales` + FK klien/invoice, nomor `SAL`, total desimal, unique `(workspace_id, sale_number)` |
 | `2026_12_03_080834_create_sale_items_table` | `sale_items` + FK penjualan/produk, snapshot deskripsi/satuan/harga |
 | `2026_12_03_102403_create_expenses_table` | `expenses` + FK workspace/pembuat, soft delete, indeks tanggal dan kategori |
+| `2026_12_04_084859_add_cost_price_to_sale_items_table` | `sale_items.cost_price` nullable untuk snapshot modal historis |
 
 ## 3. Konvensi skema
 

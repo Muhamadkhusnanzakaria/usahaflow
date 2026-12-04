@@ -30,6 +30,7 @@ class SaleManagementTest extends TestCase
             'name' => 'Kopi Arabika',
             'unit' => 'pcs',
             'price' => '150000.00',
+            'cost_price' => '90000.00',
         ]);
 
         $response = $this->actingAs($owner)->post(route('sales.store'), $this->payload([
@@ -64,6 +65,7 @@ class SaleManagementTest extends TestCase
         $this->assertSame('pcs', $item->unit);
         $this->assertSame('2.000', (string) $item->quantity);
         $this->assertSame('150000.00', (string) $item->unit_price);
+        $this->assertSame('90000.00', (string) $item->cost_price);
         $this->assertSame('300000.00', (string) $item->line_total);
 
         $this->assertSame('8.000', (string) $product->fresh()->stock_quantity);

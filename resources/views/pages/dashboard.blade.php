@@ -116,6 +116,33 @@
             />
         </section>
 
+        {{-- Cash-basis profitability --}}
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Laba berbasis kas">
+            <x-stat-card
+                label="Pendapatan kas"
+                :value="\App\Support\Formatter::rupiah($profit['revenue'])"
+                hint="Invoice lunas pada periode"
+                icon="wallet"
+                tone="success"
+            />
+
+            <x-stat-card
+                label="Pengeluaran"
+                :value="\App\Support\Formatter::rupiah($profit['expenses'])"
+                :hint="'Biaya · '.$period->label()"
+                icon="receipt"
+                tone="warning"
+            />
+
+            <x-stat-card
+                label="Laba bersih"
+                :value="\App\Support\Formatter::rupiah($profit['net_profit'])"
+                hint="Pendapatan kas − pengeluaran"
+                icon="chart"
+                :tone="\App\Support\Money::isNegative($profit['net_profit']) ? 'warning' : 'brand'"
+            />
+        </section>
+
         {{-- Clients + members --}}
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
             <x-card

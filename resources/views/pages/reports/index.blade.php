@@ -70,6 +70,63 @@
             />
         </section>
 
+        {{-- Profitability (cash basis) --}}
+        <section class="space-y-3" aria-label="Laba dan margin">
+            <div class="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                    <h2 class="font-display text-lg font-bold text-ink">Laba &amp; margin</h2>
+                    <p class="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                        Pendapatan dihitung dari invoice lunas (basis kas) pada tanggal pembayaran terakhir,
+                        dikurangi pengeluaran dan harga pokok penjualan yang tertaut ke invoice tersebut.
+                    </p>
+                </div>
+
+                <x-badge variant="outline" icon="calendar">{{ $period->rangeLabel() }}</x-badge>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <x-stat-card
+                    label="Pendapatan kas"
+                    :value="\App\Support\Formatter::rupiah($profit['revenue'])"
+                    hint="Hanya invoice lunas"
+                    icon="wallet"
+                    tone="success"
+                />
+
+                <x-stat-card
+                    label="Pengeluaran"
+                    :value="\App\Support\Formatter::rupiah($profit['expenses'])"
+                    hint="Biaya operasional periode"
+                    icon="receipt"
+                    tone="warning"
+                />
+
+                <x-stat-card
+                    label="Laba bersih"
+                    :value="\App\Support\Formatter::rupiah($profit['net_profit'])"
+                    hint="Pendapatan kas − pengeluaran"
+                    icon="chart"
+                    :tone="\App\Support\Money::isNegative($profit['net_profit']) ? 'warning' : 'brand'"
+                />
+
+                <x-stat-card
+                    label="Margin kotor"
+                    :value="$profit['gross_margin'].'%'"
+                    :hint="'HPP '.\App\Support\Formatter::rupiah($profit['cogs'])"
+                    icon="percent"
+                    tone="neutral"
+                />
+            </div>
+
+            @if ($profit['missing_cost_items'] > 0)
+                <p class="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-ink-soft">
+                    {{ $profit['missing_cost_items'] }} item penjualan tertaut invoice lunas belum memiliki
+                    snapshot harga modal. HPP dihitung Rp 0 untuk item tersebut, jadi margin kotor dapat
+                    terlihat lebih tinggi dari sebenarnya.
+                </p>
+            @endif
+        </section>
+
         {{-- Current conditions --}}
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label="Kondisi saat ini">
             <div class="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-4 shadow-card">
@@ -331,6 +388,60 @@
                 @endif
             </x-card>
         </div>
+
+        {{-- Expense breakdown --}}
+        <x-card
+            title="Pengeluaran per kategori"
+            description="Total biaya pada periode terpilih, dikelompokkan menurut kategori pengeluaran."
+        >
+            <x-slot:header>
+                <x-badge variant="neutral">{{ \App\Support\Formatter::rupiah($profit['expenses']) }}</x-badge>
+            </x-slot:header>
+
+            @if (collect($expensesByCategory)->sum(fn (array $row): int => $row['count']) === 0)
+                <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-muted/40 px-5 py-8 text-center">
+                    <span class="inline-flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                        <x-icon name="wallet" class="size-5" />
+                    </span>
+
+                    <p class="mt-3 text-sm font-semibold text-ink">Belum ada pengeluaran</p>
+                    <p class="mt-1 max-w-xs text-xs leading-relaxed text-muted">
+                        Catat biaya operasional agar laporan laba mencerminkan pengeluaran sebenarnya.
+                    </p>
+
+                    <x-button :href="route('expenses.create')" class="mt-4" variant="secondary" size="sm" icon="plus">
+                        Catat pengeluaran
+                    </x-button>
+                </div>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="text-[0.625rem] uppercase tracking-[0.12em] text-muted">
+                                <th scope="col" class="pb-2 pr-3 font-semibold">Kategori</th>
+                                <th scope="col" class="pb-2 px-3 text-right font-semibold">Transaksi</th>
+                                <th scope="col" class="pb-2 pl-3 text-right font-semibold">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-line/80">
+                            @foreach ($expensesByCategory as $row)
+                                @continue($row['count'] === 0)
+
+                                <tr>
+                                    <td class="py-2 pr-3">
+                                        <x-badge :variant="$row['category']->tone()">{{ $row['category']->label() }}</x-badge>
+                                    </td>
+                                    <td class="px-3 py-2 text-right font-semibold text-ink">{{ $row['count'] }}</td>
+                                    <td class="py-2 pl-3 text-right text-muted">
+                                        {{ \App\Support\Formatter::rupiah($row['total']) }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </x-card>
 
         <p class="pb-2 text-center text-[0.6875rem] text-muted">
             Pendapatan, jumlah pembayaran, tren bulanan, dan klien teratas mengikuti periode terpilih.

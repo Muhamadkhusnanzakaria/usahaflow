@@ -2,13 +2,16 @@
 
 namespace App\Support;
 
+use App\Enums\ExpenseCategory;
 use App\Enums\InvoiceStatus;
 use App\Enums\ProjectStatus;
 use App\Enums\TaskStatus;
 use App\Models\Client;
+use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Project;
+use App\Models\SaleItem;
 use App\Models\Task;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -279,6 +282,126 @@ final class WorkspaceMetrics
         }
 
         return $breakdown;
+    }
+
+    /**
+     * Revenue recognised on a cash basis: a paid invoice counts once, on the
+     * date of its final payment. Partially paid invoices are excluded so the
+     * figure never mixes collected cash with outstanding balances.
+     */
+    public function paidInvoiceRevenue(ReportPeriod $period): string
+    {
+        $query = $this->settledPaidInvoiceQuery($period);
+
+        return Money::round((string) $query->sum('invoices.total'));
+    }
+
+    public function expensesTotal(ReportPeriod $period): string
+    {
+        $query = $period->applyTo(Expense::query(), 'expense_date');
+
+        return Money::round((string) $query->sum('amount'));
+    }
+
+    /**
+     * Expense totals grouped by category for the selected period.
+     *
+     * @return array<string, array{category: ExpenseCategory, count: int, total: string}>
+     */
+    public function expensesByCategory(ReportPeriod $period): array
+    {
+        $rows = $period->applyTo(Expense::query(), 'expense_date')
+            ->selectRaw('category, COUNT(*) as expense_count, COALESCE(SUM(amount), 0) as total')
+            ->groupBy('category')
+            ->get()
+            ->keyBy(fn (Expense $row): string => $row->category instanceof ExpenseCategory
+                ? $row->category->value
+                : (string) $row->category);
+
+        $breakdown = [];
+
+        foreach (ExpenseCategory::cases() as $category) {
+            $row = $rows->get($category->value);
+
+            $breakdown[$category->value] = [
+                'category' => $category,
+                'count' => (int) ($row->expense_count ?? 0),
+                'total' => Money::round((string) ($row->total ?? '0')),
+            ];
+        }
+
+        return $breakdown;
+    }
+
+    /**
+     * Cost of goods sold for sales linked to the paid invoices recognised in
+     * the period. Rows without a cost snapshot contribute zero and are counted
+     * so the report can disclose the limitation.
+     *
+     * @return array{cogs: string, missing_cost_items: int}
+     */
+    public function costOfGoodsSold(ReportPeriod $period): array
+    {
+        $invoiceIds = $this->settledPaidInvoiceQuery($period)->select('invoices.id');
+
+        $rows = SaleItem::query()
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->whereNotNull('sales.invoice_id')
+            ->whereIn('sales.invoice_id', $invoiceIds)
+            ->selectRaw('COALESCE(SUM(sale_items.quantity * COALESCE(sale_items.cost_price, 0)), 0) as cogs')
+            ->selectRaw('COALESCE(SUM(CASE WHEN sale_items.cost_price IS NULL THEN 1 ELSE 0 END), 0) as missing')
+            ->first();
+
+        return [
+            'cogs' => Money::round((string) ($rows->cogs ?? '0')),
+            'missing_cost_items' => (int) ($rows->missing ?? 0),
+        ];
+    }
+
+    /**
+     * Cash-basis profit summary for one period.
+     *
+     * @return array{revenue: string, expenses: string, cogs: string, gross_profit: string, net_profit: string, gross_margin: string, missing_cost_items: int}
+     */
+    public function profitSummary(ReportPeriod $period): array
+    {
+        $revenue = $this->paidInvoiceRevenue($period);
+        $expenses = $this->expensesTotal($period);
+        $cost = $this->costOfGoodsSold($period);
+        $gross = Money::sub($revenue, $cost['cogs']);
+        $net = Money::sub($revenue, $expenses);
+        $margin = Money::isZero($revenue)
+            ? '0.00'
+            : Money::mul(Money::divide($gross, $revenue, 6), '100');
+
+        return [
+            'revenue' => $revenue,
+            'expenses' => $expenses,
+            'cogs' => $cost['cogs'],
+            'gross_profit' => $gross,
+            'net_profit' => $net,
+            'gross_margin' => $margin,
+            'missing_cost_items' => $cost['missing_cost_items'],
+        ];
+    }
+
+    /**
+     * Paid invoices recognised in the period, keyed by their final payment date.
+     *
+     * @return Builder<Invoice>
+     */
+    private function settledPaidInvoiceQuery(ReportPeriod $period): Builder
+    {
+        $settlements = Payment::query()
+            ->selectRaw('invoice_id, MAX(paid_at) as settled_at')
+            ->groupBy('invoice_id');
+
+        $query = Invoice::query()
+            ->joinSub($settlements, 'settlements', fn ($join) => $join
+                ->on('settlements.invoice_id', '=', 'invoices.id'))
+            ->where('invoices.status', InvoiceStatus::Paid->value);
+
+        return $period->applyTo($query, 'settlements.settled_at');
     }
 
     /**

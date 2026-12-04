@@ -4,11 +4,12 @@ Dokumen ini menjelaskan cara menyiapkan UsahaFlow di server produksi. Isinya ada
 **prosedur yang sudah disiapkan**, bukan bukti bahwa aplikasi sudah diuji di server nyata.
 
 > **Status P3:** audit MVP, hardening produksi, P1 (tautan publik, pengingat, portal, ekspor/
-> impor, monitoring), P2 (produk, stok, dan penjualan), serta slice pengeluaran P3 sudah ada. Fitur
-> P2 memverifikasi pengurangan stok otomatis dari penjualan dan konversi penjualan ke invoice draf;
-> P3 menambahkan pencatatan pengeluaran dengan audit dan soft delete. Aplikasi **belum boleh disebut
-> production ready** sebelum seluruh item di bagian [Checklist go-live](#checklist-go-live)
-> terpenuhi dan diverifikasi di lingkungan staging/produksi.
+> impor, monitoring), P2 (produk, stok, dan penjualan), serta P3 (pengeluaran dan laporan laba
+> berbasis kas) sudah ada. Fitur P2 memverifikasi pengurangan stok otomatis dari penjualan dan
+> konversi penjualan ke invoice draf; P3 menambahkan pencatatan pengeluaran dengan audit dan soft
+> delete serta laporan laba dari invoice lunas, pengeluaran, dan snapshot harga modal. Aplikasi
+> **belum boleh disebut production ready** sebelum seluruh item di bagian
+> [Checklist go-live](#checklist-go-live) terpenuhi dan diverifikasi di lingkungan staging/produksi.
 
 ## 1. Kebutuhan server
 
@@ -119,7 +120,7 @@ php artisan migrate --force
 ```
 
 - Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi, P1 tiga migrasi, P2 lima migrasi,
-  dan P3 satu migrasi, sehingga total 26 migrasi dan 29 tabel.
+  dan P3 dua migrasi, sehingga total 27 migrasi dan 29 tabel.
 - Migrasi P0 membuat tabel billing/invitations, men-seed paket Gratis/Pro, dan mem-backfill
   langganan untuk workspace lama. Periksa jumlah langganan setelah migrasi.
 - Jangan memakai `migrate:fresh` di produksi.
@@ -372,6 +373,10 @@ tersebut valid.
 - [ ] Pengeluaran dapat dicatat, difilter per kategori/bulan, dan di-soft-delete oleh owner/admin;
       anggota hanya dapat melihat; jumlah non-positif dan tanggal masa depan ditolak.
 - [ ] Pengeluaran lintas workspace mengembalikan `404`; setiap mutasi menulis audit `expense.*`.
+- [ ] Laporan laba hanya mengakui invoice lunas pada tanggal pembayaran terakhir, mengurangi
+      pengeluaran periode, dan menampilkan peringatan bila ada item tanpa snapshot modal.
+- [ ] Margin historis tidak berubah setelah `products.cost_price` diedit, dan data tenant lain tidak
+      ikut terhitung.
 - [ ] Kirim invoice ke email nyata berhasil dan muncul di `audit_logs` sebagai `invoice.sent`.
 - [ ] `invoices:send-reminders --dry-run` menampilkan kandidat yang benar; pengingat nyata terkirim
       pada H-3/hari-H dan tidak terkirim dua kali pada hari yang sama.
@@ -395,5 +400,5 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
 - CSP masih mengizinkan inline script/style dan `unsafe-eval` demi kompatibilitas Alpine.js; ini
   bukan CSP ketat.
 - Penjualan bersifat append-only: belum ada edit, hapus, retur, atau void penjualan.
-- Laporan laba berbasis pengeluaran dan invoice lunas, serta snapshot `cost_price` pada item
-  penjualan, belum dibuat.
+- Laporan laba mengandalkan snapshot modal; invoice yang dibuat langsung tanpa penjualan tertaut
+  tidak memiliki HPP sehingga margin kotornya dapat terlihat lebih tinggi.

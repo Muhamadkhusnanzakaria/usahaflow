@@ -47,6 +47,7 @@ class DashboardController extends Controller
             'overdueInvoicesCount' => $metrics->overdueInvoicesCount(),
             'overdueAmount' => $metrics->overdueTotal(),
             'recentInvoices' => $metrics->recentInvoices(),
+            'profit' => $metrics->profitSummary($period),
             'status' => $status,
             'checklist' => $systemStatus->checklist($status),
         ]);

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'unit',
     'quantity',
     'unit_price',
+    'cost_price',
     'line_total',
     'sort_order',
 ])]
@@ -27,6 +28,7 @@ class SaleItem extends Model
     protected $casts = [
         'quantity' => 'decimal:3',
         'unit_price' => 'decimal:2',
+        'cost_price' => 'decimal:2',
         'line_total' => 'decimal:2',
     ];
 

@@ -152,6 +152,10 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     sebelum `Money` dipanggil agar input bukan angka ditolak sebagai error validasi, bukan exception.
     Penghapusan bersifat soft delete dan setiap mutasi (`expense.created`, `expense.updated`,
     `expense.deleted`) menulis audit. Akses lintas workspace menghasilkan `404`.
+19. **Laporan laba** hanya membaca data workspace aktif lewat scope model (invoice, pembayaran,
+    penjualan, dan pengeluaran). HPP dijumlahkan dari penjualan yang tertaut ke invoice lunas milik
+    workspace tersebut; tidak ada data tenant lain yang ikut terhitung. Halaman laporan bersifat
+    read-only dan tidak menambahkan jalur tulis baru.
 
 Aturan untuk modul berikutnya:
 

@@ -39,7 +39,7 @@ class SaleFactory extends Factory
     /**
      * Attach items and recompute totals from them.
      *
-     * @param  array<int, array{product_id?: int|null, description?: string, unit?: string, quantity: string|int|float, unit_price: string|int|float}>  $items
+     * @param  array<int, array{product_id?: int|null, description?: string, unit?: string, quantity: string|int|float, unit_price: string|int|float, cost_price?: string|int|float|null}>  $items
      */
     public function withItems(array $items): static
     {
@@ -53,6 +53,7 @@ class SaleFactory extends Factory
                     'unit' => $item['unit'] ?? 'pcs',
                     'quantity' => (string) $item['quantity'],
                     'unit_price' => (string) $item['unit_price'],
+                    'cost_price' => isset($item['cost_price']) ? (string) $item['cost_price'] : null,
                 ];
             }
 

@@ -16,7 +16,7 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
   invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
   yang dihitung dari data aktual; Fase 7 adalah audit dan pengerasan MVP tanpa modul bisnis baru.
   P0 menambahkan fondasi komersial, P1 tautan invoice publik dan data, P2 produk, stok, dan
-  penjualan, serta P3 pengeluaran sebagai fondasi laporan laba.
+  penjualan, serta P3 pengeluaran dan laporan laba berbasis kas.
 
 ## 2. Gaya arsitektur
 
@@ -537,6 +537,29 @@ Slice pertama P3 menambahkan pencatatan biaya operasional sebagai fondasi lapora
    dan hapus hanya owner/admin. Scope workspace membuat akses lintas workspace menjadi `404`.
 6. Setiap mutasi menulis audit `expense.created`, `expense.updated`, atau `expense.deleted`.
    Penghapusan memakai soft delete agar laporan historis tetap konsisten.
+
+## 8m. Laporan laba P3
+
+Slice kedua P3 menambahkan laporan laba berbasis kas yang menggabungkan invoice, penjualan, dan
+pengeluaran tanpa membuat tabel baru.
+
+1. `sale_items.cost_price` menyimpan snapshot harga modal katalog saat penjualan dibuat. Snapshot
+   ini nullable karena produk boleh tidak punya harga modal dan baris lama belum memilikinya.
+   `CreateSaleAction` dan `SaleWriter` menyalin nilai tersebut; laporan tidak pernah membaca
+   `products.cost_price` terbaru sehingga margin historis stabil.
+2. `WorkspaceMetrics::paidInvoiceRevenue()` hanya menghitung invoice berstatus `paid`. Tanggal
+   pengakuan adalah `MAX(payments.paid_at)` untuk invoice tersebut, sehingga invoice yang dibayar
+   bertahap diakui sekali pada pembayaran terakhir dan invoice sebagian tidak dihitung.
+3. `expensesTotal()` menjumlahkan pengeluaran pada `expense_date` di dalam periode; laba bersih
+   adalah pendapatan kas dikurangi pengeluaran.
+4. `costOfGoodsSold()` menjumlahkan `quantity × cost_price` dari `sale_items` yang penjualannya
+   tertaut ke invoice lunas pada periode tersebut. Baris tanpa snapshot modal dihitung Rp 0 dan
+   jumlahnya dilaporkan agar pengguna tahu margin dapat lebih tinggi dari sebenarnya.
+5. Margin kotor adalah laba kotor (`revenue − COGS`) dibagi pendapatan, memakai `Money`; pembagian
+   nol dikembalikan sebagai `0.00`.
+6. Halaman laporan menampilkan kartu laba, peringatan snapshot modal, dan breakdown pengeluaran per
+   kategori; dashboard menampilkan strip ringkas pendapatan kas, pengeluaran, dan laba bersih.
+   Semua agregasi memakai scope workspace sehingga data tenant lain tidak ikut terhitung.
 
 ## 9. Peran
 

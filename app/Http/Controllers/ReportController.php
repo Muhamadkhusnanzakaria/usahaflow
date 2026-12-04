@@ -39,6 +39,8 @@ class ReportController extends Controller
             'invoiceBreakdown' => $metrics->invoiceBreakdown(),
             'projectBreakdown' => $metrics->projectBreakdown(),
             'overdueInvoices' => $metrics->overdueInvoices(6),
+            'profit' => $metrics->profitSummary($period),
+            'expensesByCategory' => $metrics->expensesByCategory($period),
         ]);
     }
 }

@@ -74,6 +74,7 @@ final class CreateSaleAction
                     'unit' => $product->unit,
                     'quantity' => (string) $item['quantity'],
                     'unit_price' => (string) $product->price,
+                    'cost_price' => $product->cost_price !== null ? (string) $product->cost_price : null,
                 ];
             }
 

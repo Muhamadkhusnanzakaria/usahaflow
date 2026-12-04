@@ -333,6 +333,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   ubah, dan hapus hanya owner/admin. Jumlah divalidasi sebagai literal desimal positif sebelum
   `Money` dipanggil, dan tanggal tidak boleh melewati hari ini. Hapus memakai soft delete agar
   laporan historis stabil; setiap mutasi menulis audit `expense.*`.
+- Laporan laba di `/reports` memakai basis kas: hanya invoice lunas yang diakui, pada tanggal
+  pembayaran terakhir. HPP diambil dari snapshot `sale_items.cost_price` milik penjualan yang
+  tertaut ke invoice tersebut; jangan membaca `products.cost_price` terbaru untuk laporan historis.
+  Item tanpa snapshot dihitung Rp 0 dan dilaporkan sebagai peringatan.
 - Pengingat jatuh tempo: `php artisan invoices:send-reminders --dry-run` untuk melihat kandidat,
   lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
   `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar
