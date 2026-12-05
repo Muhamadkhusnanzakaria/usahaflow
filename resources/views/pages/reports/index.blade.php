@@ -77,20 +77,29 @@
                     <h2 class="font-display text-lg font-bold text-ink">Laba &amp; margin</h2>
                     <p class="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
                         Pendapatan dihitung dari invoice lunas (basis kas) pada tanggal pembayaran terakhir,
-                        dikurangi pengeluaran dan harga pokok penjualan yang tertaut ke invoice tersebut.
+                        dikurangi retur pada invoice lunas, pengeluaran, dan harga pokok penjualan yang tertaut
+                        ke invoice tersebut.
                     </p>
                 </div>
 
                 <x-badge variant="outline" icon="calendar">{{ $period->rangeLabel() }}</x-badge>
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <x-stat-card
-                    label="Pendapatan kas"
+                    label="Pendapatan bersih"
                     :value="\App\Support\Formatter::rupiah($profit['revenue'])"
-                    hint="Hanya invoice lunas"
+                    :hint="'Lunas '.\App\Support\Formatter::rupiah($profit['paid_revenue']).' − retur '.\App\Support\Formatter::rupiah($profit['returns'])"
                     icon="wallet"
                     tone="success"
+                />
+
+                <x-stat-card
+                    label="Retur"
+                    :value="\App\Support\Formatter::rupiah($profit['returns'])"
+                    :hint="$profit['returns_count'].' retur pada invoice lunas'"
+                    icon="refresh"
+                    tone="warning"
                 />
 
                 <x-stat-card
@@ -104,7 +113,7 @@
                 <x-stat-card
                     label="Laba bersih"
                     :value="\App\Support\Formatter::rupiah($profit['net_profit'])"
-                    hint="Pendapatan kas − pengeluaran"
+                    hint="Pendapatan bersih − pengeluaran"
                     icon="chart"
                     :tone="\App\Support\Money::isNegative($profit['net_profit']) ? 'warning' : 'brand'"
                 />
@@ -112,7 +121,7 @@
                 <x-stat-card
                     label="Margin kotor"
                     :value="$profit['gross_margin'].'%'"
-                    :hint="'HPP '.\App\Support\Formatter::rupiah($profit['cogs'])"
+                    :hint="'HPP neto '.\App\Support\Formatter::rupiah($profit['cogs'])"
                     icon="percent"
                     tone="neutral"
                 />
@@ -123,6 +132,23 @@
                     {{ $profit['missing_cost_items'] }} item penjualan tertaut invoice lunas belum memiliki
                     snapshot harga modal. HPP dihitung Rp 0 untuk item tersebut, jadi margin kotor dapat
                     terlihat lebih tinggi dari sebenarnya.
+                </p>
+            @endif
+
+            @if ($profit['missing_return_cost_items'] > 0)
+                <p class="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-ink-soft">
+                    {{ $profit['missing_return_cost_items'] }} item retur belum memiliki snapshot harga modal.
+                    Pengurangan HPP untuk item tersebut dihitung Rp 0, jadi HPP neto dapat terlihat lebih
+                    tinggi dari sebenarnya.
+                </p>
+            @endif
+
+            @if ($profit['excluded_returns_count'] > 0)
+                <p class="rounded-xl border border-line bg-surface-muted px-4 py-3 text-xs leading-relaxed text-ink-soft">
+                    {{ $profit['excluded_returns_count'] }} retur senilai
+                    {{ \App\Support\Formatter::rupiah($profit['excluded_returns_value']) }} tidak mengurangi
+                    pendapatan karena invoice terkait belum lunas. Stok sudah dikembalikan, tetapi pendapatan
+                    kasnya belum pernah diakui.
                 </p>
             @endif
         </section>

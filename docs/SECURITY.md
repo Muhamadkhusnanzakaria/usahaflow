@@ -153,9 +153,10 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     Penghapusan bersifat soft delete dan setiap mutasi (`expense.created`, `expense.updated`,
     `expense.deleted`) menulis audit. Akses lintas workspace menghasilkan `404`.
 19. **Laporan laba** hanya membaca data workspace aktif lewat scope model (invoice, pembayaran,
-    penjualan, dan pengeluaran). HPP dijumlahkan dari penjualan yang tertaut ke invoice lunas milik
-    workspace tersebut; tidak ada data tenant lain yang ikut terhitung. Halaman laporan bersifat
-    read-only dan tidak menambahkan jalur tulis baru.
+    penjualan, retur, dan pengeluaran). HPP dijumlahkan dari penjualan yang tertaut ke invoice lunas
+    milik workspace tersebut; tidak ada data tenant lain yang ikut terhitung. Retur yang mengurangi
+    pendapatan/HPP dibatasi ke retur yang penjualannya tertaut invoice lunas dan tetap memakai scope
+    workspace. Halaman laporan bersifat read-only dan tidak menambahkan jalur tulis baru.
 20. **Retur penjualan** memakai scope workspace dan `SaleReturnPolicy` untuk tampilan; pencatatan
     diotorisasi lewat `SalePolicy@recordReturn` sehingga semua anggota boleh mencatat. Item retur
     wajib milik penjualan asal dan kuantitas tidak boleh melebihi sisa yang belum diretur. Stok

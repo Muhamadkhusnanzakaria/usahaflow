@@ -263,7 +263,8 @@ class ProfitReportTest extends TestCase
         $response = $this->actingAs($user)->get(route('dashboard'));
 
         $response->assertOk()
-            ->assertSee('Pendapatan kas')
+            ->assertSee('Pendapatan bersih')
+            ->assertSee('Retur')
             ->assertSee('Laba bersih')
             ->assertSee('Rp 750.000')
             ->assertSee('Rp 500.000');
@@ -304,6 +305,100 @@ class ProfitReportTest extends TestCase
         $this->assertSame('600000.00', $lastMonth['revenue']);
     }
 
+    public function test_returns_on_paid_invoices_reduce_revenue_and_cogs(): void
+    {
+        $user = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($user);
+        $client = Client::factory()->create(['workspace_id' => $workspace->id]);
+
+        $invoice = $this->paidInvoice($client, '1000000.00');
+        $sale = $this->saleLinkedToInvoice($client, $invoice, '500000.00', '300000.00');
+
+        $this->recordReturn($user, $sale, '1');
+
+        $profit = $this->actingAs($user)
+            ->get(route('reports.index'))
+            ->viewData('profit');
+
+        $this->assertSame('1000000.00', $profit['paid_revenue']);
+        $this->assertSame('500000.00', $profit['returns']);
+        $this->assertSame('500000.00', $profit['revenue']);
+        $this->assertSame('300000.00', $profit['cogs']);
+        $this->assertSame('200000.00', $profit['gross_profit']);
+        $this->assertSame('500000.00', $profit['net_profit']);
+        $this->assertSame('40.00', $profit['gross_margin']);
+        $this->assertSame(1, $profit['returns_count']);
+        $this->assertSame(0, $profit['excluded_returns_count']);
+    }
+
+    public function test_returns_on_unpaid_invoices_are_disclosed_but_do_not_reduce_revenue(): void
+    {
+        $user = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($user);
+        $client = Client::factory()->create(['workspace_id' => $workspace->id]);
+
+        $invoice = Invoice::factory()
+            ->forClient($client)
+            ->issued()
+            ->withItems([['quantity' => '1', 'unit_price' => '1000000.00']])
+            ->create();
+
+        $sale = $this->saleLinkedToInvoice($client, $invoice, '500000.00', '300000.00');
+
+        $this->recordReturn($user, $sale, '1');
+
+        $response = $this->actingAs($user)->get(route('reports.index'));
+        $profit = $response->viewData('profit');
+
+        $this->assertSame('0.00', $profit['revenue']);
+        $this->assertSame('0.00', $profit['returns']);
+        $this->assertSame(1, $profit['excluded_returns_count']);
+        $this->assertSame('500000.00', $profit['excluded_returns_value']);
+
+        $response->assertSee('tidak mengurangi');
+    }
+
+    public function test_returns_outside_the_period_do_not_change_current_profit(): void
+    {
+        $user = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($user);
+        $client = Client::factory()->create(['workspace_id' => $workspace->id]);
+
+        $invoice = $this->paidInvoice($client, '1000000.00');
+        $sale = $this->saleLinkedToInvoice($client, $invoice, '500000.00', '300000.00');
+
+        $this->recordReturn($user, $sale, '1', '2026-04-15');
+
+        $thisMonth = $this->actingAs($user)
+            ->get(route('reports.index'))
+            ->viewData('profit');
+        $lastMonth = $this->actingAs($user)
+            ->get(route('reports.index', ['period' => 'last_month']))
+            ->viewData('profit');
+
+        $this->assertSame('0.00', $thisMonth['returns']);
+        $this->assertSame('1000000.00', $thisMonth['revenue']);
+        $this->assertSame('500000.00', $lastMonth['returns']);
+    }
+
+    public function test_missing_return_cost_snapshot_is_disclosed(): void
+    {
+        $user = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($user);
+        $client = Client::factory()->create(['workspace_id' => $workspace->id]);
+
+        $invoice = $this->paidInvoice($client, '1000000.00');
+        $sale = $this->saleLinkedToInvoice($client, $invoice, '500000.00', null);
+
+        $this->recordReturn($user, $sale, '1');
+
+        $response = $this->actingAs($user)->get(route('reports.index'));
+        $profit = $response->viewData('profit');
+
+        $this->assertSame(1, $profit['missing_return_cost_items']);
+        $response->assertSee('item retur belum memiliki');
+    }
+
     private function paidInvoice(Client $client, string $amount): Invoice
     {
         return Invoice::factory()
@@ -311,5 +406,49 @@ class ProfitReportTest extends TestCase
             ->withItems([['quantity' => '1', 'unit_price' => $amount]])
             ->paid($amount)
             ->create();
+    }
+
+    private function saleLinkedToInvoice(
+        Client $client,
+        Invoice $invoice,
+        string $unitPrice,
+        ?string $costPrice,
+    ): Sale {
+        $product = Product::factory()->service()->create([
+            'workspace_id' => $client->workspace_id,
+            'price' => $unitPrice,
+            'cost_price' => $costPrice,
+        ]);
+
+        return Sale::factory()
+            ->withItems([[
+                'product_id' => $product->id,
+                'description' => $product->name,
+                'unit' => $product->unit,
+                'quantity' => '2',
+                'unit_price' => $unitPrice,
+                'cost_price' => $costPrice,
+            ]])
+            ->create([
+                'workspace_id' => $client->workspace_id,
+                'client_id' => $client->id,
+                'invoice_id' => $invoice->id,
+            ]);
+    }
+
+    private function recordReturn(User $user, Sale $sale, string $quantity, ?string $date = null): void
+    {
+        $item = $sale->items()->firstOrFail();
+
+        $this->actingAs($user)
+            ->post(route('sales.returns.store', $sale), [
+                'return_date' => $date ?? now()->toDateString(),
+                'reason' => 'Barang rusak',
+                'notes' => null,
+                'items' => [
+                    ['sale_item_id' => (string) $item->id, 'quantity' => $quantity],
+                ],
+            ])
+            ->assertSessionHasNoErrors();
     }
 }

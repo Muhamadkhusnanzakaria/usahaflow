@@ -5,6 +5,25 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P3 — laporan laba sadar retur (6 Desember 2026)
+
+Laporan laba berbasis kas kini memperhitungkan retur penjualan. Retur yang tertaut ke invoice lunas
+mengurangi pendapatan dan membalik HPP item yang diretur pada `return_date`. Retur pada invoice belum
+lunas atau penjualan tanpa invoice tetap mengembalikan stok, tetapi tidak mengurangi pendapatan yang
+belum pernah diakui dan dilaporkan terpisah.
+
+### Added
+
+- `WorkspaceMetrics::returnsImpact()` menghitung nilai retur dan HPP retur yang tertaut invoice lunas
+  dalam periode, jumlah retur, item retur tanpa snapshot modal, serta retur yang dikecualikan.
+- `profitSummary()` mengembalikan `paid_revenue`, `returns`, `revenue` (neto), `cogs` (neto),
+  `missing_return_cost_items`, `returns_count`, `excluded_returns_count`, dan
+  `excluded_returns_value` di samping nilai yang sudah ada.
+- Halaman laporan menampilkan kartu pendapatan bersih dan retur, peringatan snapshot modal retur,
+  serta disclosure retur yang tidak mengurangi pendapatan; dashboard memakai empat kartu ringkas.
+- `ProfitReportTest` diperluas dengan empat skenario retur: pengurangan pendapatan/HPP, retur pada
+  invoice belum lunas, retur di luar periode, dan snapshot modal retur yang kosong.
+
 ### P3 — retur penjualan parsial (6 Desember 2026)
 
 Slice ketiga P3 menambahkan dokumen retur penjualan parsial per item. Retur bersifat append-only:

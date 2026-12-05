@@ -16,7 +16,7 @@ Terakhir diperbarui: **6 Desember 2026**
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
-| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Selesai** (pengeluaran, laporan laba, retur parsial) |
+| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial) |
 
 ## Checklist Fase 1
 
@@ -354,7 +354,7 @@ harga katalog, mengurangi stok produk yang dilacak, dan dapat diubah menjadi sat
 ## Checklist P3 — keuangan operasional & kontrol penjualan
 
 P3 melengkapi sisi biaya dan laba setelah P2 menambahkan penjualan, lalu menangani koreksi
-penjualan. Slice pengeluaran, laporan laba, dan retur parsial sudah selesai.
+penjualan. Slice pengeluaran, laporan laba sadar retur, dan retur parsial sudah selesai.
 
 ### Slice 1 — pengeluaran
 
@@ -399,6 +399,19 @@ penjualan. Slice pengeluaran, laporan laba, dan retur parsial sudah selesai.
 | Pengujian perilaku | `SaleReturnTest` (7 test) untuk retur parsial, batas sisa, item asing, jasa tanpa stok, anggota, render halaman, dan isolasi lintas workspace | Selesai |
 | Pengujian policy | `Policies/SaleReturnPolicyTest` (6 test) untuk owner, admin, anggota, outsider, retur asing, dan tanpa konteks; `SalePolicyTest` diperluas untuk `recordReturn` | Selesai |
 
+### Slice 4 — laporan laba sadar retur
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Nilai retur | `returnsImpact()` menjumlahkan retur pada `return_date` yang penjualannya tertaut invoice lunas, memakai scope workspace | Selesai |
+| Pendapatan bersih | `profitSummary()['revenue']` = pendapatan kas − retur pada invoice lunas; `paid_revenue` dan `returns` tetap tersedia untuk rincian | Selesai |
+| HPP retur | HPP neto mengurangi `quantity × cost_price` snapshot item retur sehingga laba kotor tidak menghitung barang yang dikembalikan | Selesai |
+| Retur dikecualikan | Retur pada invoice belum lunas/penjualan tanpa invoice tidak mengurangi pendapatan, tetapi jumlah dan nilainya dilaporkan | Selesai |
+| Disclosure modal retur | Item retur tanpa snapshot modal dihitung Rp 0 dan jumlahnya ditampilkan sebagai peringatan | Selesai |
+| UI laporan | Kartu pendapatan bersih dan retur, peringatan snapshot modal retur, serta disclosure retur yang dikecualikan | Selesai |
+| UI dashboard | Empat kartu ringkas: pendapatan bersih, retur, pengeluaran, dan laba bersih | Selesai |
+| Pengujian | `ProfitReportTest` (4 test baru, total 12) untuk pengurangan retur/HPP, retur invoice belum lunas, retur di luar periode, dan modal retur kosong | Selesai |
+
 ### Slice berikutnya (belum dikerjakan)
 
 | Item | Rencana | Status |
@@ -407,11 +420,11 @@ penjualan. Slice pengeluaran, laporan laba, dan retur parsial sudah selesai.
 
 ## Verifikasi terakhir
 
-Dijalankan pada 6 Desember 2026 (setelah slice retur penjualan P3):
+Dijalankan pada 6 Desember 2026 (setelah laporan laba sadar retur P3):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 437 test, 437 passed, 2.033 assertions, ±153 detik
+→ 441 test, 441 passed, 2.057 assertions, ±223 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -532,8 +545,8 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
 7. Kerjakan 2FA setelah dependensi TOTP disetujui.
-8. P3 selesai (pengeluaran, laporan laba, retur parsial). Pekerjaan lanjutan yang belum disetujui:
-   void penjualan penuh, payment gateway otomatis, dan penyesuaian laporan laba untuk retur.
+8. P3 selesai (pengeluaran, laporan laba sadar retur, retur parsial). Pekerjaan lanjutan yang belum
+   disetujui: void penjualan penuh dan payment gateway otomatis.
 
 ## Riwayat
 

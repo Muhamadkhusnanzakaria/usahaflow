@@ -16,7 +16,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
   invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
   yang dihitung dari data aktual; Fase 7 adalah audit dan pengerasan MVP tanpa modul bisnis baru.
   P0 menambahkan fondasi komersial, P1 tautan invoice publik dan data, P2 produk, stok, dan
-  penjualan, serta P3 pengeluaran, laporan laba berbasis kas, dan retur penjualan parsial.
+  penjualan, serta P3 pengeluaran, laporan laba berbasis kas yang sadar retur, dan retur penjualan
+  parsial.
 
 ## 2. Gaya arsitektur
 
@@ -559,8 +560,9 @@ pengeluaran tanpa membuat tabel baru.
 5. Margin kotor adalah laba kotor (`revenue − COGS`) dibagi pendapatan, memakai `Money`; pembagian
    nol dikembalikan sebagai `0.00`.
 6. Halaman laporan menampilkan kartu laba, peringatan snapshot modal, dan breakdown pengeluaran per
-   kategori; dashboard menampilkan strip ringkas pendapatan kas, pengeluaran, dan laba bersih.
-   Semua agregasi memakai scope workspace sehingga data tenant lain tidak ikut terhitung.
+   kategori; dashboard menampilkan strip ringkas pendapatan bersih, retur, pengeluaran, dan laba
+   bersih. Semua agregasi memakai scope workspace sehingga data tenant lain tidak ikut terhitung.
+   Perlakuan retur dijelaskan pada bagian 8o.
 
 ## 8n. Retur penjualan P3
 
@@ -582,6 +584,29 @@ asal.
 5. Semua anggota workspace dapat mencatat retur (`SalePolicy@recordReturn`), sedangkan tampilan retur
    dibatasi ke anggota workspace yang sama (`SaleReturnPolicy`). Setiap retur menulis audit
    `sale_return.created`.
+
+## 8o. Laporan laba sadar retur P3
+
+Laporan laba memakai retur sebagai pengurang pendapatan dan pembalik HPP, tetapi hanya untuk retur
+yang terkait pendapatan yang sudah diakui.
+
+1. `WorkspaceMetrics::returnsImpact()` menjumlahkan `sale_returns.total` pada `return_date` di dalam
+   periode untuk retur yang penjualannya tertaut invoice berstatus `paid`. Query dimulai dari
+   `SaleReturn` agar scope workspace berlaku, lalu join ke `sales` dan `invoices` dengan penjaga
+   kolom workspace.
+2. Pendapatan bersih (`profitSummary()['revenue']`) = pendapatan invoice lunas − nilai retur.
+   `paid_revenue` dan `returns` tetap dikembalikan agar UI dapat menampilkan rincian.
+3. HPP neto = HPP penjualan invoice lunas − `quantity × cost_price` snapshot item retur. Jika item
+   retur tidak punya snapshot modal, nilainya dihitung Rp 0 dan `missing_return_cost_items`
+   dilaporkan sebagai peringatan.
+4. Retur pada invoice belum lunas atau penjualan tanpa invoice tidak mengurangi pendapatan karena
+   kasnya belum pernah diakui. Jumlah dan nilainya tetap dihitung sebagai `excluded_returns_count`
+   dan `excluded_returns_value` lalu ditampilkan sebagai disclosure.
+5. Retur diakui pada `return_date`, bukan tanggal invoice atau pembayaran. Retur yang tanggalnya di
+   luar periode tidak mengubah laba periode berjalan; HPP neto dapat menjadi negatif bila retur
+   periode ini terkait penjualan periode sebelumnya, dan itu diterima sebagai koreksi.
+6. Refund tetap manual: retur tidak membuat pembayaran negatif atau jurnal kas. Jika dana benar-benar
+   dikembalikan, pengeluaran terpisah harus dicatat agar arus kas akurat.
 
 ## 9. Peran
 

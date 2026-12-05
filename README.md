@@ -5,8 +5,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
 > tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan), dan
-> P3 (pengeluaran, laporan laba berbasis kas, serta retur penjualan parsial) selesai serta
-> terverifikasi lewat test otomatis;
+> P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, serta retur penjualan parsial) selesai
+> serta terverifikasi lewat test otomatis;
 > belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
@@ -19,7 +19,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > impor data CSV. P2 menambahkan master data produk/jasa, ledger stok, dan modul penjualan yang
 > mengurangi stok otomatis serta dapat diubah menjadi invoice draf. P3 menambahkan pencatatan
 > pengeluaran operasional, laporan laba/margin berbasis invoice lunas dengan snapshot harga modal,
-> serta retur penjualan parsial per item.
+> retur penjualan parsial per item, serta laporan laba sadar retur yang mengurangi pendapatan dan HPP
+> untuk retur pada invoice lunas.
 > Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -136,7 +137,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P3: **437 test, 2.033 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P3: **441 test, 2.057 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -173,9 +174,10 @@ uang eksak, dan konversi invoice, `SaleIsolationTest` untuk isolasi penjualan li
 filter, render halaman, dan peran anggota, `ExpenseIsolationTest` untuk isolasi lintas workspace,
 `Policies/ExpensePolicyTest` untuk matriks peran pengeluaran, serta `ProfitReportTest` untuk
 pendapatan invoice lunas, HPP snapshot, modal kosong, laba negatif, breakdown kategori, isolasi
-tenant, dashboard, dan batas periode. `SaleReturnTest` mencakup retur parsial, batas sisa, item
-asing, jasa tanpa stok, peran anggota, render halaman, dan isolasi lintas workspace, sedangkan
-`Policies/SaleReturnPolicyTest` menguji matriks tampilan retur.
+tenant, dashboard, batas periode, pengurangan retur/HPP, retur pada invoice belum lunas, retur di
+luar periode, dan snapshot modal retur yang kosong. `SaleReturnTest` mencakup retur parsial, batas
+sisa, item asing, jasa tanpa stok, peran anggota, render halaman, dan isolasi lintas workspace,
+sedangkan `Policies/SaleReturnPolicyTest` menguji matriks tampilan retur.
 
 ## Struktur singkat
 
@@ -267,7 +269,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 437 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 441 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -359,8 +361,9 @@ Sudah ada:
   penjualan menjadi satu invoice draf. Semua anggota dapat mencatat; buat invoice hanya owner/admin.
 - Pengeluaran: catat biaya operasional dengan kategori, jumlah, tanggal, dan catatan; filter per
   kategori/bulan; soft delete dan audit. Semua anggota dapat melihat, mutasi hanya owner/admin.
-- Laporan laba: pendapatan invoice lunas (basis kas), pengeluaran periode, laba bersih, margin kotor
-  dari snapshot harga modal item penjualan, serta breakdown pengeluaran per kategori.
+- Laporan laba: pendapatan invoice lunas (basis kas) dikurangi retur pada invoice lunas, pengeluaran
+  periode, laba bersih, margin kotor dari snapshot harga modal item penjualan, serta breakdown
+  pengeluaran per kategori. Retur pada invoice belum lunas ditampilkan sebagai disclosure.
 - Retur penjualan: kembalikan sebagian item dengan nomor `RET/YYYYMM/seq`, stok produk berstok
   bertambah kembali, nilai retur tercatat sebagai dokumen baru, dan penjualan asal tidak berubah.
   Semua anggota dapat mencatat; refund dilakukan manual sebagai pengeluaran.

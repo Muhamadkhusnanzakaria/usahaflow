@@ -341,6 +341,11 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   pembayaran terakhir. HPP diambil dari snapshot `sale_items.cost_price` milik penjualan yang
   tertaut ke invoice tersebut; jangan membaca `products.cost_price` terbaru untuk laporan historis.
   Item tanpa snapshot dihitung Rp 0 dan dilaporkan sebagai peringatan.
+- Retur mengurangi laporan laba lewat `WorkspaceMetrics::returnsImpact()`: nilai retur dan snapshot
+  `sale_return_items.cost_price` dipakai pada `return_date`. Hanya retur yang penjualannya tertaut
+  invoice lunas yang mengurangi pendapatan; retur lain tetap mengembalikan stok tetapi dilaporkan
+  sebagai `excluded_returns_*` dan tidak boleh diubah menjadi pengurang pendapatan tanpa
+  mempertimbangkan pengakuan kasnya.
 - Pengingat jatuh tempo: `php artisan invoices:send-reminders --dry-run` untuk melihat kandidat,
   lalu tanpa `--dry-run` untuk mengirim. Atur jendela lewat `config/invoices.php` atau env
   `INVOICE_REMINDER_*`. Command terjadwal harian 08:00; saat menguji, gunakan `travelTo()` agar

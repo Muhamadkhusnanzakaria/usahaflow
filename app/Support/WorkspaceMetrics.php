@@ -12,6 +12,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Project;
 use App\Models\SaleItem;
+use App\Models\SaleReturn;
 use App\Models\Task;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -359,29 +360,103 @@ final class WorkspaceMetrics
     }
 
     /**
-     * Cash-basis profit summary for one period.
+     * Returns valued against paid invoices inside the period. Returns on
+     * unpaid or non-invoiced sales restored stock but never reduced recognised
+     * cash, so they are excluded from the deduction and reported separately.
      *
-     * @return array{revenue: string, expenses: string, cogs: string, gross_profit: string, net_profit: string, gross_margin: string, missing_cost_items: int}
+     * @return array{value: string, cost: string, missing_cost_items: int, count: int, excluded_count: int, excluded_value: string}
+     */
+    public function returnsImpact(ReportPeriod $period): array
+    {
+        $paidReturns = $this->paidInvoiceReturnQuery($period)
+            ->selectRaw('COUNT(*) as return_count, COALESCE(SUM(sale_returns.total), 0) as total')
+            ->first();
+
+        $cost = $this->paidInvoiceReturnQuery($period, includeItems: true)
+            ->selectRaw('COALESCE(SUM(sale_return_items.quantity * COALESCE(sale_return_items.cost_price, 0)), 0) as cost')
+            ->selectRaw('COALESCE(SUM(CASE WHEN sale_return_items.cost_price IS NULL THEN 1 ELSE 0 END), 0) as missing')
+            ->first();
+
+        $all = $period->applyTo(SaleReturn::query(), 'sale_returns.return_date')
+            ->selectRaw('COUNT(*) as return_count, COALESCE(SUM(sale_returns.total), 0) as total')
+            ->first();
+
+        $paidValue = Money::round((string) ($paidReturns->total ?? '0'));
+        $paidCount = (int) ($paidReturns->return_count ?? 0);
+        $allValue = Money::round((string) ($all->total ?? '0'));
+        $allCount = (int) ($all->return_count ?? 0);
+
+        return [
+            'value' => $paidValue,
+            'cost' => Money::round((string) ($cost->cost ?? '0')),
+            'missing_cost_items' => (int) ($cost->missing ?? 0),
+            'count' => $paidCount,
+            'excluded_count' => max(0, $allCount - $paidCount),
+            'excluded_value' => Money::sub($allValue, $paidValue),
+        ];
+    }
+
+    /**
+     * Returns linked to sales whose invoice is fully paid and whose return
+     * date falls inside the period. The query always starts from SaleReturn so
+     * the workspace scope applies, then guards the joins with matching
+     * workspace columns.
+     *
+     * @return Builder<SaleReturn>
+     */
+    private function paidInvoiceReturnQuery(ReportPeriod $period, bool $includeItems = false): Builder
+    {
+        $query = SaleReturn::query();
+
+        if ($includeItems) {
+            $query->join('sale_return_items', 'sale_return_items.sale_return_id', '=', 'sale_returns.id');
+        }
+
+        $query
+            ->join('sales', 'sales.id', '=', 'sale_returns.sale_id')
+            ->join('invoices', 'invoices.id', '=', 'sales.invoice_id')
+            ->where('invoices.status', InvoiceStatus::Paid->value)
+            ->whereColumn('sales.workspace_id', 'sale_returns.workspace_id');
+
+        return $period->applyTo($query, 'sale_returns.return_date');
+    }
+
+    /**
+     * Cash-basis profit summary for one period. Net revenue subtracts returns
+     * on paid invoices, and net COGS reverses the cost of the returned items,
+     * so the figures stay comparable with the cash actually recognised.
+     *
+     * @return array{paid_revenue: string, returns: string, revenue: string, expenses: string, cogs: string, gross_profit: string, net_profit: string, gross_margin: string, missing_cost_items: int, missing_return_cost_items: int, returns_count: int, excluded_returns_count: int, excluded_returns_value: string}
      */
     public function profitSummary(ReportPeriod $period): array
     {
-        $revenue = $this->paidInvoiceRevenue($period);
+        $paidRevenue = $this->paidInvoiceRevenue($period);
+        $returns = $this->returnsImpact($period);
         $expenses = $this->expensesTotal($period);
         $cost = $this->costOfGoodsSold($period);
-        $gross = Money::sub($revenue, $cost['cogs']);
+
+        $revenue = Money::sub($paidRevenue, $returns['value']);
+        $cogs = Money::sub($cost['cogs'], $returns['cost']);
+        $gross = Money::sub($revenue, $cogs);
         $net = Money::sub($revenue, $expenses);
         $margin = Money::isZero($revenue)
             ? '0.00'
             : Money::mul(Money::divide($gross, $revenue, 6), '100');
 
         return [
+            'paid_revenue' => $paidRevenue,
+            'returns' => $returns['value'],
             'revenue' => $revenue,
             'expenses' => $expenses,
-            'cogs' => $cost['cogs'],
+            'cogs' => $cogs,
             'gross_profit' => $gross,
             'net_profit' => $net,
             'gross_margin' => $margin,
             'missing_cost_items' => $cost['missing_cost_items'],
+            'missing_return_cost_items' => $returns['missing_cost_items'],
+            'returns_count' => $returns['count'],
+            'excluded_returns_count' => $returns['excluded_count'],
+            'excluded_returns_value' => $returns['excluded_value'],
         ];
     }
 

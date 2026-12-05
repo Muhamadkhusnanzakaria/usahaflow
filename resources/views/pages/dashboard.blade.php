@@ -117,13 +117,21 @@
         </section>
 
         {{-- Cash-basis profitability --}}
-        <section class="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Laba berbasis kas">
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Laba berbasis kas">
             <x-stat-card
-                label="Pendapatan kas"
+                label="Pendapatan bersih"
                 :value="\App\Support\Formatter::rupiah($profit['revenue'])"
-                hint="Invoice lunas pada periode"
+                :hint="'Lunas '.\App\Support\Formatter::rupiah($profit['paid_revenue']).' − retur '.\App\Support\Formatter::rupiah($profit['returns'])"
                 icon="wallet"
                 tone="success"
+            />
+
+            <x-stat-card
+                label="Retur"
+                :value="\App\Support\Formatter::rupiah($profit['returns'])"
+                hint="Retur pada invoice lunas"
+                icon="refresh"
+                tone="warning"
             />
 
             <x-stat-card
@@ -137,7 +145,7 @@
             <x-stat-card
                 label="Laba bersih"
                 :value="\App\Support\Formatter::rupiah($profit['net_profit'])"
-                hint="Pendapatan kas − pengeluaran"
+                hint="Pendapatan bersih − pengeluaran"
                 icon="chart"
                 :tone="\App\Support\Money::isNegative($profit['net_profit']) ? 'warning' : 'brand'"
             />

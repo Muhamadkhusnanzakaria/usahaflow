@@ -5,10 +5,11 @@ Dokumen ini menjelaskan cara menyiapkan UsahaFlow di server produksi. Isinya ada
 
 > **Status P3:** audit MVP, hardening produksi, P1 (tautan publik, pengingat, portal, ekspor/
 > impor, monitoring), P2 (produk, stok, dan penjualan), serta P3 (pengeluaran, laporan laba berbasis
-> kas, dan retur penjualan parsial) sudah ada. Fitur P2 memverifikasi pengurangan stok otomatis dari
-> penjualan dan konversi penjualan ke invoice draf; P3 menambahkan pencatatan pengeluaran dengan
-> audit dan soft delete, laporan laba dari invoice lunas/pengeluaran/snapshot modal, serta retur
-> parsial yang mengembalikan stok tanpa mengubah penjualan asal. Aplikasi
+> kas yang sadar retur, dan retur penjualan parsial) sudah ada. Fitur P2 memverifikasi pengurangan
+> stok otomatis dari penjualan dan konversi penjualan ke invoice draf; P3 menambahkan pencatatan
+> pengeluaran dengan audit dan soft delete, laporan laba dari invoice lunas/pengeluaran/snapshot
+> modal yang dikurangi retur pada invoice lunas, serta retur parsial yang mengembalikan stok tanpa
+> mengubah penjualan asal. Aplikasi
 > **belum boleh disebut production ready** sebelum seluruh item di bagian
 > [Checklist go-live](#checklist-go-live) terpenuhi dan diverifikasi di lingkungan staging/produksi.
 
@@ -376,6 +377,10 @@ tersebut valid.
 - [ ] Pengeluaran lintas workspace mengembalikan `404`; setiap mutasi menulis audit `expense.*`.
 - [ ] Laporan laba hanya mengakui invoice lunas pada tanggal pembayaran terakhir, mengurangi
       pengeluaran periode, dan menampilkan peringatan bila ada item tanpa snapshot modal.
+- [ ] Retur pada invoice lunas mengurangi pendapatan dan HPP pada `return_date`; retur pada invoice
+      belum lunas muncul sebagai disclosure dan tidak mengurangi pendapatan.
+- [ ] Retur di luar periode tidak mengubah laba periode berjalan, dan item retur tanpa snapshot modal
+      ditampilkan sebagai peringatan.
 - [ ] Margin historis tidak berubah setelah `products.cost_price` diedit, dan data tenant lain tidak
       ikut terhitung.
 - [ ] Retur parsial mengembalikan stok produk yang dilacak, mencatat nilai retur, dan menolak
@@ -406,6 +411,9 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
 - Penjualan bersifat append-only: belum ada edit, hapus, atau void penuh. Retur parsial tersedia,
   tetapi tidak mengubah penjualan asal dan tidak memproses refund otomatis.
 - Laporan laba mengandalkan snapshot modal; invoice yang dibuat langsung tanpa penjualan tertaut
-  tidak memiliki HPP sehingga margin kotornya dapat terlihat lebih tinggi.
-- Laporan laba berbasis kas belum mengurangi nilai retur secara otomatis; refund manual harus
-  dicatat sebagai pengeluaran.
+  tidak memiliki HPP sehingga margin kotornya dapat terlihat lebih tinggi. Item retur tanpa snapshot
+  modal juga dihitung Rp 0 dan hanya dilaporkan sebagai peringatan.
+- Retur pada invoice belum lunas tidak mengurangi pendapatan karena kasnya belum diakui; nilainya
+  hanya ditampilkan sebagai disclosure. Refund manual tetap harus dicatat sebagai pengeluaran.
+- Retur diakui pada tanggal retur, sehingga HPP neto dapat negatif bila retur periode ini berasal
+  dari penjualan periode sebelumnya; ini adalah koreksi, bukan kesalahan data.
