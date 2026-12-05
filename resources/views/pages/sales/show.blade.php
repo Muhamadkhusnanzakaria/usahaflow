@@ -273,5 +273,50 @@
                 </x-card>
             </div>
         </div>
+
+        <x-card padding="p-0">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 class="font-display text-base font-bold text-ink">Retur</h2>
+                    <p class="mt-1 text-xs text-muted">
+                        Dokumen retur parsial. Stok produk yang dilacak bertambah kembali; refund dicatat manual.
+                    </p>
+                </div>
+
+                @if ($sale->items->isNotEmpty())
+                    <x-button :href="route('sales.returns.create', $sale)" variant="secondary" size="sm" icon="refresh">
+                        Catat retur
+                    </x-button>
+                @endif
+            </div>
+
+            @if ($sale->returns->isEmpty())
+                <p class="px-5 py-8 text-center text-sm text-muted sm:px-6">Belum ada retur untuk penjualan ini.</p>
+            @else
+                <ul class="divide-y divide-line/80">
+                    @foreach ($sale->returns as $saleReturn)
+                        <li>
+                            <a href="{{ route('sales.returns.show', [$sale, $saleReturn]) }}" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition hover:bg-surface-muted sm:px-6">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="text-sm font-semibold text-ink">{{ $saleReturn->return_number }}</p>
+                                        <x-badge variant="warning">{{ $saleReturn->return_date->translatedFormat('d M Y') }}</x-badge>
+                                    </div>
+
+                                    <p class="mt-0.5 text-[0.6875rem] text-muted">
+                                        {{ $saleReturn->reason ?: 'Tanpa alasan' }}
+                                    </p>
+                                </div>
+
+                                <div class="flex items-center gap-4">
+                                    <p class="text-sm font-semibold text-ink">{{ \App\Support\Formatter::rupiah($saleReturn->total) }}</p>
+                                    <x-icon name="chevron-right" class="size-4 text-muted" />
+                                </div>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-card>
     </div>
 </x-layouts.app>

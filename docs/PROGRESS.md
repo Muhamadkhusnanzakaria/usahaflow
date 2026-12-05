@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **4 Desember 2026**
+Terakhir diperbarui: **6 Desember 2026**
 
 ## Status fase
 
@@ -16,7 +16,7 @@ Terakhir diperbarui: **4 Desember 2026**
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
-| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Berjalan** (pengeluaran + laporan laba selesai) |
+| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Selesai** (pengeluaran, laporan laba, retur parsial) |
 
 ## Checklist Fase 1
 
@@ -354,7 +354,7 @@ harga katalog, mengurangi stok produk yang dilacak, dan dapat diubah menjadi sat
 ## Checklist P3 — keuangan operasional & kontrol penjualan
 
 P3 melengkapi sisi biaya dan laba setelah P2 menambahkan penjualan, lalu menangani koreksi
-penjualan. Slice pengeluaran dan laporan laba sudah selesai; retur/void penjualan menyusul.
+penjualan. Slice pengeluaran, laporan laba, dan retur parsial sudah selesai.
 
 ### Slice 1 — pengeluaran
 
@@ -386,19 +386,32 @@ penjualan. Slice pengeluaran dan laporan laba sudah selesai; retur/void penjuala
 | UI dashboard | Strip pendapatan kas, pengeluaran, dan laba bersih di dashboard | Selesai |
 | Pengujian | `ProfitReportTest` (8 test) untuk basis kas, snapshot HPP, modal kosong, laba negatif, breakdown, isolasi tenant, dashboard, dan batas periode | Selesai |
 
+### Slice 3 — retur penjualan parsial
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Tabel retur | Migrasi `sale_return_sequences`, `sale_returns`, dan `sale_return_items` dengan snapshot item, nilai retur, dan nomor `RET/YYYYMM/seq` | Selesai |
+| Model & relasi | `SaleReturn`, `SaleReturnItem`, `SaleReturnSequence`; relasi `Sale::returns()`, `SaleItem::returnItems()`, `Workspace::saleReturns()` | Selesai |
+| Aksi retur | `RecordSaleReturnAction` memvalidasi sisa kuantitas, menyimpan snapshot, mengembalikan stok via `RecordStockMovementAction` tipe `in`, dan menulis audit `sale_return.created` | Selesai |
+| Otorisasi | `SalePolicy@recordReturn` untuk semua anggota; `SaleReturnPolicy` membatasi tampilan ke anggota workspace | Selesai |
+| UI retur | Form checkbox/kuantitas per item, halaman detail retur, daftar retur di halaman penjualan, dan empty state saat semua item sudah diretur | Selesai |
+| Refund manual | Refund tidak otomatis; halaman retur mengingatkan pencatatan pengeluaran terpisah | Selesai |
+| Pengujian perilaku | `SaleReturnTest` (7 test) untuk retur parsial, batas sisa, item asing, jasa tanpa stok, anggota, render halaman, dan isolasi lintas workspace | Selesai |
+| Pengujian policy | `Policies/SaleReturnPolicyTest` (6 test) untuk owner, admin, anggota, outsider, retur asing, dan tanpa konteks; `SalePolicyTest` diperluas untuk `recordReturn` | Selesai |
+
 ### Slice berikutnya (belum dikerjakan)
 
 | Item | Rencana | Status |
 | --- | --- | --- |
-| Retur/void penjualan | Dokumen retur baru yang mengembalikan stok dan menyesuaikan nilai finansial | Belum |
+| Void penjualan | Pembatalan penuh penjualan bila diperlukan, terpisah dari retur parsial | Belum |
 
 ## Verifikasi terakhir
 
-Dijalankan pada 4 Desember 2026 (setelah slice laporan laba P3):
+Dijalankan pada 6 Desember 2026 (setelah slice retur penjualan P3):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 424 test, 424 passed, 1.959 assertions, ±82 detik
+→ 437 test, 437 passed, 2.033 assertions, ±153 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -415,7 +428,7 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 
 - Payment gateway otomatis, proration, dan penagihan berulang otomatis (P0 masih manual).
 - Trial Pro otomatis: `BILLING_TRIAL_DAYS` default `0` sampai durasi masa coba disetujui.
-- Penyuntingan/penghapusan penjualan, retur, dan void (penjualan saat ini append-only).
+- Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
 - Ekspor laporan ke PDF/Excel dan laporan terjadwal.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
@@ -519,8 +532,8 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
 7. Kerjakan 2FA setelah dependensi TOTP disetujui.
-8. Lanjutkan P3 slice 3: kerjakan retur/void penjualan sebagai dokumen baru yang mengembalikan
-   stok dan menyesuaikan nilai finansial tanpa mengubah penjualan asal.
+8. P3 selesai (pengeluaran, laporan laba, retur parsial). Pekerjaan lanjutan yang belum disetujui:
+   void penjualan penuh, payment gateway otomatis, dan penyesuaian laporan laba untuk retur.
 
 ## Riwayat
 

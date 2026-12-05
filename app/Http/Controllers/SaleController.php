@@ -114,7 +114,7 @@ class SaleController extends Controller
     {
         Gate::authorize('view', $sale);
 
-        $sale->load(['client', 'creator', 'items.product', 'invoice']);
+        $sale->load(['client', 'creator', 'items.product', 'invoice', 'returns']);
 
         return view('pages.sales.show', [
             'sale' => $sale,

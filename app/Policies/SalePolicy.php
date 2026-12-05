@@ -37,6 +37,16 @@ class SalePolicy
             && $this->context->role()?->canManageInvoices() === true;
     }
 
+    /**
+     * Returns are operational corrections like sales, so every workspace
+     * member may record them. Returns stay append-only; there is no edit or
+     * delete ability.
+     */
+    public function recordReturn(User $user, Sale $sale): bool
+    {
+        return $this->canAccess($user, $sale);
+    }
+
     private function canAccess(User $user, Sale $sale): bool
     {
         $workspace = $this->context->current();

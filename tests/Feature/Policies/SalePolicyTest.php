@@ -29,6 +29,7 @@ class SalePolicyTest extends TestCase
         $this->assertTrue($gate->allows('view', $sale));
         $this->assertTrue($gate->allows('create', Sale::class));
         $this->assertTrue($gate->allows('invoice', $sale));
+        $this->assertTrue($gate->allows('recordReturn', $sale));
     }
 
     public function test_admin_can_manage_sales_and_generate_invoices(): void
@@ -48,6 +49,7 @@ class SalePolicyTest extends TestCase
         $this->assertTrue($gate->allows('view', $sale));
         $this->assertTrue($gate->allows('create', Sale::class));
         $this->assertTrue($gate->allows('invoice', $sale));
+        $this->assertTrue($gate->allows('recordReturn', $sale));
     }
 
     public function test_member_can_view_and_create_sales_but_not_generate_invoices(): void
@@ -67,6 +69,7 @@ class SalePolicyTest extends TestCase
         $this->assertTrue($gate->allows('view', $sale));
         $this->assertTrue($gate->allows('create', Sale::class));
         $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertTrue($gate->allows('recordReturn', $sale));
     }
 
     public function test_outsider_cannot_access_sales_even_with_active_context(): void
@@ -84,6 +87,7 @@ class SalePolicyTest extends TestCase
         $this->assertFalse($gate->allows('view', $sale));
         $this->assertFalse($gate->allows('create', Sale::class));
         $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertFalse($gate->allows('recordReturn', $sale));
     }
 
     public function test_sale_from_another_workspace_is_denied(): void
@@ -100,6 +104,7 @@ class SalePolicyTest extends TestCase
 
         $this->assertFalse($gate->allows('view', $foreignSale));
         $this->assertFalse($gate->allows('invoice', $foreignSale));
+        $this->assertFalse($gate->allows('recordReturn', $foreignSale));
     }
 
     public function test_policy_denies_access_without_workspace_context(): void
@@ -115,6 +120,7 @@ class SalePolicyTest extends TestCase
         $this->assertFalse($gate->allows('view', $sale));
         $this->assertFalse($gate->allows('create', Sale::class));
         $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertFalse($gate->allows('recordReturn', $sale));
     }
 
     public function test_a_sale_that_already_has_an_invoice_cannot_be_invoiced_again(): void

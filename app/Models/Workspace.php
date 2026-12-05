@@ -85,6 +85,14 @@ class Workspace extends Model
     }
 
     /**
+     * @return HasMany<SaleReturn, $this>
+     */
+    public function saleReturns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class);
+    }
+
+    /**
      * @return HasOne<WorkspaceSubscription, $this>
      */
     public function subscription(): HasOne

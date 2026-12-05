@@ -16,7 +16,7 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
   invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
   yang dihitung dari data aktual; Fase 7 adalah audit dan pengerasan MVP tanpa modul bisnis baru.
   P0 menambahkan fondasi komersial, P1 tautan invoice publik dan data, P2 produk, stok, dan
-  penjualan, serta P3 pengeluaran dan laporan laba berbasis kas.
+  penjualan, serta P3 pengeluaran, laporan laba berbasis kas, dan retur penjualan parsial.
 
 ## 2. Gaya arsitektur
 
@@ -516,7 +516,8 @@ Slice kedua P2 menambahkan penjualan append-only di atas katalog produk dan mena
    penjualan; `InvoiceTotals` hanya mendelegasikan. Tidak ada perhitungan uang duplikat.
 7. Otorisasi memakai `SalePolicy`: semua anggota dapat melihat dan mencatat penjualan, sedangkan
    pembuatan invoice hanya owner/admin dan hanya sekali per penjualan. Scope workspace membuat akses
-   lintas workspace menjadi `404`. Penjualan belum memiliki edit/hapus/retur.
+   lintas workspace menjadi `404`. Penjualan belum memiliki edit/hapus; koreksi dilakukan lewat
+   retur parsial pada bagian 8n.
 
 ## 8l. Pengeluaran P3
 
@@ -561,13 +562,34 @@ pengeluaran tanpa membuat tabel baru.
    kategori; dashboard menampilkan strip ringkas pendapatan kas, pengeluaran, dan laba bersih.
    Semua agregasi memakai scope workspace sehingga data tenant lain tidak ikut terhitung.
 
+## 8n. Retur penjualan P3
+
+Slice ketiga P3 menambahkan koreksi penjualan parsial sebagai dokumen baru tanpa mengubah penjualan
+asal.
+
+1. `sale_returns` menyimpan `workspace_id`, `sale_id`, nomor `RET/YYYYMM/seq`, tanggal, alasan,
+   catatan, `subtotal`, `total`, dan `created_by`. `sale_return_items` menyimpan snapshot
+   `sale_item_id`, produk, deskripsi, satuan, kuantitas, harga, modal, dan total baris.
+   `sale_return_sequences` menjadi counter nomor per workspace/periode.
+2. `RecordSaleReturnAction` membuka transaksi, mengunci penjualan dan item asal, menjumlahkan
+   kuantitas yang sudah pernah diretur, lalu menolak item asing, kuantitas nol, atau kuantitas yang
+   melebihi sisa. Nilai retur dihitung dari `quantity × unit_price` penjualan asal.
+3. Stok hanya dikembalikan lewat `RecordStockMovementAction` tipe `in` dengan referensi ke dokumen
+   retur. Jasa dan produk tanpa pelacakan stok tidak menghasilkan pergerakan stok.
+4. Retur bersifat append-only: tidak ada edit, hapus, atau void. Penjualan asal, invoice, dan
+   pembayaran tidak diubah. Refund tidak diproses otomatis; pengembalian dana dicatat manual sebagai
+   pengeluaran agar laporan kas tetap akurat.
+5. Semua anggota workspace dapat mencatat retur (`SalePolicy@recordReturn`), sedangkan tampilan retur
+   dibatasi ke anggota workspace yang sama (`SaleReturnPolicy`). Setiap retur menulis audit
+   `sale_return.created`.
+
 ## 9. Peran
 
-| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Kelola penjualan | Buat invoice dari penjualan | Lihat invoice | Kelola invoice | Catat/hapus pembayaran | Lihat pengeluaran | Kelola pengeluaran |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Ya | Tidak | Tidak | Ya | Tidak |
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Kelola penjualan | Buat invoice dari penjualan | Lihat invoice | Kelola invoice | Catat/hapus pembayaran | Lihat pengeluaran | Kelola pengeluaran | Lihat retur | Catat retur |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Ya | Tidak | Tidak | Ya | Tidak | Ya | Ya |
 
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
@@ -616,7 +638,7 @@ workspace dan tidak diberikan lewat UI.
 - Realtime/broadcasting.
 - 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
   belum seluruh aplikasi.
-- Penyuntingan/penghapusan penjualan, retur, dan void (penjualan append-only).
+- Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
 - Ekspor laporan ke PDF/Excel, laporan terjadwal (impor klien/proyek/invoice serta ekspor
   klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

@@ -5,6 +5,42 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P3 — retur penjualan parsial (6 Desember 2026)
+
+Slice ketiga P3 menambahkan dokumen retur penjualan parsial per item. Retur bersifat append-only:
+penjualan asal tidak diubah, stok produk yang dilacak dikembalikan lewat ledger yang sama, dan nilai
+retur dicatat sebagai dokumen tersendiri. Pengembalian dana tetap manual.
+
+### Added
+
+- Migrasi `sale_return_sequences` (counter unik per workspace/periode), `sale_returns` (nomor
+  `RET/YYYYMM/seq`, alasan, catatan, subtotal/total), dan `sale_return_items` (snapshot item
+  penjualan, kuantitas, harga, modal, dan total baris).
+- Model `SaleReturn`, `SaleReturnItem`, dan `SaleReturnSequence` dengan scope workspace, relasi,
+  cast decimal, serta relasi `Sale::returns()`, `SaleItem::returnItems()`, dan
+  `Workspace::saleReturns()`.
+- `App\Support\SaleReturnNumberGenerator` (`RET/{YYYYMM}/{seq}`).
+- `App\Actions\RecordSaleReturnAction` yang mengunci penjualan dan item, memvalidasi sisa kuantitas
+  yang dapat diretur, menyimpan snapshot baris, mengembalikan stok lewat
+  `RecordStockMovementAction` tipe `in`, lalu menulis audit `sale_return.created`.
+- `SaleReturnController` + route `sales.returns.create/store/show`; form retur Alpine dengan
+  checkbox dan kuantitas per item, halaman detail retur, serta daftar retur di halaman penjualan.
+- `SalePolicy@recordReturn`: semua anggota workspace boleh mencatat retur; `SaleReturnPolicy`
+  membatasi tampilan retur ke anggota workspace yang sama.
+- `StoreSaleReturnRequest` memvalidasi tanggal, alasan/catatan, item milik penjualan, dan kuantitas
+  desimal positif maksimal tiga desimal.
+- `SaleReturnTest` (7 test) dan `Policies/SaleReturnPolicyTest` (6 test); `Policies/SalePolicyTest`
+  diperluas untuk `recordReturn`.
+
+### Security
+
+- Retur memakai scope workspace; penjualan atau retur lintas workspace menghasilkan `404`.
+- Item retur wajib milik penjualan asal dan kuantitas tidak boleh melebihi sisa yang belum diretur.
+- Stok hanya bertambah lewat `RecordStockMovementAction` di dalam transaksi retur, sehingga tidak
+  ada perubahan stok di luar ledger.
+- Refund tidak diproses otomatis; jika dana dikembalikan, catat sebagai pengeluaran agar laporan
+  kas tetap akurat.
+
 ### P3 — laporan laba & margin (4 Desember 2026)
 
 Slice kedua P3 menambahkan laporan laba berbasis kas di halaman laporan dan ringkasan di dashboard.

@@ -4,10 +4,11 @@ Dokumen ini menjelaskan cara menyiapkan UsahaFlow di server produksi. Isinya ada
 **prosedur yang sudah disiapkan**, bukan bukti bahwa aplikasi sudah diuji di server nyata.
 
 > **Status P3:** audit MVP, hardening produksi, P1 (tautan publik, pengingat, portal, ekspor/
-> impor, monitoring), P2 (produk, stok, dan penjualan), serta P3 (pengeluaran dan laporan laba
-> berbasis kas) sudah ada. Fitur P2 memverifikasi pengurangan stok otomatis dari penjualan dan
-> konversi penjualan ke invoice draf; P3 menambahkan pencatatan pengeluaran dengan audit dan soft
-> delete serta laporan laba dari invoice lunas, pengeluaran, dan snapshot harga modal. Aplikasi
+> impor, monitoring), P2 (produk, stok, dan penjualan), serta P3 (pengeluaran, laporan laba berbasis
+> kas, dan retur penjualan parsial) sudah ada. Fitur P2 memverifikasi pengurangan stok otomatis dari
+> penjualan dan konversi penjualan ke invoice draf; P3 menambahkan pencatatan pengeluaran dengan
+> audit dan soft delete, laporan laba dari invoice lunas/pengeluaran/snapshot modal, serta retur
+> parsial yang mengembalikan stok tanpa mengubah penjualan asal. Aplikasi
 > **belum boleh disebut production ready** sebelum seluruh item di bagian
 > [Checklist go-live](#checklist-go-live) terpenuhi dan diverifikasi di lingkungan staging/produksi.
 
@@ -120,7 +121,7 @@ php artisan migrate --force
 ```
 
 - Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi, P1 tiga migrasi, P2 lima migrasi,
-  dan P3 dua migrasi, sehingga total 27 migrasi dan 29 tabel.
+  dan P3 lima migrasi, sehingga total 30 migrasi dan 34 tabel.
 - Migrasi P0 membuat tabel billing/invitations, men-seed paket Gratis/Pro, dan mem-backfill
   langganan untuk workspace lama. Periksa jumlah langganan setelah migrasi.
 - Jangan memakai `migrate:fresh` di produksi.
@@ -377,6 +378,9 @@ tersebut valid.
       pengeluaran periode, dan menampilkan peringatan bila ada item tanpa snapshot modal.
 - [ ] Margin historis tidak berubah setelah `products.cost_price` diedit, dan data tenant lain tidak
       ikut terhitung.
+- [ ] Retur parsial mengembalikan stok produk yang dilacak, mencatat nilai retur, dan menolak
+      kuantitas melebihi sisa; anggota dapat mencatat, retur lintas workspace `404`.
+- [ ] Retur tidak mengubah penjualan/invoice asal dan refund manual tercatat sebagai pengeluaran.
 - [ ] Kirim invoice ke email nyata berhasil dan muncul di `audit_logs` sebagai `invoice.sent`.
 - [ ] `invoices:send-reminders --dry-run` menampilkan kandidat yang benar; pengingat nyata terkirim
       pada H-3/hari-H dan tidak terkirim dua kali pada hari yang sama.
@@ -399,6 +403,9 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
 - Email produksi bergantung pada penyedia SMTP yang harus dikonfigurasi dan diuji.
 - CSP masih mengizinkan inline script/style dan `unsafe-eval` demi kompatibilitas Alpine.js; ini
   bukan CSP ketat.
-- Penjualan bersifat append-only: belum ada edit, hapus, retur, atau void penjualan.
+- Penjualan bersifat append-only: belum ada edit, hapus, atau void penuh. Retur parsial tersedia,
+  tetapi tidak mengubah penjualan asal dan tidak memproses refund otomatis.
 - Laporan laba mengandalkan snapshot modal; invoice yang dibuat langsung tanpa penjualan tertaut
   tidak memiliki HPP sehingga margin kotornya dapat terlihat lebih tinggi.
+- Laporan laba berbasis kas belum mengurangi nilai retur secara otomatis; refund manual harus
+  dicatat sebagai pengeluaran.

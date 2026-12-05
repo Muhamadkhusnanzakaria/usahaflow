@@ -333,6 +333,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   ubah, dan hapus hanya owner/admin. Jumlah divalidasi sebagai literal desimal positif sebelum
   `Money` dipanggil, dan tanggal tidak boleh melewati hari ini. Hapus memakai soft delete agar
   laporan historis stabil; setiap mutasi menulis audit `expense.*`.
+- Retur penjualan tersedia di `sales/{sale}/returns/create|store|show`. Jangan mengubah penjualan
+  atau item asal; `App\Actions\RecordSaleReturnAction` menyimpan dokumen retur baru, memvalidasi sisa
+  kuantitas, dan mengembalikan stok lewat `RecordStockMovementAction` tipe `in`. Refund tidak
+  otomatis; catat pengembalian dana sebagai pengeluaran.
 - Laporan laba di `/reports` memakai basis kas: hanya invoice lunas yang diakui, pada tanggal
   pembayaran terakhir. HPP diambil dari snapshot `sale_items.cost_price` milik penjualan yang
   tertaut ke invoice tersebut; jangan membaca `products.cost_price` terbaru untuk laporan historis.

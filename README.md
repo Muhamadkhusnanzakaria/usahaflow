@@ -5,7 +5,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
 > tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan), dan
-> P3 (pengeluaran serta laporan laba berbasis kas) selesai serta terverifikasi lewat test otomatis;
+> P3 (pengeluaran, laporan laba berbasis kas, serta retur penjualan parsial) selesai serta
+> terverifikasi lewat test otomatis;
 > belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
@@ -17,8 +18,9 @@ modular monolith Laravel dengan isolasi data per workspace.
 > lewat email, pengingat jatuh tempo otomatis, portal klien untuk riwayat invoice, serta ekspor dan
 > impor data CSV. P2 menambahkan master data produk/jasa, ledger stok, dan modul penjualan yang
 > mengurangi stok otomatis serta dapat diubah menjadi invoice draf. P3 menambahkan pencatatan
-> pengeluaran operasional dan laporan laba/margin berbasis invoice lunas dengan snapshot harga
-> modal. Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
+> pengeluaran operasional, laporan laba/margin berbasis invoice lunas dengan snapshot harga modal,
+> serta retur penjualan parsial per item.
+> Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -62,6 +64,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Penjualan (daftar) | `http://127.0.0.1:8000/sales` | Login + terverifikasi |
 | Penjualan (tambah) | `http://127.0.0.1:8000/sales/create` | Login + terverifikasi |
 | Penjualan (detail) | `http://127.0.0.1:8000/sales/{id}` | Login + terverifikasi |
+| Retur penjualan (tambah) | `http://127.0.0.1:8000/sales/{id}/returns/create` | Login + terverifikasi |
+| Retur penjualan (detail) | `http://127.0.0.1:8000/sales/{id}/returns/{return}` | Login + terverifikasi |
 | Pengeluaran | `http://127.0.0.1:8000/expenses` | Login + terverifikasi |
 | Pengeluaran (tambah) | `http://127.0.0.1:8000/expenses/create` | Login + owner/admin |
 | Laporan | `http://127.0.0.1:8000/reports` | Login + terverifikasi |
@@ -132,7 +136,7 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
-Hasil P3: **424 test, 1.959 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P3: **437 test, 2.033 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -169,7 +173,9 @@ uang eksak, dan konversi invoice, `SaleIsolationTest` untuk isolasi penjualan li
 filter, render halaman, dan peran anggota, `ExpenseIsolationTest` untuk isolasi lintas workspace,
 `Policies/ExpensePolicyTest` untuk matriks peran pengeluaran, serta `ProfitReportTest` untuk
 pendapatan invoice lunas, HPP snapshot, modal kosong, laba negatif, breakdown kategori, isolasi
-tenant, dashboard, dan batas periode.
+tenant, dashboard, dan batas periode. `SaleReturnTest` mencakup retur parsial, batas sisa, item
+asing, jasa tanpa stok, peran anggota, render halaman, dan isolasi lintas workspace, sedangkan
+`Policies/SaleReturnPolicyTest` menguji matriks tampilan retur.
 
 ## Struktur singkat
 
@@ -261,7 +267,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 424 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 437 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -355,6 +361,9 @@ Sudah ada:
   kategori/bulan; soft delete dan audit. Semua anggota dapat melihat, mutasi hanya owner/admin.
 - Laporan laba: pendapatan invoice lunas (basis kas), pengeluaran periode, laba bersih, margin kotor
   dari snapshot harga modal item penjualan, serta breakdown pengeluaran per kategori.
+- Retur penjualan: kembalikan sebagian item dengan nomor `RET/YYYYMM/seq`, stok produk berstok
+  bertambah kembali, nilai retur tercatat sebagai dokumen baru, dan penjualan asal tidak berubah.
+  Semua anggota dapat mencatat; refund dilakukan manual sebagai pengeluaran.
 - Monitoring: probe publik `/health` (200/503, body minimal) dan command `app:health-check`
   (`--json`) untuk database, cache, penyimpanan, backlog antrean, serta heartbeat scheduler
   yang ditulis `app:heartbeat` setiap lima menit.
@@ -364,7 +373,7 @@ Belum ada:
 - Payment gateway otomatis, rekonsiliasi pembayaran, proration, dan penagihan berulang.
 - Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
 - Transfer kepemilikan workspace lewat UI.
-- Penyuntingan/penghapusan penjualan, retur, dan void (penjualan append-only).
+- Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan komentar/lampiran
   (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

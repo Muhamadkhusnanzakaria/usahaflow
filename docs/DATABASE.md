@@ -30,7 +30,7 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **29 tabel dan 27 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **34 tabel dan 30 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
@@ -39,8 +39,8 @@ dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_seq
 tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sudah ada. P1
 menambahkan kolom `clients.portal_token`, `invoices.public_token`, `invoices.last_reminder_at`, dan
 `invoices.reminder_count` tanpa tabel baru. P2 menambahkan 5 tabel: `products`, `stock_movements`,
-`sales`, `sale_items`, dan `sale_sequences`. P3 menambahkan 1 tabel `expenses`, kolom
-`sale_items.cost_price`, serta tidak mengubah jumlah tabel.
+`sales`, `sale_items`, dan `sale_sequences`. P3 menambahkan 4 tabel: `expenses`, `sale_returns`,
+`sale_return_items`, dan `sale_return_sequences`, serta kolom `sale_items.cost_price`.
 
 ### Tabel bawaan Laravel
 
@@ -549,7 +549,7 @@ Indeks dan constraint:
 - `unique (workspace_id, period)` — satu counter per workspace/periode; dikunci `lockForUpdate`
   saat membuat nomor penjualan.
 
-### Tabel domain P3 (pengeluaran)
+### Tabel domain P3 (pengeluaran & retur)
 
 #### `expenses`
 
@@ -570,6 +570,60 @@ Indeks dan constraint:
 
 - `(workspace_id, expense_date)` — daftar dan filter periode.
 - `(workspace_id, category)` — ringkasan dan filter kategori.
+
+#### `sale_returns`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `sale_id` | bigint unsigned | FK `sales.id`, cascade delete |
+| `return_number` | varchar(30) | nomor `RET/YYYYMM/seq`, unik per workspace |
+| `return_date` | date | tanggal retur, tidak melewati hari ini |
+| `reason` | varchar(190), nullable | alasan retur |
+| `notes` | text, nullable | catatan internal |
+| `subtotal` | decimal(18,2), default 0 | jumlah nilai baris retur |
+| `total` | decimal(18,2), default 0 | total nilai retur (tanpa pajak) |
+| `created_by` | bigint unsigned, nullable | FK `users.id`, null on delete |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Indeks dan constraint:
+
+- `unique (workspace_id, return_number)` — nomor retur unik per workspace.
+- `(workspace_id, return_date)` — daftar dan filter periode.
+- `(sale_id)` — memuat seluruh retur milik satu penjualan.
+
+#### `sale_return_items`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `sale_return_id` | bigint unsigned | FK `sale_returns.id`, cascade delete |
+| `sale_item_id` | bigint unsigned, nullable | FK `sale_items.id`, `nullOnDelete`; snapshot tetap utuh |
+| `product_id` | bigint unsigned, nullable | FK `products.id`, `nullOnDelete` |
+| `description` | varchar(190) | deskripsi saat penjualan |
+| `unit` | varchar(20) | satuan saat penjualan |
+| `quantity` | decimal(12,3), default 0 | jumlah yang diretur |
+| `unit_price` | decimal(18,2), default 0 | harga satuan dari penjualan asal |
+| `cost_price` | decimal(18,2), nullable | snapshot modal dari penjualan asal |
+| `line_total` | decimal(18,2), default 0 | `quantity × unit_price` via `Money` |
+| `sort_order` | smallint unsigned, default 0 | urutan baris |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+#### `sale_return_sequences`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | bigint unsigned, PK | auto-increment |
+| `workspace_id` | bigint unsigned | FK `workspaces.id`, cascade delete |
+| `period` | varchar(6) | `YYYYMM` |
+| `last_number` | int unsigned, default 0 | nomor terakhir pada periode |
+| `created_at`, `updated_at` | timestamp | UTC |
+
+Indeks dan constraint:
+
+- `unique (workspace_id, period)` — satu counter per workspace/periode; dikunci `lockForUpdate`
+  saat membuat nomor retur.
 
 ### Ringkasan migrasi
 
@@ -602,6 +656,9 @@ Indeks dan constraint:
 | `2026_12_03_080834_create_sale_items_table` | `sale_items` + FK penjualan/produk, snapshot deskripsi/satuan/harga |
 | `2026_12_03_102403_create_expenses_table` | `expenses` + FK workspace/pembuat, soft delete, indeks tanggal dan kategori |
 | `2026_12_04_084859_add_cost_price_to_sale_items_table` | `sale_items.cost_price` nullable untuk snapshot modal historis |
+| `2026_12_04_090630_create_sale_return_sequences_table` | `sale_return_sequences` + unique `(workspace_id, period)` |
+| `2026_12_04_090631_create_sale_returns_table` | `sale_returns` + FK workspace/penjualan, nomor `RET/YYYYMM/seq`, nilai retur |
+| `2026_12_04_090632_create_sale_return_items_table` | `sale_return_items` + snapshot item penjualan, kuantitas/harga/modal |
 
 ## 3. Konvensi skema
 
@@ -655,7 +712,8 @@ Konvensi ini mengikat penambahan tabel berikutnya.
 | `payment_gateway_events` | (Usulan) event webhook pembayaran otomatis |
 
 Tabel-tabel tersebut adalah rencana, bukan skema aktif. `products`, `stock_movements`, `sales`,
-`sale_items`, dan `sale_sequences` sudah dibuat pada P2; `expenses` sudah dibuat pada P3; dan
+`sale_items`, dan `sale_sequences` sudah dibuat pada P2; `expenses`, `sale_returns`,
+`sale_return_items`, dan `sale_return_sequences` sudah dibuat pada P3; dan
 `workspace_invitations` sudah dibuat pada P0.
 
 ## 5. Migrasi

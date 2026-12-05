@@ -84,6 +84,14 @@ class Sale extends Model
         return $this->hasMany(SaleItem::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    /**
+     * @return HasMany<SaleReturn, $this>
+     */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class)->orderByDesc('return_date')->orderByDesc('id');
+    }
+
     public function hasInvoice(): bool
     {
         return $this->invoice_id !== null;

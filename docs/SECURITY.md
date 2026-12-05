@@ -156,6 +156,12 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     penjualan, dan pengeluaran). HPP dijumlahkan dari penjualan yang tertaut ke invoice lunas milik
     workspace tersebut; tidak ada data tenant lain yang ikut terhitung. Halaman laporan bersifat
     read-only dan tidak menambahkan jalur tulis baru.
+20. **Retur penjualan** memakai scope workspace dan `SaleReturnPolicy` untuk tampilan; pencatatan
+    diotorisasi lewat `SalePolicy@recordReturn` sehingga semua anggota boleh mencatat. Item retur
+    wajib milik penjualan asal dan kuantitas tidak boleh melebihi sisa yang belum diretur. Stok
+    hanya bertambah lewat `RecordStockMovementAction` di dalam transaksi retur, dan setiap retur
+    menulis audit `sale_return.created`. Retur bersifat append-only dan tidak mengubah penjualan,
+    invoice, atau pembayaran asal; refund dilakukan manual di luar sistem.
 
 Aturan untuk modul berikutnya:
 

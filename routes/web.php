@@ -24,6 +24,7 @@ use App\Http\Controllers\PublicClientPortalController;
 use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceInvitationController;
 use App\Http\Controllers\WorkspaceMemberController;
@@ -145,6 +146,14 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::post('sales/{sale}/invoice', [SaleController::class, 'invoice'])
         ->middleware('throttle:10,1')
         ->name('sales.invoice');
+
+    Route::get('sales/{sale}/returns/create', [SaleReturnController::class, 'create'])
+        ->name('sales.returns.create');
+    Route::post('sales/{sale}/returns', [SaleReturnController::class, 'store'])
+        ->middleware('throttle:30,1')
+        ->name('sales.returns.store');
+    Route::get('sales/{sale}/returns/{saleReturn}', [SaleReturnController::class, 'show'])
+        ->name('sales.returns.show');
 
     Route::get('invoices/import', [InvoiceController::class, 'importForm'])
         ->name('invoices.import.create');
