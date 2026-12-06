@@ -16,7 +16,7 @@ Terakhir diperbarui: **6 Desember 2026**
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
-| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial) |
+| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan, ekspor laporan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial, ekspor CSV/PDF) |
 
 ## Checklist Fase 1
 
@@ -354,7 +354,8 @@ harga katalog, mengurangi stok produk yang dilacak, dan dapat diubah menjadi sat
 ## Checklist P3 — keuangan operasional & kontrol penjualan
 
 P3 melengkapi sisi biaya dan laba setelah P2 menambahkan penjualan, lalu menangani koreksi
-penjualan. Slice pengeluaran, laporan laba sadar retur, dan retur parsial sudah selesai.
+penjualan. Slice pengeluaran, laporan laba sadar retur, retur parsial, dan ekspor laporan sudah
+selesai.
 
 ### Slice 1 — pengeluaran
 
@@ -412,6 +413,20 @@ penjualan. Slice pengeluaran, laporan laba sadar retur, dan retur parsial sudah 
 | UI dashboard | Empat kartu ringkas: pendapatan bersih, retur, pengeluaran, dan laba bersih | Selesai |
 | Pengujian | `ProfitReportTest` (4 test baru, total 12) untuk pengurangan retur/HPP, retur invoice belum lunas, retur di luar periode, dan modal retur kosong | Selesai |
 
+### Slice 5 — ekspor laporan CSV/PDF
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Otorisasi ekspor | `WorkspaceRole::canExportReports()` membatasi unduhan ke owner/admin; anggota mendapat `403` walau tetap dapat melihat laporan | Selesai |
+| Route & throttle | `GET /reports/export/csv` dan `/reports/export/pdf` memakai `throttle:10,1` | Selesai |
+| CSV | `ReportExportController@csv` memakai `CsvExporter` dengan kolom `Bagian, Label, Nilai` untuk metadata, ringkasan laba, pengeluaran per kategori, dan disclosure | Selesai |
+| PDF | `ReportExportController@pdf` merender `pdf.report` via Dompdf A4 dengan angka `Formatter::rupiah` | Selesai |
+| Filter periode | Kedua ekspor memakai `ReportPeriod::fromRequest()` dan nama file menyertakan kunci periode atau rentang `Ymd-Ymd` untuk periode khusus | Selesai |
+| Isolasi workspace | Query tetap memakai scope workspace aktif; data tenant lain tidak ikut | Selesai |
+| Audit | Setiap unduhan menulis `report.exported` berisi `type`, `period`, `from`, dan `to` | Selesai |
+| UI | Tombol "Unduh CSV"/"Unduh PDF" di halaman laporan hanya tampil untuk owner/admin dan membawa query periode aktif | Selesai |
+| Pengujian | `ReportExportTest` (7 test) dan `ReportsPageTest` diperluas untuk isi, filter, isolasi, peran, tamu, audit, dan visibilitas tombol | Selesai |
+
 ### Slice berikutnya (belum dikerjakan)
 
 | Item | Rencana | Status |
@@ -420,11 +435,11 @@ penjualan. Slice pengeluaran, laporan laba sadar retur, dan retur parsial sudah 
 
 ## Verifikasi terakhir
 
-Dijalankan pada 6 Desember 2026 (setelah laporan laba sadar retur P3):
+Dijalankan pada 6 Desember 2026 (setelah ekspor laporan CSV/PDF P3):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 442 test, 442 passed, 2.067 assertions, ±160 detik
+→ 451 test, 451 passed, 2.115 assertions, ±227 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -443,7 +458,7 @@ pembaca layar manual **belum** dijalankan menyeluruh.
 - Payment gateway otomatis, proration, dan penagihan berulang otomatis (P0 masih manual).
 - Trial Pro otomatis: `BILLING_TRIAL_DAYS` default `0` sampai durasi masa coba disetujui.
 - Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
-- Ekspor laporan ke PDF/Excel dan laporan terjadwal.
+- Laporan terjadwal (email berkala) belum tersedia; ekspor laporan CSV/PDF sudah manual.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
@@ -510,8 +525,10 @@ pembaca layar manual **belum** dijalankan menyeluruh.
     tautan" untuk mencabut tautan lama. Portal belum dikirim otomatis lewat email, jadi bagikan
     tautannya secara manual dari halaman klien.
 26. **Ekspor CSV berisi data sensitif.** Hanya owner/admin yang dapat mengunduh, setiap ekspor
-    dicatat sebagai `data.exported`, dan sel yang terlihat seperti formula dinetralkan. File hasil
-    ekspor tidak dienkripsi; simpan dan bagikan secara aman, lalu hapus bila tidak diperlukan.
+    dicatat sebagai `data.exported`, dan sel yang terlihat seperti formula dinetralkan. Ekspor
+    laporan CSV/PDF memakai aturan owner/admin yang sama dan dicatat sebagai `report.exported`.
+    File hasil ekspor tidak dienkripsi; simpan dan bagikan secara aman, lalu hapus bila tidak
+    diperlukan.
 27. **Impor klien bersifat all-or-nothing.** Satu baris tidak valid membatalkan seluruh file dan
     tidak ada data yang ditulis. Tidak ada mode "lewati baris" atau penggabungan otomatis; pengguna
     harus memperbaiki file lalu mengunggah ulang. Email kosong diperbolehkan, tetapi email yang

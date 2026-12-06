@@ -608,13 +608,31 @@ yang terkait pendapatan yang sudah diakui.
 6. Refund tetap manual: retur tidak membuat pembayaran negatif atau jurnal kas. Jika dana benar-benar
    dikembalikan, pengeluaran terpisah harus dicatat agar arus kas akurat.
 
+## 8p. Ekspor laporan CSV/PDF P3
+
+Owner/admin dapat mengunduh laporan laba dan pengeluaran pada periode yang sedang dipilih.
+
+1. `ReportExportController` melayani `GET /reports/export/csv` dan `/reports/export/pdf` dengan
+   `throttle:10,1`. Otorisasi memakai `WorkspaceRole::canExportReports()`; anggota tetap dapat
+   melihat halaman laporan, tetapi menerima `403` saat mengunduh.
+2. Kedua ekspor memakai `ReportPeriod::fromRequest()` sehingga preset dan rentang khusus mengikuti
+   filter halaman. Nama file memakai kunci periode, atau `Ymd-Ymd` untuk periode khusus, misalnya
+   `usahaflow-laporan-this_month-2026-05-18.csv`.
+3. CSV memakai `CsvExporter` dengan layout datar `Bagian, Label, Nilai`: metadata laporan, ringkasan
+   laba, pengeluaran per kategori, dan disclosure. Nilai uang ditulis sebagai desimal mentah agar
+   mudah diolah spreadsheet.
+4. PDF merender `pdf.report` melalui Dompdf A4, memakai `Formatter::rupiah` untuk tampilan, dan
+   memuat disclosure yang sama dengan halaman laporan.
+5. Setiap unduhan menulis audit `report.exported` berisi format, kunci periode, serta tanggal awal
+   dan akhir. Data tetap ter-scope ke workspace aktif.
+
 ## 9. Peran
 
-| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Kelola penjualan | Buat invoice dari penjualan | Lihat invoice | Kelola invoice | Catat/hapus pembayaran | Lihat pengeluaran | Kelola pengeluaran | Lihat retur | Catat retur |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
-| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Ya | Tidak | Tidak | Ya | Tidak | Ya | Ya |
+| Peran | Lihat/switch workspace | Ubah workspace | Hapus workspace | Kelola klien | Arsip/pulihkan klien | Hapus klien | Kelola proyek | Hapus proyek | Kelola tugas | Kelola produk | Catat stok | Hapus produk | Kelola penjualan | Buat invoice dari penjualan | Lihat invoice | Kelola invoice | Catat/hapus pembayaran | Lihat pengeluaran | Kelola pengeluaran | Lihat retur | Catat retur | Ekspor laporan |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner` | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `admin` | Ya | Ya | Tidak | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| `member` | Ya | Tidak | Tidak | Ya | Ya | Tidak | Ya | Tidak | Ya | Ya | Ya | Tidak | Ya | Tidak | Ya | Tidak | Tidak | Ya | Tidak | Ya | Ya | Tidak |
 
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
@@ -664,8 +682,7 @@ workspace dan tidak diberikan lewat UI.
 - 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
   belum seluruh aplikasi.
 - Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
-- Ekspor laporan ke PDF/Excel, laporan terjadwal (impor klien/proyek/invoice serta ekspor
-  klien/proyek/invoice sudah tersedia).
+- Laporan terjadwal dan pengiriman laporan lewat email (ekspor laporan CSV/PDF sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).

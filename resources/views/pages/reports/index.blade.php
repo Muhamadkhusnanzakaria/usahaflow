@@ -23,6 +23,26 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                @if ($role?->canExportReports())
+                    <x-button
+                        :href="route('reports.export.csv', $period->query())"
+                        variant="secondary"
+                        size="sm"
+                        icon="clipboard"
+                    >
+                        Unduh CSV
+                    </x-button>
+
+                    <x-button
+                        :href="route('reports.export.pdf', $period->query())"
+                        variant="secondary"
+                        size="sm"
+                        icon="chart"
+                    >
+                        Unduh PDF
+                    </x-button>
+                @endif
+
                 <x-button :href="route('dashboard')" variant="secondary" icon="dashboard">
                     Dashboard
                 </x-button>

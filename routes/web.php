@@ -23,6 +23,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PublicClientPortalController;
 use App\Http\Controllers\PublicInvoiceController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\TaskController;
@@ -93,6 +94,12 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export/csv', [ReportExportController::class, 'csv'])
+        ->middleware('throttle:10,1')
+        ->name('reports.export.csv');
+    Route::get('reports/export/pdf', [ReportExportController::class, 'pdf'])
+        ->middleware('throttle:10,1')
+        ->name('reports.export.pdf');
 
     Route::get('/design', fn () => view('pages.design-system'))->name('design-system');
 

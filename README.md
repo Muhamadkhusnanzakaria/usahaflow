@@ -20,7 +20,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > mengurangi stok otomatis serta dapat diubah menjadi invoice draf. P3 menambahkan pencatatan
 > pengeluaran operasional, laporan laba/margin berbasis invoice lunas dengan snapshot harga modal,
 > retur penjualan parsial per item, serta laporan laba sadar retur yang mengurangi pendapatan dan HPP
-> untuk retur pada invoice lunas.
+> untuk retur pada invoice lunas. Laporan laba/pengeluaran dapat diunduh sebagai CSV atau PDF oleh
+> owner/admin.
 > Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -141,7 +142,7 @@ Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menj
 Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
 belum memiliki remote GitHub.
 
-Hasil P3: **442 test, 2.067 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P3: **451 test, 2.115 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -181,7 +182,9 @@ pendapatan invoice lunas, HPP snapshot, modal kosong, laba negatif, breakdown ka
 tenant, dashboard, batas periode, pengurangan retur/HPP, retur pada invoice belum lunas, retur di
 luar periode, dan snapshot modal retur yang kosong. `SaleReturnTest` mencakup retur parsial, batas
 sisa, item asing, jasa tanpa stok, peran anggota, render halaman, dan isolasi lintas workspace,
-sedangkan `Policies/SaleReturnPolicyTest` menguji matriks tampilan retur.
+sedangkan `Policies/SaleReturnPolicyTest` menguji matriks tampilan retur. `ReportExportTest`
+memverifikasi unduhan CSV/PDF, filter periode, isolasi workspace, peran owner/admin, tamu, dan audit
+`report.exported`.
 
 ## Struktur singkat
 
@@ -230,6 +233,7 @@ app/
   Http/Controllers/InvoicePaymentController.php
   Http/Controllers/DashboardController.php  # metrik live workspace
   Http/Controllers/ReportController.php     # laporan per periode
+  Http/Controllers/ReportExportController.php  # ekspor laporan CSV/PDF owner/admin
   Http/Middleware/ResolveWorkspaceContext.php
   Http/Middleware/SecurityHeaders.php    # header keamanan + HSTS
   Http/Middleware/EnsurePlatformAdmin.php
@@ -267,13 +271,14 @@ resources/
                                        # produk, penjualan, laporan, billing, settings, invitations,
                                        # platform, legal, design system, privacy
     pdf/invoice.blade.php              # template dompdf mandiri
+    pdf/report.blade.php               # laporan laba/pengeluaran untuk dompdf
 routes/web.php                         # rute auth, workspace, billing, settings, platform,
                                        # laporan, produk, penjualan, invoice publik, dan portal klien
 routes/console.php                     # jadwal subscriptions:sync + invoices:send-reminders
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 442 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 451 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -368,6 +373,8 @@ Sudah ada:
 - Laporan laba: pendapatan invoice lunas (basis kas) dikurangi retur pada invoice lunas, pengeluaran
   periode, laba bersih, margin kotor dari snapshot harga modal item penjualan, serta breakdown
   pengeluaran per kategori. Retur pada invoice belum lunas ditampilkan sebagai disclosure.
+- Ekspor laporan laba/pengeluaran ke CSV atau PDF dari halaman laporan oleh owner/admin, mengikuti
+  filter periode aktif, ter-scope ke workspace, dan tercatat sebagai `report.exported`.
 - Retur penjualan: kembalikan sebagian item dengan nomor `RET/YYYYMM/seq`, stok produk berstok
   bertambah kembali, nilai retur tercatat sebagai dokumen baru, dan penjualan asal tidak berubah.
   Semua anggota dapat mencatat; refund dilakukan manual sebagai pengeluaran.
@@ -381,6 +388,7 @@ Belum ada:
 - Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
 - Transfer kepemilikan workspace lewat UI.
 - Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
+- Laporan terjadwal/email berkala (ekspor laporan CSV/PDF sudah tersedia).
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan komentar/lampiran
   (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

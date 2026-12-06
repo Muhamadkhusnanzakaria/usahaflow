@@ -176,6 +176,43 @@ class ReportsPageTest extends TestCase
         $this->assertSame(WorkspaceRole::Member, $response->viewData('role'));
     }
 
+    public function test_report_export_links_are_visible_to_owners_and_preserve_the_period(): void
+    {
+        $owner = User::factory()->create();
+        $this->createWorkspaceFor($owner);
+
+        $response = $this->actingAs($owner)->get(route('reports.index', [
+            'period' => ReportPeriod::Custom,
+            'from' => '2026-04-01',
+            'to' => '2026-04-30',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Unduh CSV')
+            ->assertSee('Unduh PDF')
+            ->assertSee('reports/export/csv', false)
+            ->assertSee('reports/export/pdf', false)
+            ->assertSee('period=custom', false)
+            ->assertSee('from=2026-04-01', false)
+            ->assertSee('to=2026-04-30', false);
+    }
+
+    public function test_report_export_links_are_hidden_from_members(): void
+    {
+        $owner = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($owner);
+
+        $member = User::factory()->create(['current_workspace_id' => $workspace->id]);
+        $this->attachToWorkspace($member, $workspace, WorkspaceRole::Member);
+
+        $this->actingAs($member)->get(route('reports.index'))
+            ->assertOk()
+            ->assertDontSee('Unduh CSV')
+            ->assertDontSee('Unduh PDF')
+            ->assertDontSee('reports/export/csv', false)
+            ->assertDontSee('reports/export/pdf', false);
+    }
+
     public function test_reports_page_respects_the_period_filter(): void
     {
         $user = User::factory()->create();

@@ -188,7 +188,8 @@ Cakupan Fase 2–6:
 | `SaleIsolationTest` | detail/invoice/daftar penjualan lintas workspace ditolak (`404`), produk & klien asing, scope fail-closed |
 | `Policies/SalePolicyTest` | matriks peran penjualan, pembuatan invoice, penjualan asing, konteks kosong, dan invoice ganda |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
-| `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant |
+| `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant, dan visibilitas tombol ekspor |
+| `ReportExportTest` | unduhan CSV/PDF laporan, filter periode, nama file, isolasi workspace, otorisasi owner/admin, tamu, dan audit `report.exported` |
 | `Unit/ReportPeriodTest` | batas preset, rentang khusus valid, input tidak valid/terbalik, fallback `this_month` |
 | `AuditTrailTest` | penulisan entri, query per subjek, perilaku tanpa workspace |
 | `Policies/WorkspacePolicyTest` | matriks peran workspace |
@@ -312,6 +313,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
 - Ekspor CSV tersedia di halaman pengaturan workspace atau langsung lewat route `exports.clients`,
   `exports.projects`, dan `exports.invoices`. Gunakan `streamedContent()` pada test untuk membaca
   isi file; `CsvExporter` sudah menangani BOM dan formula injection.
+- Ekspor laporan tersedia lewat tombol di halaman laporan atau route `reports.export.csv` dan
+  `reports.export.pdf`. Keduanya membawa query periode (`period`, `from`, `to`) dan hanya untuk
+  owner/admin. Test CSV juga memakai `streamedContent()`; PDF diuji lewat header `application/pdf`
+  dan nama file.
 - Impor klien tersedia di `/clients/import` atau route `clients.import.create`/`clients.import.store`.
   Gunakan `UploadedFile::fake()->createWithContent()` pada test. Impor bersifat all-or-nothing:
   perbaiki file jika ada error per baris, karena tidak ada data yang ditulis saat validasi gagal.

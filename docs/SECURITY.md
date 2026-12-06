@@ -118,46 +118,51 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     workspace, dan menulis audit `data.exported`. `CsvExporter` menetralkan sel yang dimulai
     `=`, `+`, `-`, `@`, tab, atau carriage return dengan awalan `'` untuk mencegah formula
     injection saat file dibuka di spreadsheet.
-12. **Impor klien CSV** dibatasi ke owner/admin melalui `ClientPolicy@import`, memakai aturan
+12. **Ekspor laporan** dibatasi ke owner/admin melalui `WorkspaceRole::canExportReports()`, memakai
+    `CsvExporter` yang sama, dan menulis audit `report.exported`. PDF hanya berisi data workspace
+    aktif pada periode terpilih; anggota tetap dapat melihat laporan di aplikasi tetapi tidak dapat
+    mengunduhnya.
+13. **Impor klien CSV** dibatasi ke owner/admin melalui `ClientPolicy@import`, memakai aturan
     validasi yang sama dengan form klien, dan menolak seluruh file bila ada satu baris tidak valid.
     Email unik per workspace diperiksa termasuk terhadap klien soft-deleted; duplikat di dalam file
     ditolak. File dibatasi 2 MB/1.000 baris dan tidak ada penulisan parsial.
-13. **Probe `/health` publik** hanya mengevaluasi pemeriksaan kritis dan mengembalikan body minimal
+14. **Probe `/health` publik** hanya mengevaluasi pemeriksaan kritis dan mengembalikan body minimal
     tanpa detail database, cache, storage, atau antrean. Endpoint dibatasi `throttle:60,1` dan
     `Cache-Control: no-store`. Pemeriksaan lanjutan hanya tersedia lewat command
     `app:health-check` yang dijalankan operator.
-14. **Impor proyek CSV** dibatasi ke owner/admin melalui `ProjectPolicy@import`. Klien hanya
+15. **Impor proyek CSV** dibatasi ke owner/admin melalui `ProjectPolicy@import`. Klien hanya
     dicocokkan di dalam workspace aktif (email lebih dulu, lalu nama yang unik); email klien dari
     workspace lain atau nama ambigu membatalkan seluruh file. Semua baris divalidasi sebelum
     transaksi insert dan tidak ada penulisan parsial.
-15. **Impor invoice CSV** dibatasi ke owner/admin melalui `InvoicePolicy@import` dan hanya membuat
+16. **Impor invoice CSV** dibatasi ke owner/admin melalui `InvoicePolicy@import` dan hanya membuat
     invoice draf. Impor tidak menerbitkan invoice, tidak mencatat pembayaran, dan tidak membuat
     `public_token`, sehingga file impor tidak dapat memicu pengiriman atau membuka tautan publik.
     Klien hanya dicocokkan di workspace aktif; kuota invoice bulanan dicek sebelum insert dan semua
     baris divalidasi lebih dulu tanpa penulisan parsial.
-16. **Produk dan stok** memakai scope workspace dan `ProductPolicy`. Semua anggota boleh melihat,
+17. **Produk dan stok** memakai scope workspace dan `ProductPolicy`. Semua anggota boleh melihat,
     menambah, mengubah, dan mencatat stok; hapus produk hanya owner/admin. Mutasi stok hanya lewat
     `RecordStockMovementAction` yang mengunci baris produk dalam transaksi. Stok tidak boleh negatif,
     jasa tidak memiliki stok, dan produk berstok tidak dapat dihapus atau diubah menjadi jasa
     sebelum stoknya 0. Endpoint stok dibatasi `throttle:30,1` dan setiap mutasi menulis audit.
-17. **Penjualan** memakai scope workspace dan `SalePolicy`. Semua anggota boleh melihat dan mencatat
+18. **Penjualan** memakai scope workspace dan `SalePolicy`. Semua anggota boleh melihat dan mencatat
     penjualan; pembuatan invoice dari penjualan hanya owner/admin, sekali per penjualan, dan selalu
     menghasilkan draf tanpa `public_token`. Produk/klien lintas workspace dan produk nonaktif ditolak.
     Stok hanya dikurangi lewat `RecordStockMovementAction` di dalam transaksi
     `CreateSaleAction`, sehingga stok kurang membatalkan seluruh penjualan dan stok tidak pernah
     negatif. Endpoint invoice penjualan dibatasi `throttle:10,1`; `sale.created` dan `sale.invoiced`
     dicatat di audit.
-18. **Pengeluaran** memakai scope workspace dan `ExpensePolicy`. Semua anggota boleh melihat, tetapi
+19. **Pengeluaran** memakai scope workspace dan `ExpensePolicy`. Semua anggota boleh melihat, tetapi
     tambah, ubah, dan hapus hanya owner/admin. Jumlah divalidasi sebagai literal desimal positif
     sebelum `Money` dipanggil agar input bukan angka ditolak sebagai error validasi, bukan exception.
     Penghapusan bersifat soft delete dan setiap mutasi (`expense.created`, `expense.updated`,
     `expense.deleted`) menulis audit. Akses lintas workspace menghasilkan `404`.
-19. **Laporan laba** hanya membaca data workspace aktif lewat scope model (invoice, pembayaran,
+20. **Laporan laba** hanya membaca data workspace aktif lewat scope model (invoice, pembayaran,
     penjualan, retur, dan pengeluaran). HPP dijumlahkan dari penjualan yang tertaut ke invoice lunas
     milik workspace tersebut; tidak ada data tenant lain yang ikut terhitung. Retur yang mengurangi
     pendapatan/HPP dibatasi ke retur yang penjualannya tertaut invoice lunas dan tetap memakai scope
-    workspace. Halaman laporan bersifat read-only dan tidak menambahkan jalur tulis baru.
-20. **Retur penjualan** memakai scope workspace dan `SaleReturnPolicy` untuk tampilan; pencatatan
+    workspace. Halaman laporan bersifat read-only dan tidak menambahkan jalur tulis baru. Unduhan
+    CSV/PDF memakai data yang sama, dibatasi owner/admin, dan dicatat sebagai `report.exported`.
+21. **Retur penjualan** memakai scope workspace dan `SaleReturnPolicy` untuk tampilan; pencatatan
     diotorisasi lewat `SalePolicy@recordReturn` sehingga semua anggota boleh mencatat. Item retur
     wajib milik penjualan asal dan kuantitas tidak boleh melebihi sisa yang belum diretur. Stok
     hanya bertambah lewat `RecordStockMovementAction` di dalam transaksi retur, dan setiap retur
@@ -206,6 +211,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Membuat invoice draf dari penjualan (sekali per penjualan) | Ya | Ya | Tidak |
 | Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
+| Mengunduh laporan laba/pengeluaran (CSV/PDF) | Ya | Ya | Tidak |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
 | Membagikan tautan publik dan mengirim invoice lewat email | Ya | Ya | Tidak |
 | Mengaktifkan dan memperbarui tautan portal klien | Ya | Ya | Tidak |

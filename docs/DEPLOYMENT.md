@@ -5,7 +5,8 @@ Dokumen ini menjelaskan cara menyiapkan UsahaFlow di server produksi. Isinya ada
 
 > **Status P3:** audit MVP, hardening produksi, P1 (tautan publik, pengingat, portal, ekspor/
 > impor, monitoring), P2 (produk, stok, dan penjualan), serta P3 (pengeluaran, laporan laba berbasis
-> kas yang sadar retur, dan retur penjualan parsial) sudah ada. Fitur P2 memverifikasi pengurangan
+> kas yang sadar retur, retur penjualan parsial, dan ekspor laporan CSV/PDF) sudah ada. Fitur P2
+> memverifikasi pengurangan
 > stok otomatis dari penjualan dan konversi penjualan ke invoice draf; P3 menambahkan pencatatan
 > pengeluaran dengan audit dan soft delete, laporan laba dari invoice lunas/pengeluaran/snapshot
 > modal yang dikurangi retur pada invoice lunas, serta retur parsial yang mengembalikan stok tanpa
@@ -353,6 +354,8 @@ tersebut valid.
       tidak muncul; tautan lama mati setelah "Perbarui tautan".
 - [ ] Ekspor klien/proyek/invoice menghasilkan CSV yang terbuka benar di Excel, hanya berisi
       workspace aktif, dan tercatat sebagai `data.exported`.
+- [ ] Ekspor laporan CSV/PDF mengikuti periode terpilih, hanya berisi workspace aktif, dan tercatat
+      sebagai `report.exported`; anggota tidak melihat tombol dan mendapat `403` bila memanggil route.
 - [ ] Impor klien dari template berhasil; file dengan satu baris salah ditolak seluruhnya dan
       tidak meninggalkan data parsial.
 - [ ] Impor proyek dari template berhasil; klien dari workspace lain atau nama ambigu ditolak dan
@@ -420,3 +423,5 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
   hanya ditampilkan sebagai disclosure. Refund manual tetap harus dicatat sebagai pengeluaran.
 - Retur diakui pada tanggal retur, sehingga HPP neto dapat negatif bila retur periode ini berasal
   dari penjualan periode sebelumnya; ini adalah koreksi, bukan kesalahan data.
+- Ekspor laporan masih manual (CSV/PDF). Laporan terjadwal dan pengiriman laporan lewat email belum
+  tersedia.

@@ -93,4 +93,14 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Report downloads expose the same financial figures as the report page,
+     * but bulk export follows the other workspace export routes and is limited
+     * to owner and admin.
+     */
+    public function canExportReports(): bool
+    {
+        return $this !== self::Member;
+    }
 }

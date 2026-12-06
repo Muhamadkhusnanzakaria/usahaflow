@@ -5,6 +5,28 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P3 — ekspor laporan laba CSV/PDF (6 Desember 2026)
+
+Laporan laba dan pengeluaran kini dapat diunduh dari halaman laporan dalam format CSV dan PDF.
+Unduhan mengikuti periode yang sedang dipilih dan hanya tersedia untuk owner/admin.
+
+### Added
+
+- Route `reports.export.csv` dan `reports.export.pdf` dengan `throttle:10,1`, dilayani
+  `ReportExportController`.
+- CSV datar `Bagian, Label, Nilai` berisi metadata laporan, ringkasan laba, pengeluaran per
+  kategori, dan disclosure keterbatasan data.
+- PDF A4 berisi ringkasan laba, tabel pengeluaran per kategori, dan catatan disclosure yang sama.
+- Tombol "Unduh CSV" dan "Unduh PDF" di halaman laporan, hanya tampil untuk owner/admin dan
+  membawa filter periode aktif.
+- Audit `report.exported` berisi format, kunci periode, serta tanggal awal/akhir.
+- `ReportExportTest` (7 test) dan perluasan `ReportsPageTest` untuk isi CSV/PDF, filter periode,
+  isolasi workspace, otorisasi peran, tamu, audit, dan visibilitas tombol.
+
+### Catatan
+
+- Laporan terjadwal (email berkala) belum tersedia; ekspor masih manual.
+
 ### Aksesibilitas — audit statis layout & komponen (6 Desember 2026)
 
 Audit statis pada layout aplikasi dan komponen bersama menemukan dan memperbaiki beberapa masalah
