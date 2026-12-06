@@ -263,6 +263,7 @@
                             <x-progress
                                 :value="$seatLimit > 0 ? min(100, (int) round(($occupiedSeats / $seatLimit) * 100)) : 100"
                                 :tone="$canInvite ? 'brand' : 'warning'"
+                                label="Pemakaian kursi anggota"
                             />
                         </div>
                     @endif

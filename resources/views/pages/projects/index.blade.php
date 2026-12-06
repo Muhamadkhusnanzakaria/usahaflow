@@ -169,7 +169,7 @@
                                 <p class="line-clamp-2 text-xs leading-relaxed text-muted">{{ $project->description }}</p>
                             @endif
 
-                            <x-progress :value="$percent">
+                            <x-progress :value="$percent" :label="'Progres '.$project->name">
                                 <p class="mt-1 flex items-center justify-between text-[0.6875rem] text-muted">
                                     <span>{{ $percent }}% · {{ $project->tasks_done_count }}/{{ $project->tasks_count }} tugas</span>
 

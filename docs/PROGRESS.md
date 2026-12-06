@@ -218,7 +218,7 @@ penjualan/inventori/pengaturan. Modul bisnis baru tetap belum dikerjakan.
 | Template produksi | `.env.production.example` dengan default aman dan panduan proxy/HTTPS/log | Selesai |
 | Backup & restore | `scripts/backup-database.ps1` dan `scripts/restore-database.ps1` | Selesai |
 | Dokumentasi deploy | `docs/DEPLOYMENT.md` berisi langkah, HTTPS, queue, scheduler, backup, rollback, checklist go-live | Selesai |
-| Audit visual | Pemeriksaan screenshot responsif/aksesibilitas manual belum dijalankan menyeluruh | Sebagian |
+| Audit visual | Audit statis layout/komponen bersama selesai (fokus drawer, `aria-describedby`, label progress, scope tabel); screenshot responsif dan uji pembaca layar manual masih pending | Sebagian |
 | Production ready | Belum diklaim; masih ada batasan yang tercantum di `DEPLOYMENT.md` dan `SECURITY.md` | Belum |
 
 ## Checklist P0 — Fondasi komersial
@@ -424,7 +424,7 @@ Dijalankan pada 6 Desember 2026 (setelah laporan laba sadar retur P3):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 441 test, 441 passed, 2.057 assertions, ±223 detik
+→ 442 test, 442 passed, 2.067 assertions, ±160 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -433,9 +433,10 @@ D:\tools\php84\php.exe artisan view:cache
 → Blade templates cached successfully
 ```
 
-Fase 7 menambahkan regression test untuk setiap bug yang diperbaiki. Audit visual screenshot
-responsif dan aksesibilitas **belum** dijalankan menyeluruh; temuan aksesibilitas yang sudah
-diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca layar nyata.
+Fase 7 menambahkan regression test untuk setiap bug yang diperbaiki. Audit statis layout/komponen
+bersama sudah dijalankan: fokus drawer mobile, `aria-describedby` input/textarea, label progress, dan
+`scope` header tabel diperbaiki serta diuji. Audit visual screenshot responsif, kontras nyata, dan
+pembaca layar manual **belum** dijalankan menyeluruh.
 
 ## Yang belum ada
 

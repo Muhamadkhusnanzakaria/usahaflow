@@ -152,7 +152,7 @@ Cakupan Fase 2–6:
 
 | File | Fokus |
 | --- | --- |
-| `FoundationPagesTest` | dashboard, design system, health check, aset lokal |
+| `FoundationPagesTest` | dashboard, design system, health check, aset lokal, dan atribut aksesibilitas komponen/layout |
 | `Auth/RegistrationTest` | registrasi, workspace otomatis, validasi |
 | `Auth/AuthenticationTest` | login, logout, rate limit, redirect tamu |
 | `Auth/EmailVerificationTest` | notice, signed URL, hash salah, kirim ulang |

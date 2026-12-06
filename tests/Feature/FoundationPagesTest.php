@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -83,9 +84,31 @@ class FoundationPagesTest extends TestCase
         $response->assertOk()
             ->assertSee('usahaflow.theme')
             ->assertSee('prefers-color-scheme')
+            ->assertSee('aria-controls="mobile-navigation"', false)
+            ->assertSee('id="mobile-navigation"', false)
             ->assertDontSee('fonts.bunny.net')
             ->assertDontSee('fonts.googleapis.com')
             ->assertDontSee('fonts.gstatic.com');
+    }
+
+    public function test_input_and_progress_components_expose_accessible_descriptions(): void
+    {
+        $error = Blade::render('<x-input name="amount" label="Jumlah" hint="Isi angka" error="Jumlah wajib diisi" />');
+
+        $this->assertStringContainsString('aria-describedby="amount-error"', $error);
+        $this->assertStringContainsString('aria-invalid="true"', $error);
+        $this->assertStringNotContainsString('id="amount-hint"', $error);
+
+        $hint = Blade::render('<x-input name="amount" label="Jumlah" hint="Isi angka" />');
+
+        $this->assertStringContainsString('aria-describedby="amount-hint"', $hint);
+        $this->assertStringNotContainsString('aria-invalid="true"', $hint);
+
+        $progress = Blade::render('<x-progress :value="40" label="Progres proyek" />');
+
+        $this->assertStringContainsString('role="progressbar"', $progress);
+        $this->assertStringContainsString('aria-label="Progres proyek"', $progress);
+        $this->assertStringContainsString('aria-valuenow="40"', $progress);
     }
 
     public function test_tests_run_against_the_mysql_test_database(): void

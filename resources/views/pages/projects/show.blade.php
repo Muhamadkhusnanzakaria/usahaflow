@@ -56,7 +56,7 @@
                         && \in_array($project->status, [\App\Enums\ProjectStatus::Planning, \App\Enums\ProjectStatus::Active, \App\Enums\ProjectStatus::OnHold], true);
                 @endphp
 
-                <x-progress :value="$progress" tone="{{ $progress >= 100 ? 'success' : 'brand' }}" size="h-2.5">
+                <x-progress :value="$progress" tone="{{ $progress >= 100 ? 'success' : 'brand' }}" size="h-2.5" :label="'Progres '.$project->name">
                     <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                         <span class="font-semibold text-ink">{{ $progress }}% selesai</span>
                         <span>{{ $taskCounts['done'] }} dari {{ $taskCounts['total'] }} tugas selesai</span>

@@ -51,7 +51,7 @@
                     name="from"
                     value="{{ $period->isCustom() ? $period->from?->toDateString() : '' }}"
                     required
-                    class="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink outline-none transition focus:border-brand"
+                    class="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-ring/40"
                 >
             </label>
 
@@ -62,7 +62,7 @@
                     name="to"
                     value="{{ $period->isCustom() ? $period->to?->toDateString() : '' }}"
                     required
-                    class="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink outline-none transition focus:border-brand"
+                    class="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-ring/40"
                 >
             </label>
 

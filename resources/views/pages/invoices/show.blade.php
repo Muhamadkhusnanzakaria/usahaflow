@@ -89,10 +89,10 @@
                             <table class="w-full min-w-[560px] text-sm">
                                 <thead>
                                     <tr class="border-b border-line/80 text-left text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
-                                        <th class="px-5 py-3 font-semibold sm:px-6">Deskripsi</th>
-                                        <th class="px-3 py-3 text-right font-semibold">Jumlah</th>
-                                        <th class="px-3 py-3 text-right font-semibold">Harga satuan</th>
-                                        <th class="px-5 py-3 text-right font-semibold sm:px-6">Total</th>
+                                        <th scope="col" class="px-5 py-3 font-semibold sm:px-6">Deskripsi</th>
+                                        <th scope="col" class="px-3 py-3 text-right font-semibold">Jumlah</th>
+                                        <th scope="col" class="px-3 py-3 text-right font-semibold">Harga satuan</th>
+                                        <th scope="col" class="px-5 py-3 text-right font-semibold sm:px-6">Total</th>
                                     </tr>
                                 </thead>
 

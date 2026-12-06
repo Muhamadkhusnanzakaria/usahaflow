@@ -5,6 +5,33 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### Aksesibilitas — audit statis layout & komponen (6 Desember 2026)
+
+Audit statis pada layout aplikasi dan komponen bersama menemukan dan memperbaiki beberapa masalah
+navigasi keyboard serta hubungan label dengan kontrol.
+
+### Fixed
+
+- Drawer navigasi mobile memindahkan fokus ke tombol tutup saat dibuka, mengembalikan fokus ke tombol
+  menu saat ditutup, membuat konten di belakangnya `inert`, dan menautkan tombol dengan
+  `aria-controls`. Escape, overlay, dan tombol tutup memakai jalur penutupan yang sama.
+- `x-input` dan `x-textarea` hanya merujuk `aria-describedby` ke elemen yang benar-benar dirender;
+  sebelumnya hint yang tidak tampil saat ada error tetap dirujuk.
+- `x-progress` menerima label aksesibel; pemakaian paket, progres proyek, dan kursi anggota kini
+  memiliki `aria-label`.
+- Header tabel detail invoice memakai `scope="col"`, dan filter tanggal pada laporan mendapat cincin
+  fokus yang terlihat.
+
+### Added
+
+- `FoundationPagesTest` memverifikasi deskripsi input error/hint, label progress, `aria-controls`
+  drawer, dan `id` dialog navigasi.
+
+### Catatan
+
+- Ini audit statis. Pemeriksaan screenshot responsif, kontras nyata, dan uji pembaca layar manual
+  masih harus dilakukan sebelum klaim production ready.
+
 ### Alat pengembangan — CI (6 Desember 2026)
 
 Workflow GitHub Actions disiapkan untuk memverifikasi kualitas pada setiap push ke `main` dan pull

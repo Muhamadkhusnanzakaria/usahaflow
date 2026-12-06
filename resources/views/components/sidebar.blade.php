@@ -49,8 +49,9 @@
 
         <button
             type="button"
+            data-sidebar-close
             class="inline-flex size-8 items-center justify-center rounded-lg text-muted transition hover:bg-surface-muted hover:text-ink lg:hidden"
-            x-on:click="$store.ui.closeSidebar()"
+            x-on:click="$dispatch('sidebar-close')"
             aria-label="Tutup navigasi"
         >
             <x-icon name="x" class="size-4.5" />

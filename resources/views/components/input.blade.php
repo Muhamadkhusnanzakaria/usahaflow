@@ -9,8 +9,8 @@
 
 @php
     $id = $attributes->get('id') ?? $name;
-    $describedBy = collect([$hint ? $id.'-hint' : null, $error ? $id.'-error' : null])->filter()->implode(' ');
     $hasError = filled($error);
+    $describedBy = $hasError ? $id.'-error' : ($hint ? $id.'-hint' : null);
 
     $control = 'block h-10 w-full rounded-xl border bg-surface px-3.5 text-sm text-ink shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition placeholder:text-muted/80 focus:outline-none focus:ring-2 focus:ring-ring/40';
 

@@ -50,26 +50,45 @@
             Lompat ke konten
         </a>
 
-        <div class="min-h-dvh lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]" x-data>
-            <aside class="sticky top-0 hidden h-dvh border-r border-line bg-surface/70 backdrop-blur-xl lg:block">
+        <div
+            class="min-h-dvh lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]"
+            x-data="{
+                openSidebar() {
+                    $store.ui.openSidebar();
+                    this.$nextTick(() => this.$refs.drawerPanel?.querySelector('[data-sidebar-close]')?.focus());
+                },
+                closeSidebar() {
+                    $store.ui.closeSidebar();
+                    this.$nextTick(() => this.$refs.sidebarToggle?.focus());
+                },
+            }"
+            x-on:resize.window.debounce.200ms="if (window.innerWidth >= 1024) closeSidebar()"
+            x-on:sidebar-close.window="closeSidebar()"
+        >
+            <aside
+                class="sticky top-0 hidden h-dvh border-r border-line bg-surface/70 backdrop-blur-xl lg:block"
+                x-bind:inert="$store.ui.sidebarOpen ? '' : null"
+            >
                 <x-sidebar />
             </aside>
 
             {{-- Mobile navigation drawer --}}
             <div
+                id="mobile-navigation"
                 x-cloak
+                x-ref="drawerPanel"
                 x-show="$store.ui.sidebarOpen"
                 class="fixed inset-0 z-50 lg:hidden"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Navigasi utama"
-                x-on:keydown.escape.window="$store.ui.closeSidebar()"
+                x-on:keydown.escape.window="closeSidebar()"
             >
                 <div
                     class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
                     x-show="$store.ui.sidebarOpen"
                     x-transition.opacity.duration.200ms
-                    x-on:click="$store.ui.closeSidebar()"
+                    x-on:click="closeSidebar()"
                 ></div>
 
                 <aside
@@ -86,14 +105,16 @@
                 </aside>
             </div>
 
-            <div class="flex min-h-dvh flex-col">
+            <div class="flex min-h-dvh flex-col" x-bind:inert="$store.ui.sidebarOpen ? '' : null">
                 <header class="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur-xl">
                     <div class="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
                         <button
                             type="button"
+                            x-ref="sidebarToggle"
                             class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-muted hover:text-ink lg:hidden"
-                            x-on:click="$store.ui.openSidebar()"
+                            x-on:click="openSidebar()"
                             aria-label="Buka navigasi"
+                            aria-controls="mobile-navigation"
                             x-bind:aria-expanded="$store.ui.sidebarOpen ? 'true' : 'false'"
                         >
                             <x-icon name="menu" class="size-5" />

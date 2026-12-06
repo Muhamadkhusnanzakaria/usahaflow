@@ -242,7 +242,7 @@
 
                                 @if ($row['percent'] !== null)
                                     <div class="mt-1.5">
-                                        <x-progress :value="$row['percent']" :tone="$row['percent'] >= 100 ? 'warning' : 'brand'" />
+                                        <x-progress :value="$row['percent']" :tone="$row['percent'] >= 100 ? 'warning' : 'brand'" :label="$row['label'].' terpakai'" />
                                     </div>
                                 @endif
                             </li>

@@ -141,7 +141,7 @@ Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menj
 Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
 belum memiliki remote GitHub.
 
-Hasil P3: **441 test, 2.057 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P3: **442 test, 2.067 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -273,7 +273,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 441 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 442 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -387,7 +387,8 @@ Belum ada:
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
 - Remote GitHub dan environment staging/produksi otomatis (workflow CI sudah disiapkan, tetapi
   belum dijalankan dan belum ada remote).
-- Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.
+- Audit statis layout/komponen sudah dilakukan; screenshot responsif, kontras, dan uji pembaca layar
+  manual menyeluruh masih pending.
 
 ## Dokumentasi
 
