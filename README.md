@@ -137,6 +137,10 @@ D:\tools\php84\php.exe artisan test --compact
 Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
 `RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
 
+Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menjalankan Pint, build
+Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
+belum memiliki remote GitHub.
+
 Hasil P3: **441 test, 2.057 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
@@ -381,7 +385,8 @@ Belum ada:
   (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
-- CI/CD, remote GitHub, dan environment staging/produksi otomatis.
+- Remote GitHub dan environment staging/produksi otomatis (workflow CI sudah disiapkan, tetapi
+  belum dijalankan dan belum ada remote).
 - Audit visual responsif/aksesibilitas manual dan uji pembaca layar menyeluruh.
 
 ## Dokumentasi

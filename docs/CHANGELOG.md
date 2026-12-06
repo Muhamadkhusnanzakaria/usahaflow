@@ -5,6 +5,21 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### Alat pengembangan — CI (6 Desember 2026)
+
+Workflow GitHub Actions disiapkan untuk memverifikasi kualitas pada setiap push ke `main` dan pull
+request.
+
+### Added
+
+- `.github/workflows/ci.yml` menjalankan PHP 8.4 dan MySQL 8.4, memasang dependensi Composer/npm,
+  memeriksa format Pint, membangun aset Vite, mengompilasi Blade, lalu menjalankan seluruh test.
+- Concurrency membatalkan run lama pada ref yang sama, dan permission workflow dibatasi read-only.
+
+### Catatan
+
+- Workflow belum pernah dijalankan karena repository belum memiliki remote GitHub.
+
 ### P3 — laporan laba sadar retur (6 Desember 2026)
 
 Laporan laba berbasis kas kini memperhitungkan retur penjualan. Retur yang tertaut ke invoice lunas

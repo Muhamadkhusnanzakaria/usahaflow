@@ -446,7 +446,8 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
-- CI/CD, remote GitHub, dan environment staging/produksi otomatis.
+- CI workflow sudah disiapkan di `.github/workflows/ci.yml` tetapi belum pernah dijalankan; remote
+  GitHub dan environment staging/produksi otomatis belum ada.
 - Audit keamanan formal, uji beban, dan pengujian penetrasi.
 - Audit visual responsif/aksesibilitas manual menyeluruh dan uji pembaca layar.
 
@@ -467,7 +468,8 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 8. **Timezone harus konsisten.** `APP_TIMEZONE` default `Asia/Jakarta`; jika server atau laporan
    memakai zona lain, tanggal jatuh tempo/pembayaran dapat bergeser. Set eksplisit di `.env`.
 9. **Identitas Git lokal.** Commit memakai identitas lokal proyek; ganti sebelum mendorong.
-10. **Belum ada remote.** Repository masih lokal di `D:\usahaflow`.
+10. **Belum ada remote.** Repository masih lokal di `D:\usahaflow`; workflow CI sudah disiapkan
+    tetapi belum pernah dijalankan.
 11. **Email lokal memakai driver `log`.** Undangan dan email verifikasi hanya masuk log. Produksi
     wajib memakai SMTP nyata dan diverifikasi sebelum peluncuran komersial.
 12. **Billing masih manual.** Aktivasi paket berbayar bergantung pada admin platform; tidak ada
@@ -539,7 +541,8 @@ diperbaiki (live region alert) diuji melalui kompilasi Blade, bukan pembaca laya
 
 ## Langkah berikutnya
 
-4. Selesaikan audit visual responsif dan aksesibilitas manual (keyboard, fokus, pembaca layar).
+4. Jalankan workflow CI di remote GitHub setelah repository didorong, lalu selesaikan audit visual
+   responsif dan aksesibilitas manual (keyboard, fokus, pembaca layar).
 5. Jalankan staging deployment nyata dengan SMTP nyata dan verifikasi checklist go-live di
    `DEPLOYMENT.md`.
 6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga

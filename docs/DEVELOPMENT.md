@@ -143,6 +143,11 @@ D:\tools\php84\php.exe artisan test --compact --filter=test_cross_workspace_upda
 Test memakai database `usahaflow_test` dan `RefreshDatabase`. Jangan mengubah `phpunit.xml`
 menunjuk ke database pengembangan.
 
+Workflow CI ada di `.github/workflows/ci.yml`. Workflow memakai PHP 8.4 dan layanan MySQL 8.4,
+memasang dependensi Composer/npm, menjalankan Pint (gagal bila ada file berubah), membangun aset Vite,
+mengompilasi Blade, lalu menjalankan seluruh test. Workflow baru aktif setelah repository didorong ke
+GitHub; sampai saat itu jalankan langkah yang sama secara lokal.
+
 Cakupan Fase 2–6:
 
 | File | Fokus |
@@ -358,7 +363,8 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
 
 ## 11. Struktur kerja dan Git
 
-Repository belum memiliki remote. Konfigurasi identitas lokal:
+Repository belum memiliki remote. Workflow CI sudah disiapkan di `.github/workflows/ci.yml`, tetapi
+belum pernah dijalankan. Konfigurasi identitas lokal:
 
 ```bat
 D:\tools\git\cmd\git.exe config user.name "Nama Anda"

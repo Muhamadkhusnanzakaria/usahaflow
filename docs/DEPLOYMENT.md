@@ -394,13 +394,16 @@ tersebut valid.
 - [ ] Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian ditinjau serta kontak
       dukungan/penagihan aktif.
 - [ ] Audit akses peran owner/admin/member diverifikasi di staging.
+- [ ] Workflow CI `.github/workflows/ci.yml` berjalan hijau di remote GitHub: Pint, build aset,
+      kompilasi Blade, dan seluruh test dengan MySQL 8.4.
 - [ ] Tidak ada bug kritis yang masih terbuka.
 
 ## 13. Batasan yang masih terbuka
 
 Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran komersial:
 
-- Belum ada CI/CD, environment staging otomatis, atau remote repository resmi.
+- Belum ada remote repository resmi atau environment staging otomatis. Workflow CI sudah disiapkan
+  di `.github/workflows/ci.yml`, tetapi belum pernah dijalankan.
 - Belum ada 2FA, manajemen sesi per perangkat, atau alur perubahan email.
 - Ada UI undangan dan manajemen peran, tetapi transfer kepemilikan workspace belum tersedia.
 - Billing masih manual; belum ada payment gateway, rekonsiliasi otomatis, atau penagihan berulang.
