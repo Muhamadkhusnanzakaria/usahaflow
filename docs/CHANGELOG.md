@@ -5,6 +5,31 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P4 — autentikasi dua faktor TOTP (6 Desember 2026)
+
+Akun dapat dilindungi dengan TOTP dari aplikasi autentikator. Login menjadi dua langkah dan
+tersedia kode pemulihan sekali pakai.
+
+### Added
+
+- Dependensi `pragmarx/google2fa` dan `bacon/bacon-qr-code` untuk TOTP dan QR SVG lokal.
+- Kolom terenkripsi `users.two_factor_secret`, `users.two_factor_recovery_codes`, dan
+  `users.two_factor_confirmed_at`.
+- Halaman `/account/security`: aktifkan 2FA dengan QR/manual secret, konfirmasi kode, tampilkan
+  kode pemulihan sekali, buat ulang kode, dan nonaktifkan dengan kata sandi saat ini.
+- Langkah login `/two-factor-challenge` dengan kode autentikator atau kode pemulihan; pengguna
+  belum terautentikasi sampai kode valid.
+- Rate limit percobaan kode, regenerasi sesi setelah verifikasi, dan perlindungan redirect aman.
+- Audit `auth.two_factor_enabled`, `auth.two_factor_disabled`, dan
+  `auth.two_factor_recovery_codes_regenerated`.
+- `TwoFactorAuthenticationTest` (10 test) untuk aktivasi, login dua langkah, kode pemulihan,
+  rate limit, regenerasi, penonaktifan, enkripsi, dan redirect.
+
+### Catatan
+
+- Manajemen sesi per perangkat dan alur perubahan email belum tersedia.
+- `APP_KEY` harus stabil; mengganti kunci enkripsi membuat secret 2FA tidak dapat dibaca.
+
 ### P3 — ekspor laporan laba CSV/PDF (6 Desember 2026)
 
 Laporan laba dan pengeluaran kini dapat diunduh dari halaman laporan dalam format CSV dan PDF.

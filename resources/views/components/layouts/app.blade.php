@@ -139,6 +139,15 @@
 
                         <x-theme-toggle />
 
+                        <a
+                            href="{{ route('account.security.show') }}"
+                            class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-muted hover:text-ink"
+                            aria-label="Keamanan akun"
+                            title="Keamanan akun"
+                        >
+                            <x-icon name="shield" class="size-5" />
+                        </a>
+
                         <div class="hidden items-center gap-2.5 border-l border-line pl-3 xl:flex">
                             <span class="inline-flex size-8 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">
                                 {{ $initials }}

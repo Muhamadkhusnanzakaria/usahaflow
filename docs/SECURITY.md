@@ -14,6 +14,9 @@ Yang sudah berlaku:
 - Tautan verifikasi memakai signed URL dan mencocokkan id pengguna serta hash email.
 - Login dibatasi 5 percobaan per menit per kombinasi email + IP; pesan gagal tidak membedakan
   email yang tidak ada dan kata sandi yang salah.
+- Autentikasi dua faktor TOTP opsional: secret dan kode pemulihan disimpan terenkripsi, login
+  ditahan sampai kode valid, dan percobaan kode dibatasi per akun + IP. Aktivasi, regenerasi kode,
+  serta penonaktifan tercatat di `audit_logs`.
 - Permintaan reset kata sandi dan pengiriman ulang verifikasi dibatasi `throttle:6,1`.
 - Sesi diregenerasi setelah login; logout menginvalidasi sesi dan meregenerasi token CSRF.
 - Semua form web memakai CSRF middleware; layout menyediakan meta `csrf-token`.
@@ -52,8 +55,9 @@ Keterbatasan yang harus disadari:
 
 - **Rate limit registrasi sudah ditambahkan** (`throttle:10,1` pada `POST /register`), tetapi
   belum ada pembatasan tambahan seperti verifikasi email sebelum membuat workspace baru.
-- **Belum ada 2FA** atau pembatasan sesi per perangkat. Audit trail baru mencakup aksi keuangan,
-  belum seluruh aplikasi.
+- **Belum ada pembatasan sesi per perangkat.** Pengguna tidak dapat melihat atau mencabut sesi
+  lain; logout hanya mengakhiri sesi saat ini. Audit trail mencakup aksi keuangan, komersial, dan
+  keamanan akun, belum seluruh aplikasi.
 - **Reset kata sandi tidak mengakhiri sesi lain.** `remember_token` diperbarui, tetapi cookie
   sesi yang masih aktif di perangkat lain tidak langsung dicabut.
 - Belum ada alur perubahan email dengan verifikasi ulang.
@@ -77,6 +81,8 @@ Keterbatasan yang harus disadari:
 
 - Jangan pernah commit `.env`, `auth.json`, kunci privat, atau dump database.
 - `APP_KEY` adalah rahasia; regenerasi hanya dengan konsekuensi data terenkripsi lama tidak terbaca.
+  Ganti kunci tanpa rotasi ulang berarti secret TOTP dan kode pemulihan 2FA tidak dapat didekripsi,
+  sehingga pengguna kehilangan akses 2FA dan harus menonaktifkannya lewat database/dukungan.
 - Kata sandi MySQL lokal saat ini tercatat di `.env` mesin pengembangan. Ganti sebelum
   environment dibagikan, dan gunakan kata sandi berbeda untuk produksi.
 - Jangan menaruh kredensial di dokumentasi, screenshot, issue, atau pesan commit.
@@ -180,14 +186,20 @@ Aturan untuk modul berikutnya:
 ## 4. Autentikasi dan sesi
 
 - Registrasi membuat user, workspace, dan membership owner dalam satu transaksi.
-- Login memakai `Auth::attempt`, meregenerasi sesi, dan menghapus `workspace_id` lama agar
-  konteks dari akun sebelumnya tidak terbawa.
+- Login memvalidasi kredensial tanpa langsung membuat sesi. Jika 2FA aktif, pengguna diarahkan ke
+  langkah kedua dan baru di-login setelah kode autentikator atau kode pemulihan valid. Sesi
+  diregenerasi setelah verifikasi dan `workspace_id` lama dihapus agar konteks akun sebelumnya
+  tidak terbawa.
 - Verifikasi email memakai `MustVerifyEmail`, middleware `verified`, signed URL, dan throttle.
 - Reset kata sandi memakai password broker Laravel; token disimpan di `password_reset_tokens`
   dan hanya berlaku sesuai konfigurasi.
 - Kebijakan kata sandi default: minimal 8 karakter, mengandung huruf dan angka.
 - Logout menginvalidasi sesi dan meregenerasi token CSRF.
-- Sediakan 2FA untuk peran administratif pada fase lanjutan.
+- 2FA memakai TOTP 30 detik dengan toleransi satu jendela. Delapan kode pemulihan sekali pakai
+  disediakan; setiap kode yang dipakai langsung dihapus dari daftar. Percobaan kode dibatasi lima
+  per menit per akun + IP dan route challenge dibatasi `throttle:10,1`.
+- Redirect setelah login dibatasi ke path internal oleh `SafeRedirect`; URL absolut, `//host`,
+  backslash, dan karakter kontrol jatuh kembali ke dashboard.
 - Pertimbangkan rate limit registrasi dan pembatasan percobaan reset per akun.
 
 ## 5. Otorisasi dan peran
@@ -212,6 +224,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Mengunduh laporan laba/pengeluaran (CSV/PDF) | Ya | Ya | Tidak |
+| Mengaktifkan/menonaktifkan 2FA akun sendiri | Ya | Ya | Ya |
 | Membuat/mengubah/menerbitkan/menghapus invoice | Ya | Ya | Tidak |
 | Membagikan tautan publik dan mengirim invoice lewat email | Ya | Ya | Tidak |
 | Mengaktifkan dan memperbarui tautan portal klien | Ya | Ya | Tidak |

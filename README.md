@@ -4,8 +4,9 @@ Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun
 modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
-> tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan), dan
-> P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, serta retur penjualan parsial) selesai
+> tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan),
+> P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, serta retur penjualan parsial), dan
+> P4 (autentikasi dua faktor TOTP) selesai
 > serta terverifikasi lewat test otomatis;
 > belum production ready.** Fase 2
 > (registrasi, login, verifikasi
@@ -21,7 +22,7 @@ modular monolith Laravel dengan isolasi data per workspace.
 > pengeluaran operasional, laporan laba/margin berbasis invoice lunas dengan snapshot harga modal,
 > retur penjualan parsial per item, serta laporan laba sadar retur yang mengurangi pendapatan dan HPP
 > untuk retur pada invoice lunas. Laporan laba/pengeluaran dapat diunduh sebagai CSV atau PDF oleh
-> owner/admin.
+> owner/admin. P4 menambahkan autentikasi dua faktor TOTP dengan kode pemulihan sekali pakai.
 > Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
 > visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -38,6 +39,7 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Font | Inter Variable, Plus Jakarta Sans Variable | fontsource (lokal) |
 | Pengujian | PHPUnit | 12.5 |
 | PDF | barryvdh/laravel-dompdf | 3.1.2 |
+| 2FA | pragmarx/google2fa + bacon/bacon-qr-code | 9.1 / 3.1 |
 
 ## URL lokal
 
@@ -47,6 +49,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Daftar | `http://127.0.0.1:8000/register` | Tamu |
 | Lupa kata sandi | `http://127.0.0.1:8000/forgot-password` | Tamu |
 | Verifikasi email | `http://127.0.0.1:8000/email/verify` | Login |
+| Verifikasi 2FA saat masuk | `http://127.0.0.1:8000/two-factor-challenge` | Login tahap kedua |
+| Keamanan akun | `http://127.0.0.1:8000/account/security` | Login + terverifikasi |
 | Ringkasan workspace | `http://127.0.0.1:8000/` | Login + terverifikasi |
 | Klien (daftar) | `http://127.0.0.1:8000/clients` | Login + terverifikasi |
 | Klien (tambah) | `http://127.0.0.1:8000/clients/create` | Login + terverifikasi |
@@ -142,7 +146,7 @@ Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menj
 Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
 belum memiliki remote GitHub.
 
-Hasil P3: **451 test, 2.115 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P4: **461 test, 2.197 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -184,7 +188,9 @@ luar periode, dan snapshot modal retur yang kosong. `SaleReturnTest` mencakup re
 sisa, item asing, jasa tanpa stok, peran anggota, render halaman, dan isolasi lintas workspace,
 sedangkan `Policies/SaleReturnPolicyTest` menguji matriks tampilan retur. `ReportExportTest`
 memverifikasi unduhan CSV/PDF, filter periode, isolasi workspace, peran owner/admin, tamu, dan audit
-`report.exported`.
+`report.exported`. P4 menambahkan `TwoFactorAuthenticationTest` untuk aktivasi 2FA, login dua
+langkah, kode pemulihan sekali pakai, rate limit, regenerasi kode, penonaktifan, enkripsi secret,
+dan redirect aman.
 
 ## Struktur singkat
 
@@ -214,7 +220,8 @@ app/
                                        # BillingCycle, SubscriptionStatus,
                                        # PlatformInvoiceStatus, SubscriptionRequestStatus,
                                        # InvoiceReminderKind, ProductType, StockMovementType
-  Http/Controllers/Auth/               # registrasi, login, verifikasi, reset sandi
+  Http/Controllers/Auth/               # registrasi, login, verifikasi 2FA, verifikasi email, reset sandi
+  Http/Controllers/AccountSecurityController.php  # pengaturan 2FA akun sendiri
   Http/Controllers/BillingController.php
   Http/Controllers/WorkspaceSettingsController.php
   Http/Controllers/WorkspaceMemberController.php
@@ -243,6 +250,7 @@ app/
   Mail/WorkspaceInvitationMail.php
   Mail/InvoiceMail.php                 # kirim invoice + tautan publik ke klien
   Mail/InvoiceReminderMail.php         # pengingat jatuh tempo
+  Support/TwoFactorAuthentication.php  # TOTP, QR SVG, kode pemulihan
   Models/                              # User, Workspace, Client, Project, Task, Product,
                                        # StockMovement, Sale, SaleItem, SaleSequence, Invoice,
                                        # InvoiceItem, Payment,
@@ -272,24 +280,28 @@ resources/
                                        # platform, legal, design system, privacy
     pdf/invoice.blade.php              # template dompdf mandiri
     pdf/report.blade.php               # laporan laba/pengeluaran untuk dompdf
+    pages/account/security.blade.php   # pengaturan 2FA akun sendiri
 routes/web.php                         # rute auth, workspace, billing, settings, platform,
                                        # laporan, produk, penjualan, invoice publik, dan portal klien
 routes/console.php                     # jadwal subscriptions:sync + invoices:send-reminders
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 451 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 461 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
 ```
 
-## Cakupan Fase 2–7 dan P0–P1
+## Cakupan Fase 2–7 dan P0–P4
 
 Sudah ada:
 
 - Registrasi dengan pembuatan user, workspace, dan keanggotaan owner secara transaksional.
 - Login dengan rate limit 5 percobaan per menit, logout yang menginvalidasi sesi.
+- Autentikasi dua faktor TOTP opsional: QR/manual secret, konfirmasi kode, delapan kode pemulihan
+  sekali pakai, regenerasi kode, dan penonaktifan dengan kata sandi saat ini. Secret dan kode
+  pemulihan disimpan terenkripsi.
 - Verifikasi email wajib sebelum dashboard; tautan bertanda tangan dan bisa dikirim ulang.
 - Lupa kata sandi dan reset kata sandi memakai password broker Laravel.
 - Kebijakan kata sandi minimal 8 karakter, mengandung huruf dan angka.
@@ -392,7 +404,8 @@ Belum ada:
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan komentar/lampiran
   (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
+- 2FA TOTP tersedia untuk semua akun. Manajemen sesi per perangkat dan alur perubahan email belum
+  tersedia.
 - Remote GitHub dan environment staging/produksi otomatis (workflow CI sudah disiapkan, tetapi
   belum dijalankan dan belum ada remote).
 - Audit statis layout/komponen sudah dilakukan; screenshot responsif, kontras, dan uji pembaca layar

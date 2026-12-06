@@ -17,6 +17,7 @@ Terakhir diperbarui: **6 Desember 2026**
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
 | P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan, ekspor laporan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial, ekspor CSV/PDF) |
+| P4 | Keamanan akun: autentikasi dua faktor TOTP dan kode pemulihan | **Selesai** |
 
 ## Checklist Fase 1
 
@@ -433,19 +434,40 @@ selesai.
 | --- | --- | --- |
 | Void penjualan | Pembatalan penuh penjualan bila diperlukan, terpisah dari retur parsial | Belum |
 
+## Checklist P4 — keamanan akun (2FA)
+
+P4 menambahkan autentikasi dua faktor TOTP untuk semua akun. Login tetap memakai email dan kata
+sandi, lalu meminta kode dari aplikasi autentikator.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Dependensi | `pragmarx/google2fa` 9.1 dan `bacon/bacon-qr-code` 3.1 untuk TOTP dan QR SVG lokal | Selesai |
+| Penyimpanan | Kolom `users.two_factor_secret`, `two_factor_recovery_codes`, dan `two_factor_confirmed_at`; secret dan kode memakai cast `encrypted` dan disembunyikan dari serialisasi | Selesai |
+| Aktivasi | Halaman `/account/security` menampilkan QR dan secret manual, lalu mengonfirmasi kode 6 digit sebelum 2FA aktif | Selesai |
+| Kode pemulihan | Delapan kode sekali pakai ditampilkan sekali, dapat dibuat ulang dengan kata sandi, dan dikonsumsi saat dipakai | Selesai |
+| Login dua langkah | `TwoFactorChallengeController` menahan login sampai kode valid; sesi diregenerasi setelah verifikasi | Selesai |
+| Rate limit | Maksimal lima percobaan kode per akun/IP per menit, ditambah `throttle:10,1` pada route | Selesai |
+| Penonaktifan | Wajib kata sandi saat ini; secret dan kode pemulihan dihapus | Selesai |
+| Audit | `auth.two_factor_enabled`, `auth.two_factor_disabled`, dan `auth.two_factor_recovery_codes_regenerated` | Selesai |
+| Redirect aman | `SafeRedirect` menolak URL absolut, `//host`, backslash, dan karakter kontrol | Selesai |
+| Pengujian | `TwoFactorAuthenticationTest` (10 test) untuk aktivasi, login, kode pemulihan, rate limit, regenerasi, penonaktifan, enkripsi, dan redirect | Selesai |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 6 Desember 2026 (setelah ekspor laporan CSV/PDF P3):
+Dijalankan pada 6 Desember 2026 (setelah 2FA P4):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 451 test, 451 passed, 2.115 assertions, ±227 detik
+→ 461 test, 461 passed, 2.197 assertions, ±156 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
 
 D:\tools\php84\php.exe artisan view:cache
 → Blade templates cached successfully
+
+npm run build
+→ vite build berhasil
 ```
 
 Fase 7 menambahkan regression test untuk setiap bug yang diperbaiki. Audit statis layout/komponen
@@ -461,7 +483,7 @@ pembaca layar manual **belum** dijalankan menyeluruh.
 - Laporan terjadwal (email berkala) belum tersedia; ekspor laporan CSV/PDF sudah manual.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- 2FA, pembatasan sesi per perangkat, dan alur perubahan email.
+- Manajemen sesi per perangkat dan alur perubahan email.
 - CI workflow sudah disiapkan di `.github/workflows/ci.yml` tetapi belum pernah dijalankan; remote
   GitHub dan environment staging/produksi otomatis belum ada.
 - Audit keamanan formal, uji beban, dan pengujian penetrasi.
@@ -556,6 +578,11 @@ pembaca layar manual **belum** dijalankan menyeluruh.
     kurang membatalkan seluruh penjualan. Satu penjualan hanya boleh menjadi satu invoice, dan
     konversi invoice memakai `CreateDraftInvoiceAction` agar aturan uang tetap sama dengan invoice
     manual. Jangan menambah `public_token` pada penjualan.
+33. **2FA bergantung pada `APP_KEY` dan jam yang sinkron.** Secret TOTP dan kode pemulihan disimpan
+    terenkripsi; mengganti `APP_KEY` tanpa re-enkripsi membuat pengguna tidak dapat memverifikasi
+    kode. Kode TOTP juga bergantung pada waktu server/perangkat, jadi pastikan sinkronisasi waktu
+    dan toleransi satu jendela cukup untuk perangkat pengguna. 2FA bersifat opsional per akun dan
+    belum dapat diwajibkan per peran atau workspace.
 
 ## Langkah berikutnya
 
@@ -565,9 +592,8 @@ pembaca layar manual **belum** dijalankan menyeluruh.
    `DEPLOYMENT.md`.
 6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-7. Kerjakan 2FA setelah dependensi TOTP disetujui.
-8. P3 selesai (pengeluaran, laporan laba sadar retur, retur parsial). Pekerjaan lanjutan yang belum
-   disetujui: void penjualan penuh dan payment gateway otomatis.
+7. P3 selesai (pengeluaran, laporan laba sadar retur, retur parsial) dan P4 selesai (2FA TOTP).
+   Pekerjaan lanjutan yang belum disetujui: void penjualan penuh dan payment gateway otomatis.
 
 ## Riwayat
 

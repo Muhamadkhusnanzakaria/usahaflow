@@ -29,6 +29,7 @@
                 ['route' => 'billing.show', 'label' => 'Langganan', 'icon' => 'wallet', 'active' => request()->routeIs('billing.*')],
                 ['route' => 'design-system', 'label' => 'Design System', 'icon' => 'palette', 'active' => request()->routeIs('design-system')],
                 ['route' => 'settings.show', 'label' => 'Pengaturan', 'icon' => 'settings', 'active' => request()->routeIs('settings.*')],
+                ['route' => 'account.security.show', 'label' => 'Keamanan akun', 'icon' => 'shield', 'active' => request()->routeIs('account.security.*')],
             ],
         ],
     ];

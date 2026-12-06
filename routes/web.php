@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
@@ -61,6 +63,14 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+
+    Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'create'])
+        ->name('two-factor.login');
+    Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('two-factor.login.store');
+    Route::post('/two-factor-challenge/cancel', [TwoFactorChallengeController::class, 'cancel'])
+        ->name('two-factor.cancel');
 
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
@@ -190,6 +200,22 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 
     Route::get('/settings', [WorkspaceSettingsController::class, 'show'])->name('settings.show');
     Route::patch('/settings', [WorkspaceSettingsController::class, 'update'])->name('settings.update');
+
+    Route::get('/account/security', [AccountSecurityController::class, 'show'])
+        ->name('account.security.show');
+    Route::post('/account/security/enable', [AccountSecurityController::class, 'enable'])
+        ->name('account.security.enable');
+    Route::post('/account/security/confirm', [AccountSecurityController::class, 'confirm'])
+        ->middleware('throttle:10,1')
+        ->name('account.security.confirm');
+    Route::post('/account/security/cancel', [AccountSecurityController::class, 'cancel'])
+        ->name('account.security.cancel');
+    Route::post('/account/security/recovery-codes', [AccountSecurityController::class, 'regenerateRecoveryCodes'])
+        ->middleware('throttle:6,1')
+        ->name('account.security.recovery-codes');
+    Route::delete('/account/security', [AccountSecurityController::class, 'disable'])
+        ->middleware('throttle:6,1')
+        ->name('account.security.disable');
 
     Route::get('exports/clients', [DataExportController::class, 'clients'])
         ->middleware('throttle:10,1')

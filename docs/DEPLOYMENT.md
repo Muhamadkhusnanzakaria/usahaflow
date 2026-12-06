@@ -3,14 +3,15 @@
 Dokumen ini menjelaskan cara menyiapkan UsahaFlow di server produksi. Isinya adalah
 **prosedur yang sudah disiapkan**, bukan bukti bahwa aplikasi sudah diuji di server nyata.
 
-> **Status P3:** audit MVP, hardening produksi, P1 (tautan publik, pengingat, portal, ekspor/
-> impor, monitoring), P2 (produk, stok, dan penjualan), serta P3 (pengeluaran, laporan laba berbasis
-> kas yang sadar retur, retur penjualan parsial, dan ekspor laporan CSV/PDF) sudah ada. Fitur P2
-> memverifikasi pengurangan
+> **Status P4:** audit MVP, hardening produksi, P1 (tautan publik, pengingat, portal, ekspor/
+> impor, monitoring), P2 (produk, stok, dan penjualan), P3 (pengeluaran, laporan laba berbasis
+> kas yang sadar retur, retur penjualan parsial, dan ekspor laporan CSV/PDF), serta P4
+> (autentikasi dua faktor TOTP) sudah ada. Fitur P2 memverifikasi pengurangan
 > stok otomatis dari penjualan dan konversi penjualan ke invoice draf; P3 menambahkan pencatatan
 > pengeluaran dengan audit dan soft delete, laporan laba dari invoice lunas/pengeluaran/snapshot
 > modal yang dikurangi retur pada invoice lunas, serta retur parsial yang mengembalikan stok tanpa
-> mengubah penjualan asal. Aplikasi
+> mengubah penjualan asal. P4 menambahkan 2FA TOTP dengan kode pemulihan sekali pakai dan audit
+> keamanan akun. Aplikasi
 > **belum boleh disebut production ready** sebelum seluruh item di bagian
 > [Checklist go-live](#checklist-go-live) terpenuhi dan diverifikasi di lingkungan staging/produksi.
 
@@ -123,7 +124,7 @@ php artisan migrate --force
 ```
 
 - Tidak ada migrasi baru pada Fase 7; P0 menambahkan 2 migrasi, P1 tiga migrasi, P2 lima migrasi,
-  dan P3 lima migrasi, sehingga total 30 migrasi dan 34 tabel.
+  P3 lima migrasi, dan P4 satu migrasi, sehingga total 31 migrasi dan 34 tabel.
 - Migrasi P0 membuat tabel billing/invitations, men-seed paket Gratis/Pro, dan mem-backfill
   langganan untuk workspace lama. Periksa jumlah langganan setelah migrasi.
 - Jangan memakai `migrate:fresh` di produksi.
@@ -329,6 +330,8 @@ tersebut valid.
 - [ ] `php artisan test --compact` lulus di lingkungan staging.
 - [ ] `npm run build` berhasil dan manifest aset ada di `public/build`.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` terisi.
+- [ ] `APP_KEY` disimpan stabil dan di-backup; rotasi tanpa migrasi ulang membuat secret 2FA dan
+      kode pemulihan tidak dapat didekripsi.
 - [ ] HTTPS aktif; HTTP mengarah ke HTTPS; `APP_FORCE_HTTPS=true`.
 - [ ] `TRUSTED_PROXIES` benar bila di belakang proxy.
 - [ ] `SESSION_SECURE_COOKIE=true` dan `SESSION_SAME_SITE=lax`.
@@ -397,6 +400,9 @@ tersebut valid.
 - [ ] Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian ditinjau serta kontak
       dukungan/penagihan aktif.
 - [ ] Audit akses peran owner/admin/member diverifikasi di staging.
+- [ ] 2FA diuji di staging: aktivasi dengan QR/manual secret, login dua langkah, satu kode pemulihan
+      sekali pakai, regenerasi kode dengan kata sandi, penonaktifan, dan rate limit percobaan kode.
+- [ ] Secret dan kode pemulihan 2FA tidak muncul di respons JSON/serialisasi maupun log.
 - [ ] Workflow CI `.github/workflows/ci.yml` berjalan hijau di remote GitHub: Pint, build aset,
       kompilasi Blade, dan seluruh test dengan MySQL 8.4.
 - [ ] Tidak ada bug kritis yang masih terbuka.
@@ -407,7 +413,8 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
 
 - Belum ada remote repository resmi atau environment staging otomatis. Workflow CI sudah disiapkan
   di `.github/workflows/ci.yml`, tetapi belum pernah dijalankan.
-- Belum ada 2FA, manajemen sesi per perangkat, atau alur perubahan email.
+- Belum ada manajemen sesi per perangkat atau alur perubahan email. 2FA TOTP sudah tersedia, tetapi
+  belum ada kebijakan wajib 2FA per peran/workspace.
 - Ada UI undangan dan manajemen peran, tetapi transfer kepemilikan workspace belum tersedia.
 - Billing masih manual; belum ada payment gateway, rekonsiliasi otomatis, atau penagihan berulang.
 - Harga Pro dan durasi masa coba masih usulan; tinjau sebelum mengaktifkan paket berbayar.

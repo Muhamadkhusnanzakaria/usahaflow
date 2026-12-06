@@ -149,11 +149,26 @@ POST /register → validasi → transaksi:
                  → redirect /email/verify
 
 POST /login    → LoginRequest@authenticate (rate limit 5/menit per email+IP)
-                 → session regenerate, hapus workspace_id lama
+                 → kredensial valid, user belum login
+                 → jika 2FA aktif: simpan two_factor.* di sesi
+                    → redirect /two-factor-challenge
+                 → jika tidak: session regenerate, hapus workspace_id lama,
+                    Auth::login, redirect intended / dashboard
+
+POST /two-factor-challenge → TwoFactorChallengeController@store
+                 → verifikasi TOTP atau konsumsi kode pemulihan (rate limit 5/menit per user+IP)
+                 → Auth::login + session regenerate, hapus workspace_id lama
                  → redirect intended / dashboard
 
 POST /logout   → logout guard web, invalidate session, regenerate token
 ```
+
+Autentikasi dua faktor bersifat opsional dan dikelola di `/account/security` (middleware
+`auth`, `verified`, `workspace`). Secret TOTP dan kode pemulihan disimpan dengan cast `encrypted`
+pada `users` dan disembunyikan dari serialisasi. Aktivasi memerlukan konfirmasi kode 6 digit;
+penonaktifan dan regenerasi kode memerlukan kata sandi saat ini. Selama challenge, pengguna
+belum terautentikasi dan hanya sesi sementara `two_factor.user_id` yang menyimpan status. Setiap
+perubahan keamanan ditulis ke audit workspace aktif.
 
 Rute aplikasi memakai middleware `auth`, `verified`, dan `workspace`. Pengguna yang belum
 memverifikasi email diarahkan ke `verification.notice`; tautan verifikasi memakai signed URL dan
@@ -679,8 +694,9 @@ workspace dan tidak diberikan lewat UI.
 - Transfer kepemilikan workspace lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
-- 2FA dan pembatasan sesi per perangkat. Audit trail mencakup aksi keuangan dan aksi komersial P0,
-  belum seluruh aplikasi.
+- Pembatasan/peninjauan sesi per perangkat dan alur perubahan email. 2FA TOTP sudah tersedia untuk
+  semua akun. Audit trail mencakup aksi keuangan, komersial P0, dan keamanan akun, belum seluruh
+  aplikasi.
 - Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
 - Laporan terjadwal dan pengiriman laporan lewat email (ekspor laporan CSV/PDF sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.

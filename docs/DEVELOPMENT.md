@@ -127,6 +127,25 @@ masa coba Pro di lingkungan lokal.
 Undangan anggota dikirim lewat mailer yang dikonfigurasi. Dengan driver `log`, tautan undangan
 muncul di `storage/logs/laravel.log` dan juga dapat disalin langsung dari halaman Pengaturan.
 
+### Autentikasi dua faktor lokal
+
+1. Masuk, lalu buka `/account/security` dari ikon perisai di topbar atau menu sidebar.
+2. Klik **Aktifkan autentikasi dua faktor**, pindai QR dengan aplikasi TOTP (Google Authenticator,
+   Microsoft Authenticator, 1Password, atau Authy), lalu masukkan kode 6 digit untuk konfirmasi.
+3. Simpan delapan kode pemulihan yang tampil sekali. Logout lalu login kembali untuk menguji
+   langkah `/two-factor-challenge`.
+4. Untuk menguji kode pemulihan, pilih **Gunakan kode pemulihan** di halaman challenge. Setiap
+   kode hanya berlaku sekali.
+5. Jika perangkat autentikator hilang dan kode pemulihan habis, nonaktifkan 2FA lewat database
+   pengembangan:
+
+```bat
+D:\tools\php84\php.exe artisan tinker --execute "App\Models\User::where('email', 'email@contoh.id')->update(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null]);"
+```
+
+Jangan menjalankan perintah reset di atas pada data produksi tanpa prosedur dukungan dan audit.
+Jam server/perangkat harus sinkron; kode TOTP bergantung pada waktu dan toleransi satu jendela.
+
 ## 6. Pengujian
 
 ```bat
@@ -148,13 +167,14 @@ memasang dependensi Composer/npm, menjalankan Pint (gagal bila ada file berubah)
 mengompilasi Blade, lalu menjalankan seluruh test. Workflow baru aktif setelah repository didorong ke
 GitHub; sampai saat itu jalankan langkah yang sama secara lokal.
 
-Cakupan Fase 2–6:
+Cakupan test:
 
 | File | Fokus |
 | --- | --- |
 | `FoundationPagesTest` | dashboard, design system, health check, aset lokal, dan atribut aksesibilitas komponen/layout |
 | `Auth/RegistrationTest` | registrasi, workspace otomatis, validasi |
 | `Auth/AuthenticationTest` | login, logout, rate limit, redirect tamu |
+| `Auth/TwoFactorAuthenticationTest` | aktivasi 2FA, login dua langkah, kode pemulihan sekali pakai, rate limit, regenerasi, penonaktifan, enkripsi, redirect aman |
 | `Auth/EmailVerificationTest` | notice, signed URL, hash salah, kirim ulang |
 | `Auth/PasswordResetTest` | kirim tautan, reset valid, token salah |
 | `WorkspaceContextTest` | resolusi sesi/kolom/tertua, provisioning, isolasi sesi |
