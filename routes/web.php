@@ -163,6 +163,9 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::post('sales/{sale}/invoice', [SaleController::class, 'invoice'])
         ->middleware('throttle:10,1')
         ->name('sales.invoice');
+    Route::post('sales/{sale}/void', [SaleController::class, 'void'])
+        ->middleware('throttle:10,1')
+        ->name('sales.void');
 
     Route::get('sales/{sale}/returns/create', [SaleReturnController::class, 'create'])
         ->name('sales.returns.create');

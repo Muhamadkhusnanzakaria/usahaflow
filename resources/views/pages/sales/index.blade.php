@@ -128,7 +128,9 @@
                                 <div class="flex flex-wrap items-center gap-2">
                                     <p class="truncate text-sm font-semibold text-ink">{{ $sale->sale_number }}</p>
 
-                                    @if ($sale->hasInvoice())
+                                    @if ($sale->isVoided())
+                                        <x-badge variant="danger" dot>Void</x-badge>
+                                    @elseif ($sale->hasInvoice())
                                         <x-badge variant="success" dot>Sudah invoice</x-badge>
                                     @else
                                         <x-badge variant="outline">Belum invoice</x-badge>
@@ -144,7 +146,7 @@
 
                             <div class="flex flex-wrap items-center gap-4 sm:justify-end">
                                 <div class="text-right">
-                                    <p class="text-sm font-semibold text-ink">{{ \App\Support\Formatter::rupiah($sale->total) }}</p>
+                                    <p class="text-sm font-semibold {{ $sale->isVoided() ? 'text-muted line-through' : 'text-ink' }}">{{ \App\Support\Formatter::rupiah($sale->total) }}</p>
                                     <p class="text-[0.6875rem] text-muted">Total</p>
                                 </div>
 

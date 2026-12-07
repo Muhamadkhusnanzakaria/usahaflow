@@ -16,7 +16,9 @@
                     <x-badge variant="outline">Tanpa klien</x-badge>
                 @endif
 
-                @if ($sale->hasInvoice())
+                @if ($sale->isVoided())
+                    <x-badge variant="danger" dot>Void</x-badge>
+                @elseif ($sale->hasInvoice())
                     <x-badge variant="success" dot>Sudah invoice</x-badge>
                 @else
                     <x-badge variant="outline">Belum invoice</x-badge>
@@ -40,7 +42,7 @@
                         <x-button :href="route('invoices.show', $sale->invoice)" icon="receipt">
                             Lihat invoice
                         </x-button>
-                    @elseif ($sale->client_id !== null)
+                    @elseif (! $sale->isVoided() && $sale->client_id !== null)
                         @can('invoice', $sale)
                             <form method="POST" action="{{ route('sales.invoice', $sale) }}" onsubmit="return confirm(@js('Buat invoice draf dari penjualan '.$sale->sale_number.'?'))">
                                 @csrf
@@ -59,7 +61,21 @@
             <x-alert variant="danger">{{ $errors->first() }}</x-alert>
         @endif
 
-        @if ($sale->client_id === null && ! $sale->hasInvoice())
+        @if ($sale->isVoided())
+            <x-alert variant="danger">
+                <p class="font-semibold text-ink">Penjualan ini dibatalkan (void).</p>
+                <p class="mt-1">
+                    Dibatalkan {{ $sale->voided_at?->translatedFormat('d M Y, H:i') }}
+                    oleh {{ $sale->voider?->name ?? 'sistem' }}.
+                    @if ($sale->void_reason)
+                        Alasan: {{ $sale->void_reason }}.
+                    @endif
+                    Nomor, item, dan total tetap disimpan untuk jejak audit; stok yang terlacak sudah dikembalikan.
+                </p>
+            </x-alert>
+        @endif
+
+        @if ($sale->client_id === null && ! $sale->hasInvoice() && ! $sale->isVoided())
             <x-alert variant="warning">
                 Penjualan ini tidak memiliki klien, sehingga belum bisa diubah menjadi invoice. Catat penjualan
                 baru dengan klien jika pelanggan memerlukan tagihan.
@@ -176,6 +192,7 @@
                                         <p class="text-xs font-semibold text-ink">
                                             @if ($audit->action === 'sale.created') Penjualan dicatat
                                             @elseif ($audit->action === 'sale.invoiced') Invoice dibuat dari penjualan
+                                            @elseif ($audit->action === 'sale.voided') Penjualan dibatalkan
                                             @else {{ $audit->action }}
                                             @endif
                                         </p>
@@ -187,6 +204,7 @@
                                             @endphp
                                             @if (isset($detail['total'])) · Total {{ \App\Support\Formatter::rupiah($detail['total']) }} @endif
                                             @if (isset($detail['invoice_number'])) · {{ $detail['invoice_number'] }} @endif
+                                            @if (isset($detail['reason'])) · {{ $detail['reason'] }} @endif
                                         </p>
                                     </div>
 
@@ -236,7 +254,11 @@
                 </x-card>
 
                 <x-card title="Invoice" description="Invoice draf yang dibuat dari penjualan ini.">
-                    @if ($sale->hasInvoice() && $sale->invoice)
+                    @if ($sale->isVoided())
+                        <p class="text-xs leading-relaxed text-muted">
+                            Penjualan ini sudah dibatalkan, sehingga tidak dapat dibuatkan invoice.
+                        </p>
+                    @elseif ($sale->hasInvoice() && $sale->invoice)
                         <p class="text-sm font-semibold text-ink">{{ $sale->invoice->invoice_number }}</p>
                         <p class="mt-0.5 text-xs text-muted">
                             Total {{ \App\Support\Formatter::rupiah($sale->invoice->total) }}
@@ -271,6 +293,37 @@
                         @endcan
                     @endif
                 </x-card>
+
+                @can('void', $sale)
+                    <x-card title="Batalkan penjualan" description="Void hanya tersedia untuk penjualan tanpa invoice dan tanpa retur.">
+                        <p class="text-xs leading-relaxed text-muted">
+                            Stok produk yang dilacak akan dikembalikan lewat ledger. Nomor, item, dan total penjualan
+                            tetap disimpan sebagai dokumen audit dan tidak dapat diubah.
+                        </p>
+
+                        <form
+                            method="POST"
+                            action="{{ route('sales.void', $sale) }}"
+                            class="mt-4 space-y-3"
+                            onsubmit="return confirm(@js('Batalkan penjualan '.$sale->sale_number.'? Stok yang terlacak akan dikembalikan.'))"
+                        >
+                            @csrf
+
+                            <x-input
+                                name="reason"
+                                label="Alasan void"
+                                :error="$errors->first('reason')"
+                                required
+                                maxlength="190"
+                                placeholder="Contoh: salah input produk"
+                            />
+
+                            <x-button type="submit" variant="danger" icon="x" class="w-full">
+                                Void penjualan
+                            </x-button>
+                        </form>
+                    </x-card>
+                @endcan
             </div>
         </div>
 
@@ -283,7 +336,7 @@
                     </p>
                 </div>
 
-                @if ($sale->items->isNotEmpty())
+                @if ($sale->items->isNotEmpty() && ! $sale->isVoided())
                     <x-button :href="route('sales.returns.create', $sale)" variant="secondary" size="sm" icon="refresh">
                         Catat retur
                     </x-button>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\CreateInvoiceFromSaleAction;
 use App\Actions\CreateSaleAction;
+use App\Actions\VoidSaleAction;
 use App\Http\Requests\StoreSaleRequest;
 use App\Models\Client;
 use App\Models\Product;
@@ -40,6 +41,7 @@ class SaleController extends Controller
             ->withQueryString();
 
         $monthSales = Sale::query()
+            ->whereNull('voided_at')
             ->where('sale_date', '>=', now()->startOfMonth()->toDateString())
             ->get();
 
@@ -47,13 +49,13 @@ class SaleController extends Controller
             'sales' => $sales,
             'search' => $search,
             'counts' => [
-                'total' => Sale::query()->count(),
+                'total' => Sale::query()->whereNull('voided_at')->count(),
                 'month_count' => $monthSales->count(),
                 'month_total' => $monthSales->reduce(
                     static fn (string $carry, Sale $sale): string => Money::add($carry, (string) $sale->total),
                     '0.00',
                 ),
-                'invoiced' => Sale::query()->whereNotNull('invoice_id')->count(),
+                'invoiced' => Sale::query()->whereNull('voided_at')->whereNotNull('invoice_id')->count(),
             ],
         ]);
     }
@@ -114,7 +116,7 @@ class SaleController extends Controller
     {
         Gate::authorize('view', $sale);
 
-        $sale->load(['client', 'creator', 'items.product', 'invoice', 'returns']);
+        $sale->load(['client', 'creator', 'voider', 'items.product', 'invoice', 'returns']);
 
         return view('pages.sales.show', [
             'sale' => $sale,
@@ -134,5 +136,27 @@ class SaleController extends Controller
         return redirect()
             ->route('invoices.show', $invoice)
             ->with('status', 'Invoice '.$invoice->invoice_number.' dibuat dari penjualan '.$sale->sale_number.'.');
+    }
+
+    /**
+     * Void an uninvoiced sale, restore tracked stock, and keep the document
+     * number and totals intact for the audit trail.
+     */
+    public function void(Request $request, Sale $sale, VoidSaleAction $void): RedirectResponse
+    {
+        Gate::authorize('void', $sale);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:190'],
+        ], [
+            'reason.required' => 'Alasan void wajib diisi.',
+            'reason.max' => 'Alasan void maksimal 190 karakter.',
+        ]);
+
+        $void->execute($sale, (int) $request->user()->getKey(), $data['reason']);
+
+        return redirect()
+            ->route('sales.show', $sale)
+            ->with('status', 'Penjualan '.$sale->sale_number.' dibatalkan dan stok yang terlacak dikembalikan.');
     }
 }

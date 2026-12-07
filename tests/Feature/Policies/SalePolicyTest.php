@@ -6,6 +6,7 @@ use App\Enums\WorkspaceRole;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Sale;
+use App\Models\SaleReturn;
 use App\Models\User;
 use App\Support\WorkspaceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,6 +30,7 @@ class SalePolicyTest extends TestCase
         $this->assertTrue($gate->allows('view', $sale));
         $this->assertTrue($gate->allows('create', Sale::class));
         $this->assertTrue($gate->allows('invoice', $sale));
+        $this->assertTrue($gate->allows('void', $sale));
         $this->assertTrue($gate->allows('recordReturn', $sale));
     }
 
@@ -49,6 +51,7 @@ class SalePolicyTest extends TestCase
         $this->assertTrue($gate->allows('view', $sale));
         $this->assertTrue($gate->allows('create', Sale::class));
         $this->assertTrue($gate->allows('invoice', $sale));
+        $this->assertTrue($gate->allows('void', $sale));
         $this->assertTrue($gate->allows('recordReturn', $sale));
     }
 
@@ -69,6 +72,7 @@ class SalePolicyTest extends TestCase
         $this->assertTrue($gate->allows('view', $sale));
         $this->assertTrue($gate->allows('create', Sale::class));
         $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertFalse($gate->allows('void', $sale));
         $this->assertTrue($gate->allows('recordReturn', $sale));
     }
 
@@ -87,6 +91,7 @@ class SalePolicyTest extends TestCase
         $this->assertFalse($gate->allows('view', $sale));
         $this->assertFalse($gate->allows('create', Sale::class));
         $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertFalse($gate->allows('void', $sale));
         $this->assertFalse($gate->allows('recordReturn', $sale));
     }
 
@@ -104,6 +109,7 @@ class SalePolicyTest extends TestCase
 
         $this->assertFalse($gate->allows('view', $foreignSale));
         $this->assertFalse($gate->allows('invoice', $foreignSale));
+        $this->assertFalse($gate->allows('void', $foreignSale));
         $this->assertFalse($gate->allows('recordReturn', $foreignSale));
     }
 
@@ -120,6 +126,7 @@ class SalePolicyTest extends TestCase
         $this->assertFalse($gate->allows('view', $sale));
         $this->assertFalse($gate->allows('create', Sale::class));
         $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertFalse($gate->allows('void', $sale));
         $this->assertFalse($gate->allows('recordReturn', $sale));
     }
 
@@ -140,6 +147,42 @@ class SalePolicyTest extends TestCase
 
         $this->assertTrue($gate->allows('view', $sale));
         $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertFalse($gate->allows('void', $sale));
+    }
+
+    public function test_a_sale_with_a_recorded_return_cannot_be_voided(): void
+    {
+        $owner = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($owner);
+        $sale = Sale::factory()->create(['workspace_id' => $workspace->id]);
+        SaleReturn::factory()->forSale($sale)->create();
+
+        $this->context()->set($workspace, WorkspaceRole::Owner);
+        $gate = Gate::forUser($owner);
+
+        $this->assertTrue($gate->allows('view', $sale));
+        $this->assertFalse($gate->allows('void', $sale));
+        $this->assertTrue($gate->allows('recordReturn', $sale));
+    }
+
+    public function test_a_voided_sale_cannot_be_invoiced_voided_or_returned_again(): void
+    {
+        $owner = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($owner);
+        $sale = Sale::factory()->create([
+            'workspace_id' => $workspace->id,
+            'voided_at' => now(),
+            'voided_by' => $owner->id,
+            'void_reason' => 'Salah input',
+        ]);
+
+        $this->context()->set($workspace, WorkspaceRole::Owner);
+        $gate = Gate::forUser($owner);
+
+        $this->assertTrue($gate->allows('view', $sale));
+        $this->assertFalse($gate->allows('invoice', $sale));
+        $this->assertFalse($gate->allows('void', $sale));
+        $this->assertFalse($gate->allows('recordReturn', $sale));
     }
 
     private function context(): WorkspaceContext

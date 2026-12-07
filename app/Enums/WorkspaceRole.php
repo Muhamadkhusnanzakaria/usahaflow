@@ -103,4 +103,13 @@ enum WorkspaceRole: string
     {
         return $this !== self::Member;
     }
+
+    /**
+     * Voiding an uninvoiced sale is a financial correction, so it follows the
+     * invoice rule: owner and admin only.
+     */
+    public function canVoidSales(): bool
+    {
+        return $this !== self::Member;
+    }
 }

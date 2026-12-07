@@ -36,6 +36,12 @@ final class RecordSaleReturnAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($lockedSale->isVoided()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Penjualan yang sudah dibatalkan tidak dapat diretur.',
+                ]);
+            }
+
             $lines = array_values($data['items']);
             $saleItemIds = array_map(static fn (array $line): int => (int) $line['sale_item_id'], $lines);
 

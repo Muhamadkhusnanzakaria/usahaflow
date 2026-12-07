@@ -16,8 +16,8 @@ UsahaFlow adalah SaaS multi-tenant untuk operasional usaha kecil dan menengah. B
   invoice, pembayaran manual, dan audit trail keuangan; Fase 6 menambahkan dashboard dan laporan
   yang dihitung dari data aktual; Fase 7 adalah audit dan pengerasan MVP tanpa modul bisnis baru.
   P0 menambahkan fondasi komersial, P1 tautan invoice publik dan data, P2 produk, stok, dan
-  penjualan, serta P3 pengeluaran, laporan laba berbasis kas yang sadar retur, dan retur penjualan
-  parsial.
+  penjualan, serta P3 pengeluaran, laporan laba berbasis kas yang sadar retur, retur penjualan
+  parsial, ekspor laporan, dan void penjualan tanpa invoice.
 
 ## 2. Gaya arsitektur
 
@@ -531,9 +531,14 @@ Slice kedua P2 menambahkan penjualan append-only di atas katalog produk dan mena
 6. `DocumentTotals` menjadi satu-satunya jalur hitung subtotal/pajak/total untuk invoice dan
    penjualan; `InvoiceTotals` hanya mendelegasikan. Tidak ada perhitungan uang duplikat.
 7. Otorisasi memakai `SalePolicy`: semua anggota dapat melihat dan mencatat penjualan, sedangkan
-   pembuatan invoice hanya owner/admin dan hanya sekali per penjualan. Scope workspace membuat akses
+   pembuatan invoice dan void hanya owner/admin. Scope workspace membuat akses
    lintas workspace menjadi `404`. Penjualan belum memiliki edit/hapus; koreksi dilakukan lewat
-   retur parsial pada bagian 8n.
+   void untuk penjualan tanpa invoice/retur atau retur parsial pada bagian 8n.
+8. `VoidSaleAction` mengunci baris penjualan, menolak void ganda, invoice, atau retur yang sudah
+   ada, lalu mengembalikan stok produk terlacak lewat `RecordStockMovementAction` tipe `in`. Baris
+   `sales` hanya menerima `voided_at`, `voided_by`, dan `void_reason`; nomor, item, dan total tidak
+   berubah. Aksi menulis audit `sale.voided`, dan penjualan void tidak dapat dibuatkan invoice atau
+   diretur lagi.
 
 ## 8l. Pengeluaran P3
 
@@ -697,7 +702,7 @@ workspace dan tidak diberikan lewat UI.
 - Pembatasan/peninjauan sesi per perangkat dan alur perubahan email. 2FA TOTP sudah tersedia untuk
   semua akun. Audit trail mencakup aksi keuangan, komersial P0, dan keamanan akun, belum seluruh
   aplikasi.
-- Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
+- Penyuntingan/penghapusan penjualan (void penjualan tanpa invoice dan retur parsial tersedia).
 - Laporan terjadwal dan pengiriman laporan lewat email (ekspor laporan CSV/PDF sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.

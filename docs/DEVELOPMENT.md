@@ -205,8 +205,9 @@ Cakupan test:
 | `ProductIsolationTest` | detail/edit/update/hapus/stok lintas workspace ditolak (`404`), daftar terisolasi, scope fail-closed |
 | `Policies/ProductPolicyTest` | matriks peran produk, stok, produk asing, dan konteks kosong |
 | `SaleManagementTest` | pencatatan penjualan, penomoran per workspace, pengurangan stok, jasa, stok kurang, duplikat, produk/klien asing, uang eksak, dan konversi invoice |
-| `SaleIsolationTest` | detail/invoice/daftar penjualan lintas workspace ditolak (`404`), produk & klien asing, scope fail-closed |
-| `Policies/SalePolicyTest` | matriks peran penjualan, pembuatan invoice, penjualan asing, konteks kosong, dan invoice ganda |
+| `SaleIsolationTest` | detail/invoice/void/daftar penjualan lintas workspace ditolak (`404`), produk & klien asing, scope fail-closed |
+| `Policies/SalePolicyTest` | matriks peran penjualan, pembuatan invoice, void, penjualan asing, konteks kosong, invoice ganda, dan retur |
+| `SaleVoidTest` | void penjualan tanpa invoice, pengembalian stok lewat ledger, alasan wajib, penolakan invoice/retur/anggota, jasa, void ganda, dan render badge |
 | `DashboardReportTest` | angka dashboard dari data aktual, filter periode, soft-deleted payment, tugas mendatang, isolasi tenant, query tanpa N+1 |
 | `ReportsPageTest` | akses member, tren bulanan, klien teratas, sebaran status, jatuh tempo, filter periode, isolasi tenant, dan visibilitas tombol ekspor |
 | `ReportExportTest` | unduhan CSV/PDF laporan, filter periode, nama file, isolasi workspace, otorisasi owner/admin, tamu, dan audit `report.exported` |
@@ -358,7 +359,9 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   `RecordStockMovementAction` di dalam transaksi yang sama, sehingga stok kurang membatalkan seluruh
   penjualan. Penjualan append-only (tanpa edit/hapus). `POST sales/{sale}/invoice` membuat satu
   invoice draf lewat `App\Actions\CreateInvoiceFromSaleAction`; jangan menduplikasi perhitungan uang
-  — pakai `App\Support\DocumentTotals`/`SaleWriter`.
+  — pakai `App\Support\DocumentTotals`/`SaleWriter`. `POST sales/{sale}/void` memakai
+  `App\Actions\VoidSaleAction` hanya untuk penjualan tanpa invoice/retur: stok terlacak dikembalikan
+  lewat ledger, sedangkan nomor/item/total tidak boleh diubah.
 - Pengeluaran tersedia di `/expenses` (route `expenses.*`). Semua anggota dapat melihat; tambah,
   ubah, dan hapus hanya owner/admin. Jumlah divalidasi sebagai literal desimal positif sebelum
   `Money` dipanggil, dan tanggal tidak boleh melewati hari ini. Hapus memakai soft delete agar

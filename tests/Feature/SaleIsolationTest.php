@@ -32,6 +32,15 @@ class SaleIsolationTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_cross_workspace_void_returns_not_found(): void
+    {
+        [$user, , $foreignSale] = $this->twoWorkspaceScenario();
+
+        $this->actingAs($user)
+            ->post(route('sales.void', $foreignSale), ['reason' => 'Salah input'])
+            ->assertNotFound();
+    }
+
     public function test_cross_workspace_sale_is_absent_from_the_list(): void
     {
         [$user, $ownSale, $foreignSale] = $this->twoWorkspaceScenario();

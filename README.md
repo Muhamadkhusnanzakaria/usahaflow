@@ -5,7 +5,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 
 > **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
 > tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan),
-> P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, serta retur penjualan parsial), dan
+> P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, retur penjualan parsial, serta void
+> penjualan tanpa invoice), dan
 > P4 (autentikasi dua faktor TOTP) selesai
 > serta terverifikasi lewat test otomatis;
 > belum production ready.** Fase 2
@@ -21,7 +22,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > mengurangi stok otomatis serta dapat diubah menjadi invoice draf. P3 menambahkan pencatatan
 > pengeluaran operasional, laporan laba/margin berbasis invoice lunas dengan snapshot harga modal,
 > retur penjualan parsial per item, serta laporan laba sadar retur yang mengurangi pendapatan dan HPP
-> untuk retur pada invoice lunas. Laporan laba/pengeluaran dapat diunduh sebagai CSV atau PDF oleh
+> untuk retur pada invoice lunas. Void penjualan tanpa invoice/retur mengembalikan stok lewat ledger
+> dan menyimpan alasan pembatalan. Laporan laba/pengeluaran dapat diunduh sebagai CSV atau PDF oleh
 > owner/admin. P4 menambahkan autentikasi dua faktor TOTP dengan kode pemulihan sekali pakai.
 > Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
 > **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
@@ -146,7 +148,7 @@ Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menj
 Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
 belum memiliki remote GitHub.
 
-Hasil P4: **461 test, 2.197 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P4 + void penjualan: **472 test, 2.271 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -177,8 +179,9 @@ serta jaminan tanpa penerbitan/pembayaran/token publik. P2 menambahkan
 halaman, `StockMovementTest` untuk stok masuk/keluar/koreksi, stok negatif, jasa, audit, dan ledger,
 `ProductIsolationTest` untuk isolasi lintas workspace, `Policies/ProductPolicyTest` untuk
 matriks peran produk, `SaleManagementTest` untuk pencatatan penjualan, penomoran, pengurangan stok,
-uang eksak, dan konversi invoice, `SaleIsolationTest` untuk isolasi penjualan lintas workspace, serta
-`Policies/SalePolicyTest` untuk matriks peran penjualan dan pembuatan invoice. P3 menambahkan
+uang eksak, dan konversi invoice, `SaleIsolationTest` untuk isolasi penjualan lintas workspace
+termasuk void, serta
+`Policies/SalePolicyTest` untuk matriks peran penjualan, pembuatan invoice, dan void. P3 menambahkan
 `ExpenseManagementTest` untuk pencatatan, validasi jumlah/tanggal/kategori, update, soft delete,
 filter, render halaman, dan peran anggota, `ExpenseIsolationTest` untuk isolasi lintas workspace,
 `Policies/ExpensePolicyTest` untuk matriks peran pengeluaran, serta `ProfitReportTest` untuk
@@ -186,7 +189,9 @@ pendapatan invoice lunas, HPP snapshot, modal kosong, laba negatif, breakdown ka
 tenant, dashboard, batas periode, pengurangan retur/HPP, retur pada invoice belum lunas, retur di
 luar periode, dan snapshot modal retur yang kosong. `SaleReturnTest` mencakup retur parsial, batas
 sisa, item asing, jasa tanpa stok, peran anggota, render halaman, dan isolasi lintas workspace,
-sedangkan `Policies/SaleReturnPolicyTest` menguji matriks tampilan retur. `ReportExportTest`
+sedangkan `Policies/SaleReturnPolicyTest` menguji matriks tampilan retur. `SaleVoidTest` mencakup
+void penjualan tanpa invoice, pengembalian stok lewat ledger, alasan wajib, penolakan invoice/retur/
+anggota, jasa tanpa stok, void ganda, dan render badge. `ReportExportTest`
 memverifikasi unduhan CSV/PDF, filter periode, isolasi workspace, peran owner/admin, tamu, dan audit
 `report.exported`. P4 menambahkan `TwoFactorAuthenticationTest` untuk aktivasi 2FA, login dua
 langkah, kode pemulihan sekali pakai, rate limit, regenerasi kode, penonaktifan, enkripsi secret,
@@ -212,6 +217,7 @@ app/
   Actions/RecordStockMovementAction.php # mutasi stok terkunci + ledger + audit
   Actions/CreateSaleAction.php         # penjualan + snapshot katalog + potong stok
   Actions/CreateInvoiceFromSaleAction.php # penjualan → satu invoice draf
+  Actions/VoidSaleAction.php           # void penjualan tanpa invoice/retur + balik stok
   Console/Commands/                    # platform:make-admin, subscriptions:sync,
                                        # invoices:send-reminders, app:health-check, app:heartbeat
   Enums/                               # WorkspaceRole, ClientType, ClientStatus,
@@ -287,7 +293,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 461 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 472 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -379,7 +385,9 @@ Sudah ada:
   sesudah; stok tidak boleh negatif, jasa tidak memiliki stok, dan setiap mutasi diaudit.
 - Penjualan: catat transaksi dari katalog dengan harga/satuan yang dibekukan, penomoran
   `SAL/YYYYMM/seq` per workspace, pengurangan stok otomatis untuk produk berstok, dan konversi satu
-  penjualan menjadi satu invoice draf. Semua anggota dapat mencatat; buat invoice hanya owner/admin.
+  penjualan menjadi satu invoice draf. Void tersedia untuk penjualan tanpa invoice/retur: stok
+  terlacak dikembalikan, alasan disimpan, dan nomor/item/total tetap utuh. Semua anggota dapat
+  mencatat; invoice dan void hanya owner/admin.
 - Pengeluaran: catat biaya operasional dengan kategori, jumlah, tanggal, dan catatan; filter per
   kategori/bulan; soft delete dan audit. Semua anggota dapat melihat, mutasi hanya owner/admin.
 - Laporan laba: pendapatan invoice lunas (basis kas) dikurangi retur pada invoice lunas, pengeluaran

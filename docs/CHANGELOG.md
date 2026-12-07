@@ -5,6 +5,30 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### P3 — void penjualan tanpa invoice (7 Desember 2026)
+
+Penjualan yang salah dicatat dan belum memiliki invoice dapat dibatalkan penuh. Stok produk yang
+dilacak dikembalikan lewat ledger, sedangkan nomor, item, dan total penjualan tetap disimpan.
+
+### Added
+
+- Kolom `sales.voided_at`, `sales.voided_by`, dan `sales.void_reason`.
+- `VoidSaleAction` untuk mengunci penjualan, menolak void ganda, invoice, atau retur, serta
+  mengembalikan stok terlacak lewat `RecordStockMovementAction` tipe `in`.
+- `SalePolicy@void` dan `WorkspaceRole::canVoidSales()`; void hanya untuk owner/admin.
+- Route `POST /sales/{sale}/void` dengan `throttle:10,1` dan alasan wajib.
+- Badge/banner Void di daftar dan detail penjualan, form pembatalan, serta pengecualian dokumen void
+  dari statistik penjualan aktif.
+- Penjualan void tidak dapat dibuatkan invoice, diretur, atau di-void ulang.
+- Audit `sale.voided` berisi alasan, total, dan jumlah item.
+- `SaleVoidTest` (8 test), perluasan `SalePolicyTest` dan `SaleIsolationTest`.
+
+### Catatan
+
+- Void bukan edit/hapus: item dan total tidak berubah. Penjualan yang sudah berinvoice atau
+  memiliki retur harus dikoreksi lewat retur.
+- Produk yang sudah dihapus tidak dapat menerima pengembalian stok saat void.
+
 ### P4 — autentikasi dua faktor TOTP (6 Desember 2026)
 
 Akun dapat dilindungi dengan TOTP dari aplikasi autentikator. Login menjadi dua langkah dan

@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **6 Desember 2026**
+Terakhir diperbarui: **7 Desember 2026**
 
 ## Status fase
 
@@ -16,7 +16,7 @@ Terakhir diperbarui: **6 Desember 2026**
 | P0 | Fondasi komersial: paket, langganan manual, entitlement, pengaturan workspace, undangan, halaman legal | **Selesai** |
 | P1 | Link invoice publik, email, pengingat, portal klien, ekspor/impor data, monitoring | **Selesai** |
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
-| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan, ekspor laporan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial, ekspor CSV/PDF) |
+| P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan, ekspor laporan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial, ekspor CSV/PDF, void penjualan tanpa invoice) |
 | P4 | Keamanan akun: autentikasi dua faktor TOTP dan kode pemulihan | **Selesai** |
 
 ## Checklist Fase 1
@@ -349,14 +349,14 @@ harga katalog, mengurangi stok produk yang dilacak, dan dapat diubah menjadi sat
 | Navigasi | Item sidebar "Penjualan" mengarah ke `sales.index` (sebelumnya "Segera") | Selesai |
 | Throttle invoice | `POST sales/{sale}/invoice` dibatasi `10/menit` | Selesai |
 | Pengujian penjualan | `SaleManagementTest` (14 test) untuk pencatatan, penomoran, stok, jasa, stok kurang, duplikat, produk/klien asing, uang eksak, dan konversi invoice | Selesai |
-| Pengujian isolasi | `SaleIsolationTest` (5 test) untuk detail/invoice/daftar lintas workspace, produk & klien asing, dan scope fail-closed | Selesai |
-| Pengujian policy | `Policies/SalePolicyTest` (7 test) untuk owner, admin, anggota, outsider, penjualan asing, tanpa konteks, dan invoice ganda | Selesai |
+| Pengujian isolasi | `SaleIsolationTest` (6 test) untuk detail/invoice/void/daftar lintas workspace, produk & klien asing, dan scope fail-closed | Selesai |
+| Pengujian policy | `Policies/SalePolicyTest` (9 test) untuk owner, admin, anggota, outsider, penjualan asing, tanpa konteks, invoice ganda, retur, dan void | Selesai |
 
 ## Checklist P3 — keuangan operasional & kontrol penjualan
 
 P3 melengkapi sisi biaya dan laba setelah P2 menambahkan penjualan, lalu menangani koreksi
-penjualan. Slice pengeluaran, laporan laba sadar retur, retur parsial, dan ekspor laporan sudah
-selesai.
+penjualan. Slice pengeluaran, laporan laba sadar retur, retur parsial, ekspor laporan, dan void
+penjualan tanpa invoice sudah selesai.
 
 ### Slice 1 — pengeluaran
 
@@ -428,11 +428,24 @@ selesai.
 | UI | Tombol "Unduh CSV"/"Unduh PDF" di halaman laporan hanya tampil untuk owner/admin dan membawa query periode aktif | Selesai |
 | Pengujian | `ReportExportTest` (7 test) dan `ReportsPageTest` diperluas untuk isi, filter, isolasi, peran, tamu, audit, dan visibilitas tombol | Selesai |
 
+### Slice 6 — void penjualan tanpa invoice
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Skema void | Migrasi `sales.voided_at`, `voided_by`, dan `void_reason`; nomor, item, dan total tidak berubah | Selesai |
+| Aksi void | `VoidSaleAction` mengunci penjualan, menolak void ganda/invoice/retur, mengembalikan stok terlacak lewat ledger `in`, dan menulis audit `sale.voided` | Selesai |
+| Otorisasi | `SalePolicy@void` dan `WorkspaceRole::canVoidSales()` membatasi ke owner/admin; anggota mendapat `403` | Selesai |
+| Penutupan dokumen | Penjualan void tidak dapat dibuatkan invoice, diretur lagi, atau di-void ulang | Selesai |
+| UI | Badge/tanda Void di daftar dan detail, banner alasan/tanggal/aktor, serta form void dengan alasan wajib | Selesai |
+| Daftar aktif | Statistik penjualan mengecualikan dokumen void; daftar tetap menampilkan riwayat dengan badge | Selesai |
+| Pengujian | `SaleVoidTest` (8 test) untuk stok, alasan wajib, invoice, retur, anggota, jasa, void ganda, dan render halaman | Selesai |
+| Pengujian policy & isolasi | `SalePolicyTest` diperluas untuk `void`; `SaleIsolationTest` menambah void lintas workspace `404` | Selesai |
+
 ### Slice berikutnya (belum dikerjakan)
 
 | Item | Rencana | Status |
 | --- | --- | --- |
-| Void penjualan | Pembatalan penuh penjualan bila diperlukan, terpisah dari retur parsial | Belum |
+| Edit/hapus penjualan | Perubahan penjualan setelah dicatat tidak direncanakan; gunakan void atau retur | Belum |
 
 ## Checklist P4 — keamanan akun (2FA)
 
@@ -454,11 +467,11 @@ sandi, lalu meminta kode dari aplikasi autentikator.
 
 ## Verifikasi terakhir
 
-Dijalankan pada 6 Desember 2026 (setelah 2FA P4):
+Dijalankan pada 7 Desember 2026 (setelah void penjualan P3):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 461 test, 461 passed, 2.197 assertions, ±156 detik
+→ 472 test, 472 passed, 2.271 assertions, ±108 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -479,7 +492,8 @@ pembaca layar manual **belum** dijalankan menyeluruh.
 
 - Payment gateway otomatis, proration, dan penagihan berulang otomatis (P0 masih manual).
 - Trial Pro otomatis: `BILLING_TRIAL_DAYS` default `0` sampai durasi masa coba disetujui.
-- Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
+- Penyuntingan/penghapusan penjualan (void untuk penjualan tanpa invoice/retur dan retur parsial
+  tersedia).
 - Laporan terjadwal (email berkala) belum tersedia; ekspor laporan CSV/PDF sudah manual.
 - Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
@@ -578,7 +592,11 @@ pembaca layar manual **belum** dijalankan menyeluruh.
     kurang membatalkan seluruh penjualan. Satu penjualan hanya boleh menjadi satu invoice, dan
     konversi invoice memakai `CreateDraftInvoiceAction` agar aturan uang tetap sama dengan invoice
     manual. Jangan menambah `public_token` pada penjualan.
-33. **2FA bergantung pada `APP_KEY` dan jam yang sinkron.** Secret TOTP dan kode pemulihan disimpan
+33. **Void bukan edit atau hapus.** `VoidSaleAction` hanya boleh dipanggil untuk penjualan tanpa
+    invoice dan tanpa retur; stok dikembalikan lewat ledger, sedangkan nomor, item, dan total tetap
+    utuh. Jangan memperbarui atau menghapus `sale_items` saat void, dan jangan mengizinkan invoice
+    atau retur baru setelah penjualan void.
+34. **2FA bergantung pada `APP_KEY` dan jam yang sinkron.** Secret TOTP dan kode pemulihan disimpan
     terenkripsi; mengganti `APP_KEY` tanpa re-enkripsi membuat pengguna tidak dapat memverifikasi
     kode. Kode TOTP juga bergantung pada waktu server/perangkat, jadi pastikan sinkronisasi waktu
     dan toleransi satu jendela cukup untuk perangkat pengguna. 2FA bersifat opsional per akun dan
@@ -592,8 +610,9 @@ pembaca layar manual **belum** dijalankan menyeluruh.
    `DEPLOYMENT.md`.
 6. Tinjau halaman legal (privasi, syarat, pengembalian) bersama penasihat hukum dan finalkan harga
    Pro serta durasi masa coba.
-7. P3 selesai (pengeluaran, laporan laba sadar retur, retur parsial) dan P4 selesai (2FA TOTP).
-   Pekerjaan lanjutan yang belum disetujui: void penjualan penuh dan payment gateway otomatis.
+7. P3 selesai (pengeluaran, laporan laba sadar retur, retur parsial, ekspor laporan, void
+   penjualan tanpa invoice) dan P4 selesai (2FA TOTP). Pekerjaan lanjutan yang belum disetujui:
+   edit/hapus penjualan dan payment gateway otomatis.
 
 ## Riwayat
 

@@ -30,7 +30,7 @@ Argumen `--defaults-file` **harus** berada sebelum argumen lain.
 
 ## 2. Tabel aktif
 
-Saat ini terdapat **34 tabel dan 30 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
+Saat ini terdapat **34 tabel dan 32 migrasi**: 9 tabel bawaan Laravel, 10 tabel/kolom domain Fase
 2–5 (3 dari Fase 2, evolusi `customers` → `clients` pada Fase 3, `projects` dan `tasks` dari Fase 4,
 serta `invoices`, `invoice_items`, `payments`, `invoice_sequences`, dan `audit_logs` dari Fase 5),
 dan 6 tabel domain P0 (`plans`, `workspace_subscriptions`, `platform_invoice_sequences`,
@@ -40,7 +40,8 @@ tabel maupun migrasi: dashboard dan laporan membaca agregasi dari tabel yang sud
 menambahkan kolom `clients.portal_token`, `invoices.public_token`, `invoices.last_reminder_at`, dan
 `invoices.reminder_count` tanpa tabel baru. P2 menambahkan 5 tabel: `products`, `stock_movements`,
 `sales`, `sale_items`, dan `sale_sequences`. P3 menambahkan 4 tabel: `expenses`, `sale_returns`,
-`sale_return_items`, dan `sale_return_sequences`, serta kolom `sale_items.cost_price`.
+`sale_return_items`, dan `sale_return_sequences`, serta kolom `sale_items.cost_price`; void
+penjualan menambahkan kolom `sales.voided_at`, `sales.voided_by`, dan `sales.void_reason`.
 
 ### Tabel bawaan Laravel
 
@@ -500,6 +501,9 @@ Catatan perilaku:
 | `tax_rate` | decimal(5,2), default 0 | persen 0–100 |
 | `tax_amount` | decimal(18,2), default 0 | hasil `Money::percent` |
 | `total` | decimal(18,2), default 0 | subtotal + pajak |
+| `voided_at` | timestamp, nullable | waktu pembatalan (void) penjualan tanpa invoice/retur |
+| `voided_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete`; aktor void |
+| `void_reason` | varchar(190), nullable | alasan void |
 | `created_by` | bigint unsigned, nullable | FK `users.id`, `nullOnDelete` |
 | `created_at`, `updated_at` | timestamp | UTC |
 
@@ -508,10 +512,13 @@ Indeks dan constraint:
 - `unique (workspace_id, sale_number)` — nomor unik per workspace.
 - `index (workspace_id, sale_date)`, `index (workspace_id, client_id)`, dan
   `index (workspace_id, invoice_id)`.
+- `index (workspace_id, voided_at)` — memisahkan dokumen aktif dari riwayat void.
 
 Catatan perilaku:
 
-- Penjualan append-only: aplikasi tidak menyediakan edit, hapus, retur, atau void.
+- Penjualan append-only: tidak ada edit atau hapus. Satu-satunya mutasi adalah void untuk penjualan
+  tanpa invoice dan tanpa retur; nomor, item, dan total tidak berubah, sedangkan stok terlacak
+  dikembalikan lewat `stock_movements` tipe `in`.
 
 #### `sale_items`
 
@@ -659,6 +666,8 @@ Indeks dan constraint:
 | `2026_12_04_090630_create_sale_return_sequences_table` | `sale_return_sequences` + unique `(workspace_id, period)` |
 | `2026_12_04_090631_create_sale_returns_table` | `sale_returns` + FK workspace/penjualan, nomor `RET/YYYYMM/seq`, nilai retur |
 | `2026_12_04_090632_create_sale_return_items_table` | `sale_return_items` + snapshot item penjualan, kuantitas/harga/modal |
+| `2026_12_06_100800_add_two_factor_columns_to_users_table` | `users.two_factor_secret`, `two_factor_recovery_codes`, dan `two_factor_confirmed_at` terenkripsi untuk TOTP |
+| `2026_12_07_085327_add_void_columns_to_sales_table` | `sales.voided_at`, `voided_by`, dan `void_reason`, plus indeks `(workspace_id, voided_at)` |
 
 ## 3. Konvensi skema
 

@@ -42,6 +42,7 @@ class Sale extends Model
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'total' => 'decimal:2',
+        'voided_at' => 'datetime',
     ];
 
     /**
@@ -77,6 +78,14 @@ class Sale extends Model
     }
 
     /**
+     * @return BelongsTo<User, $this>
+     */
+    public function voider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    /**
      * @return HasMany<SaleItem, $this>
      */
     public function items(): HasMany
@@ -95,5 +104,10 @@ class Sale extends Model
     public function hasInvoice(): bool
     {
         return $this->invoice_id !== null;
+    }
+
+    public function isVoided(): bool
+    {
+        return $this->voided_at !== null;
     }
 }

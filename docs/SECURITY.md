@@ -156,7 +156,8 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     Stok hanya dikurangi lewat `RecordStockMovementAction` di dalam transaksi
     `CreateSaleAction`, sehingga stok kurang membatalkan seluruh penjualan dan stok tidak pernah
     negatif. Endpoint invoice penjualan dibatasi `throttle:10,1`; `sale.created` dan `sale.invoiced`
-    dicatat di audit.
+    dicatat di audit. Void penjualan tanpa invoice/retur hanya untuk owner/admin, mengembalikan stok
+    lewat ledger, dan menolak penjualan yang sudah berinvoice, memiliki retur, atau sudah void.
 19. **Pengeluaran** memakai scope workspace dan `ExpensePolicy`. Semua anggota boleh melihat, tetapi
     tambah, ubah, dan hapus hanya owner/admin. Jumlah divalidasi sebagai literal desimal positif
     sebelum `Money` dipanggil agar input bukan angka ditolak sebagai error validasi, bukan exception.
@@ -174,6 +175,11 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     hanya bertambah lewat `RecordStockMovementAction` di dalam transaksi retur, dan setiap retur
     menulis audit `sale_return.created`. Retur bersifat append-only dan tidak mengubah penjualan,
     invoice, atau pembayaran asal; refund dilakukan manual di luar sistem.
+22. **Void penjualan** memakai scope workspace dan `SalePolicy@void` (owner/admin). Hanya penjualan
+    tanpa invoice dan tanpa retur yang dapat di-void; penjualan yang sudah void tidak dapat
+    di-void ulang, dibuatkan invoice, atau diretur lagi. Stok produk terlacak dikembalikan lewat
+    `RecordStockMovementAction` di dalam transaksi, sedangkan nomor, item, dan total penjualan
+    tidak berubah. Setiap void menulis audit `sale.voided` dengan alasan, total, dan jumlah item.
 
 Aturan untuk modul berikutnya:
 
@@ -221,6 +227,7 @@ Peran aktif: `owner`, `admin`, `member`.
 | Menghapus produk (soft delete, hanya saat stok 0) | Ya | Ya | Tidak |
 | Melihat dan mencatat penjualan | Ya | Ya | Ya |
 | Membuat invoice draf dari penjualan (sekali per penjualan) | Ya | Ya | Tidak |
+| Membatalkan (void) penjualan tanpa invoice dan retur | Ya | Ya | Tidak |
 | Melihat invoice dan mengunduh PDF | Ya | Ya | Ya |
 | Melihat dashboard dan laporan (read-only) | Ya | Ya | Ya |
 | Mengunduh laporan laba/pengeluaran (CSV/PDF) | Ya | Ya | Tidak |

@@ -34,17 +34,33 @@ class SalePolicy
     {
         return $this->canAccess($user, $sale)
             && ! $sale->hasInvoice()
+            && ! $sale->isVoided()
             && $this->context->role()?->canManageInvoices() === true;
+    }
+
+    /**
+     * Voiding reverses tracked stock, so it is a financial correction limited
+     * to owner and admin. Only sales without an invoice or a recorded return
+     * may be voided; those documents are corrected through returns instead.
+     */
+    public function void(User $user, Sale $sale): bool
+    {
+        return $this->canAccess($user, $sale)
+            && ! $sale->hasInvoice()
+            && ! $sale->isVoided()
+            && ! $sale->returns()->exists()
+            && $this->context->role()?->canVoidSales() === true;
     }
 
     /**
      * Returns are operational corrections like sales, so every workspace
      * member may record them. Returns stay append-only; there is no edit or
-     * delete ability.
+     * delete ability. A voided sale is closed and cannot receive new returns.
      */
     public function recordReturn(User $user, Sale $sale): bool
     {
-        return $this->canAccess($user, $sale);
+        return $this->canAccess($user, $sale)
+            && ! $sale->isVoided();
     }
 
     private function canAccess(User $user, Sale $sale): bool

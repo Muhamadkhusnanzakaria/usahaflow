@@ -26,6 +26,12 @@ final class CreateInvoiceFromSaleAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($locked->isVoided()) {
+                throw ValidationException::withMessages([
+                    'sale' => 'Penjualan yang sudah dibatalkan tidak dapat dibuatkan invoice.',
+                ]);
+            }
+
             if ($locked->hasInvoice()) {
                 throw ValidationException::withMessages([
                     'invoice' => 'Penjualan ini sudah memiliki invoice.',
