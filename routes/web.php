@@ -147,6 +147,7 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
     Route::post('projects/{project}/tasks', [TaskController::class, 'store'])
         ->name('projects.tasks.store');
 
+    Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');
     Route::get('tasks/{task}/edit', [TaskController::class, 'edit'])->name('tasks.edit');
     Route::patch('tasks/{task}/status', [TaskController::class, 'updateStatus'])->name('tasks.status');
     Route::patch('tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');

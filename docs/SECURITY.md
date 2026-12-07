@@ -108,7 +108,9 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
 6. **Unique constraint** menyertakan `workspace_id`, misalnya email klien unik per workspace.
 7. **Relasi terikat tenant**: tugas hanya dapat dibuat di proyek workspace aktif; klien proyek
    dan penanggung jawab tugas wajib berasal dari workspace yang sama (`exists` dengan klausa
-   `workspace_id` eksplisit, bukan `Rule::exists()` polos yang melewati global scope).
+   `workspace_id` eksplisit, bukan `Rule::exists()` polos yang melewati global scope). Daftar
+   tugas lintas proyek (`/tasks`) tetap memakai global scope dan `TaskPolicy@viewAny`, sehingga
+   tidak ada jalur query yang membaca tugas workspace lain.
 8. **Test negatif** mencakup detail, ubah, hapus, archive, restore, daftar, dashboard, laporan,
    tambah tugas di proyek asing, invoice, pembayaran, PDF, dan policy lintas workspace.
 9. **Tautan invoice publik** adalah pengecualian terkontrol: hanya `PublicInvoiceController` yang

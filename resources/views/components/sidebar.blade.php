@@ -10,7 +10,8 @@
             'items' => [
                 ['route' => 'dashboard', 'label' => 'Ringkasan', 'icon' => 'dashboard', 'active' => request()->routeIs('dashboard')],
                 ['route' => 'clients.index', 'label' => 'Klien', 'icon' => 'users', 'active' => request()->routeIs('clients.*')],
-                ['route' => 'projects.index', 'label' => 'Proyek', 'icon' => 'folder', 'active' => request()->routeIs('projects.*') || request()->routeIs('tasks.*') || request()->routeIs('projects.tasks.*')],
+                ['route' => 'projects.index', 'label' => 'Proyek', 'icon' => 'folder', 'active' => request()->routeIs('projects.*') || request()->routeIs('projects.tasks.*')],
+                ['route' => 'tasks.index', 'label' => 'Tugas', 'icon' => 'clipboard', 'active' => request()->routeIs('tasks.*')],
             ],
         ],
         [

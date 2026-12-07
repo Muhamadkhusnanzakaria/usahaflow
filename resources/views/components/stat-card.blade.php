@@ -12,6 +12,7 @@
         'accent' => 'bg-accent-soft text-accent',
         'success' => 'bg-success-soft text-success',
         'warning' => 'bg-warning-soft text-warning',
+        'danger' => 'bg-danger-soft text-danger',
         'neutral' => 'bg-surface-muted text-muted',
     ];
 @endphp

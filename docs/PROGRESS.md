@@ -18,6 +18,7 @@ Terakhir diperbarui: **7 Desember 2026**
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
 | P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan, ekspor laporan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial, ekspor CSV/PDF, void penjualan tanpa invoice) |
 | P4 | Keamanan akun: autentikasi dua faktor TOTP dan kode pemulihan | **Selesai** |
+| Pasca-P4 | Daftar tugas lintas proyek dengan pencarian, filter, dan statistik workspace | **Selesai** |
 
 ## Checklist Fase 1
 
@@ -465,13 +466,27 @@ sandi, lalu meminta kode dari aplikasi autentikator.
 | Redirect aman | `SafeRedirect` menolak URL absolut, `//host`, backslash, dan karakter kontrol | Selesai |
 | Pengujian | `TwoFactorAuthenticationTest` (10 test) untuk aktivasi, login, kode pemulihan, rate limit, regenerasi, penonaktifan, enkripsi, dan redirect | Selesai |
 
+## Penyempurnaan pasca-P4 — daftar tugas lintas proyek
+
+Halaman `/tasks` merangkum tugas dari seluruh proyek di workspace aktif tanpa membuat modul baru.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Daftar global | `TaskController@index` memuat tugas lintas proyek dengan eager load proyek dan penanggung jawab, urut prioritas lalu tenggat, dan paginasi 20 baris | Selesai |
+| Pencarian & filter | `?q=` (judul/deskripsi), `?status=`, `?priority=`, `?assignee_id=`, `?project_id=`, dan `?due=overdue|today|upcoming|none` | Selesai |
+| Statistik | Kartu tugas belum selesai, lewat tenggat, jatuh tempo hari ini, dan selesai; semuanya dari workspace aktif | Selesai |
+| Navigasi | Item sidebar "Tugas" di grup Ruang kerja; detail proyek tetap menjadi tempat menambah tugas | Selesai |
+| Isolasi | Global scope workspace dan `TaskPolicy@viewAny`; tugas workspace lain tidak muncul dan anggota tetap dapat melihat | Selesai |
+| UI | Baris tugas menampilkan proyek, prioritas, status, penanggung jawab, tenggat (penanda lewat tenggat), dan tautan edit; empty state membedakan filter kosong dan workspace tanpa tugas | Selesai |
+| Pengujian | `TaskIndexTest` (8 test) untuk daftar lintas proyek, pencarian, filter status/prioritas/penanggung jawab/proyek/tenggat, statistik, anggota, dan isolasi | Selesai |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 7 Desember 2026 (setelah void penjualan P3):
+Dijalankan pada 7 Desember 2026 (setelah void penjualan dan daftar tugas lintas proyek):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 472 test, 472 passed, 2.271 assertions, ±108 detik
+→ 480 test, 480 passed, 2.313 assertions, ±110 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -495,7 +510,7 @@ pembaca layar manual **belum** dijalankan menyeluruh.
 - Penyuntingan/penghapusan penjualan (void untuk penjualan tanpa invoice/retur dan retur parsial
   tersedia).
 - Laporan terjadwal (email berkala) belum tersedia; ekspor laporan CSV/PDF sudah manual.
-- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, komentar, dan lampiran.
+- Dependensi antar tugas, komentar, dan lampiran (daftar tugas lintas proyek sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - Manajemen sesi per perangkat dan alur perubahan email.
 - CI workflow sudah disiapkan di `.github/workflows/ci.yml` tetapi belum pernah dijalankan; remote

@@ -235,6 +235,11 @@ Relasi tugas terikat proyek: membuat tugas di proyek workspace lain menghasilkan
 `Task` selalu mewarisi `workspace_id` dari proyeknya (ditentukan server, bukan input). Penanggung
 jawab tugas wajib anggota workspace (`exists` divalidasi pada pivot `workspace_user`).
 
+Halaman `/tasks` (`tasks.index`) membaca tugas dari seluruh proyek dalam workspace aktif memakai
+global scope dan `TaskPolicy@viewAny`. Filter status/prioritas/penanggung jawab/proyek/tenggat
+diterapkan di query, bukan di PHP, dan statistik dihitung dari workspace yang sama. Pembuatan tugas
+tetap dilakukan dari detail proyek supaya `workspace_id` selalu diwarisi dari proyek.
+
 Kolom progres tidak disimpan di database: `Project::progressPercent()` menghitung proporsi tugas
 berstatus `done` melalui query yang hanya melewati scope workspace (`withoutGlobalScope(
 WorkspaceScope::class)`), sedangkan scope soft delete tetap aktif sehingga tugas terhapus tidak
@@ -705,7 +710,7 @@ workspace dan tidak diberikan lewat UI.
 - Penyuntingan/penghapusan penjualan (void penjualan tanpa invoice dan retur parsial tersedia).
 - Laporan terjadwal dan pengiriman laporan lewat email (ekspor laporan CSV/PDF sudah tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- Tugas lintas proyek, dependensi antar tugas, komentar, dan lampiran.
+- Dependensi antar tugas, komentar, dan lampiran (daftar tugas lintas proyek sudah tersedia).
 - Optimasi performa tingkat lanjut (cache query, queue terpisah).
 - Staging/produksi nyata, verifikasi SMTP, tinjauan hukum final, dan audit visual/aksesibilitas
   manual menyeluruh. Karena itu aplikasi belum dinyatakan production ready.

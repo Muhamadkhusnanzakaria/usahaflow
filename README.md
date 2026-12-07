@@ -6,10 +6,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
 > tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan),
 > P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, retur penjualan parsial, serta void
-> penjualan tanpa invoice), dan
-> P4 (autentikasi dua faktor TOTP) selesai
-> serta terverifikasi lewat test otomatis;
-> belum production ready.** Fase 2
+> penjualan tanpa invoice), P4 (autentikasi dua faktor TOTP), serta daftar tugas lintas proyek
+> sudah selesai dan terverifikasi lewat test otomatis; belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
@@ -60,6 +58,7 @@ modular monolith Laravel dengan isolasi data per workspace.
 | Proyek (daftar) | `http://127.0.0.1:8000/projects` | Login + terverifikasi |
 | Proyek (tambah) | `http://127.0.0.1:8000/projects/create` | Login + terverifikasi |
 | Proyek (detail) | `http://127.0.0.1:8000/projects/{id}` | Login + terverifikasi |
+| Tugas (semua) | `http://127.0.0.1:8000/tasks` | Login + terverifikasi |
 | Tugas (tambah) | `http://127.0.0.1:8000/projects/{id}/tasks/create` | Login + terverifikasi |
 | Tugas (edit) | `http://127.0.0.1:8000/tasks/{id}/edit` | Login + terverifikasi |
 | Invoice (daftar) | `http://127.0.0.1:8000/invoices` | Login + terverifikasi |
@@ -148,7 +147,7 @@ Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menj
 Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
 belum memiliki remote GitHub.
 
-Hasil P4 + void penjualan: **472 test, 2.271 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P4 + void penjualan + tugas lintas proyek: **480 test, 2.313 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -195,7 +194,9 @@ anggota, jasa tanpa stok, void ganda, dan render badge. `ReportExportTest`
 memverifikasi unduhan CSV/PDF, filter periode, isolasi workspace, peran owner/admin, tamu, dan audit
 `report.exported`. P4 menambahkan `TwoFactorAuthenticationTest` untuk aktivasi 2FA, login dua
 langkah, kode pemulihan sekali pakai, rate limit, regenerasi kode, penonaktifan, enkripsi secret,
-dan redirect aman.
+dan redirect aman. `TaskIndexTest` memverifikasi daftar tugas lintas proyek, pencarian, filter
+status/prioritas/penanggung jawab/proyek/tenggat, statistik workspace aktif, akses anggota, dan
+isolasi workspace.
 
 ## Struktur singkat
 
@@ -293,7 +294,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 472 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 480 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -326,7 +327,9 @@ Sudah ada:
 - Modul tugas: CRUD di dalam proyek, status todo/berjalan/review/selesai, prioritas
   rendah/sedang/tinggi/mendesak, penugasan ke anggota workspace, tenggat yang tidak boleh
   melewati tenggat proyek, perubahan status cepat dari halaman detail, filter status/prioritas/
-  penanggung jawab, dan soft delete.
+  penanggung jawab, dan soft delete. Halaman `/tasks` menampilkan tugas dari seluruh proyek
+  dengan pencarian, filter status/prioritas/penanggung jawab/proyek/tenggat, serta statistik
+  tugas aktif, lewat tenggat, jatuh tempo hari ini, dan selesai.
 - Progres proyek selalu dihitung dari proporsi tugas berstatus selesai (tidak ada kolom angka
   manual) dan ditampilkan di dashboard, daftar proyek, dan detail proyek.
 - Global scope fail-closed, policy, validasi unique per workspace, dan route model binding
@@ -407,10 +410,10 @@ Belum ada:
 - Payment gateway otomatis, rekonsiliasi pembayaran, proration, dan penagihan berulang.
 - Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
 - Transfer kepemilikan workspace lewat UI.
-- Penyuntingan/penghapusan penjualan dan void penuh (penjualan append-only; retur parsial tersedia).
+- Penyuntingan/penghapusan penjualan (void penjualan tanpa invoice/retur dan retur parsial tersedia).
 - Laporan terjadwal/email berkala (ekspor laporan CSV/PDF sudah tersedia).
-- Tugas lintas proyek (daftar tugas global), dependensi antar tugas, dan komentar/lampiran
-  (impor klien/proyek/invoice serta ekspor klien/proyek/invoice sudah tersedia).
+- Tugas: dependensi antar tugas serta komentar/lampiran belum tersedia (daftar tugas lintas proyek
+  sudah tersedia; impor klien/proyek/invoice serta ekspor klien/proyek/invoice juga tersedia).
 - Diskon per invoice, pajak bertingkat, dan multi-mata uang.
 - 2FA TOTP tersedia untuk semua akun. Manajemen sesi per perangkat dan alur perubahan email belum
   tersedia.

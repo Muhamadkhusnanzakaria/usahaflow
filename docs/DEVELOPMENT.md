@@ -184,6 +184,7 @@ Cakupan test:
 | `ClientIsolationTest` | bukti akses lintas workspace ditolak (`404`) untuk detail/ubah/hapus/archive/restore |
 | `ProjectManagementTest` | CRUD proyek, validasi tanggal & klien, pencarian, filter status/klien, progres, soft delete |
 | `TaskManagementTest` | CRUD tugas, penugasan anggota, tenggat ≤ proyek, status cepat, filter, soft delete |
+| `TaskIndexTest` | daftar tugas lintas proyek, pencarian, filter status/prioritas/penanggung jawab/proyek/tenggat, statistik, anggota, isolasi |
 | `ProjectIsolationTest` | akses proyek lintas workspace ditolak (`404`), scope fail-closed, daftar & dashboard |
 | `TaskIsolationTest` | akses tugas lintas workspace ditolak (`404`), proyek asing, scope fail-closed |
 | `Unit/MoneyTest` | aritmetika desimal, persen, pembulatan half-up, normalisasi |
@@ -348,6 +349,11 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   `invoices.import.store`. Setiap baris menjadi satu invoice draf dengan satu item; impor tidak
   menerbitkan invoice atau mencatat pembayaran. Klien memakai `App\Support\ClientMatcher` dan
   tanggal memakai `App\Support\CsvDate`, sama seperti impor proyek.
+- Tugas lintas proyek tersedia di `/tasks` (route `tasks.index`). Halaman ini hanya membaca tugas
+  workspace aktif lewat global scope dan `TaskPolicy@viewAny`; jangan memakai
+  `withoutGlobalScopes()`. Filter memakai `q`, `status`, `priority`, `assignee_id`, `project_id`,
+  dan `due` (`overdue`, `today`, `upcoming`, `none`). Pembuatan tugas tetap dari detail proyek agar
+  `workspace_id` selalu diwarisi dari proyek.
 - Produk dan stok tersedia di `/products` (route `products.*`). Produk baru selalu berstok
   `0.000`; catat stok awal lewat `POST products/{product}/stock` atau formulir di halaman detail.
   Jangan memperbarui `products.stock_quantity` langsung — selalu pakai

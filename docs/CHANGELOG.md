@@ -5,6 +5,22 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### Daftar tugas lintas proyek (7 Desember 2026)
+
+Semua tugas dari seluruh proyek kini dapat dilihat dalam satu halaman `/tasks`, lengkap dengan
+pencarian, filter, dan statistik workspace aktif.
+
+### Added
+
+- Route `GET /tasks` (`tasks.index`) dan `TaskController@index` dengan eager load proyek/penanggung
+  jawab serta paginasi 20 baris.
+- Filter `?q=`, `?status=`, `?priority=`, `?assignee_id=`, `?project_id=`, dan
+  `?due=overdue|today|upcoming|none`.
+- Kartu statistik tugas belum selesai, lewat tenggat, jatuh tempo hari ini, dan selesai.
+- Item sidebar "Tugas" di grup Ruang kerja.
+- Tampilan baris tugas dengan proyek, prioritas, status, penanggung jawab, tenggat, dan tautan edit.
+- `TaskIndexTest` (8 test) untuk daftar, pencarian, filter, statistik, akses anggota, proyek terhapus, dan isolasi.
+
 ### P3 — void penjualan tanpa invoice (7 Desember 2026)
 
 Penjualan yang salah dicatat dan belum memiliki invoice dapat dibatalkan penuh. Stok produk yang
