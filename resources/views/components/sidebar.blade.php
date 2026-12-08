@@ -35,6 +35,13 @@
         ],
     ];
 
+    if ($role !== null && ! $role->canManageWorkspace()) {
+        $groups[2]['items'] = array_values(array_filter(
+            $groups[2]['items'],
+            fn (array $item): bool => $item['route'] !== 'settings.show',
+        ));
+    }
+
     if ($user?->isPlatformAdmin()) {
         $groups[2]['items'][] = [
             'route' => 'platform.dashboard',

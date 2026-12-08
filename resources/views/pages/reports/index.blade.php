@@ -360,8 +360,9 @@
                     <x-badge variant="neutral">{{ $invoiceTotal }} invoice</x-badge>
                 </x-slot:header>
 
-                <div class="overflow-x-auto">
+                <div class="relative overflow-x-auto">
                     <table class="w-full text-left text-xs">
+                        <caption class="sr-only">Ringkasan invoice per status</caption>
                         <thead>
                             <tr class="text-[0.625rem] uppercase tracking-[0.12em] text-muted">
                                 <th scope="col" class="pb-2 pr-3 font-semibold">Status</th>
@@ -460,8 +461,9 @@
                     </x-button>
                 </div>
             @else
-                <div class="overflow-x-auto">
+                <div class="relative overflow-x-auto">
                     <table class="w-full text-left text-xs">
+                        <caption class="sr-only">Pengeluaran per kategori</caption>
                         <thead>
                             <tr class="text-[0.625rem] uppercase tracking-[0.12em] text-muted">
                                 <th scope="col" class="pb-2 pr-3 font-semibold">Kategori</th>

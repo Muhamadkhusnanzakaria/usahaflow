@@ -55,8 +55,9 @@
             @if ($workspaces->isEmpty())
                 <p class="px-5 py-12 text-center text-sm text-muted sm:px-6">Tidak ada workspace yang cocok.</p>
             @else
-                <div class="overflow-x-auto">
+                <div class="relative overflow-x-auto">
                     <table class="min-w-full divide-y divide-line text-left">
+                        <caption class="sr-only">Daftar workspace</caption>
                         <thead class="bg-surface-muted/60">
                             <tr class="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
                                 <th scope="col" class="px-5 py-3 sm:px-6">Workspace</th>

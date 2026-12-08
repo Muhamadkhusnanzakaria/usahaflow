@@ -66,7 +66,7 @@
                         </svg>
                     </span>
                     <span class="font-display text-lg font-extrabold tracking-tight">
-                        Usaha<span class="text-accent">Flow</span>
+                        Usaha<span class="text-accent-on-dark">Flow</span>
                     </span>
                 </div>
 
@@ -92,7 +92,7 @@
                             ['icon' => 'layers', 'title' => 'Siap tumbuh bersama tim', 'body' => 'Undang anggota dan berpindah workspace tanpa kebocoran data.'],
                         ] as $feature)
                             <li class="flex gap-3">
-                                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-accent">
+                                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-accent-on-dark">
                                     <x-icon :name="$feature['icon']" class="size-4.5" />
                                 </span>
                                 <div>

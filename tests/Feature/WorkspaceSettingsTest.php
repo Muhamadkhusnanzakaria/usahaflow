@@ -51,6 +51,23 @@ class WorkspaceSettingsTest extends TestCase
         $this->actingAs($member)->get(route('settings.show'))->assertForbidden();
     }
 
+    public function test_sidebar_hides_workspace_settings_link_from_members(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $workspace = $this->createWorkspaceFor($owner);
+        $this->attachToWorkspace($member, $workspace, WorkspaceRole::Member);
+        $member->forceFill(['current_workspace_id' => $workspace->getKey()])->save();
+
+        $this->actingAs($member)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee(route('settings.show'));
+
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(route('settings.show'));
+    }
+
     public function test_owner_can_change_a_member_role_and_remove_them(): void
     {
         $owner = User::factory()->create();

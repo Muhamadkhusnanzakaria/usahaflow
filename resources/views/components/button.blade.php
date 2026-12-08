@@ -16,7 +16,7 @@
         'secondary' => 'border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-muted active:translate-y-px',
         'soft' => 'bg-brand-soft text-brand hover:brightness-[0.97] dark:hover:brightness-125',
         'ghost' => 'text-ink-soft hover:bg-surface-muted hover:text-ink',
-        'danger' => 'bg-danger text-white shadow-[0_12px_28px_-16px_var(--ui-danger)] hover:brightness-95 active:translate-y-px',
+        'danger' => 'bg-danger-solid text-white shadow-[0_12px_28px_-16px_var(--ui-danger-solid)] hover:brightness-95 active:translate-y-px',
     ];
 
     $sizes = [

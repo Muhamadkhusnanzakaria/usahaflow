@@ -86,8 +86,9 @@
                         <p class="mt-1 text-xs text-muted">Total dihitung otomatis oleh sistem penagihan.</p>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <div class="relative overflow-x-auto">
                         <table class="w-full text-left text-sm">
+                            <caption class="sr-only">Rincian tagihan</caption>
                             <thead>
                                 <tr class="border-b border-line/80 bg-surface-muted/60 text-[0.6875rem] uppercase tracking-wide text-muted">
                                     <th scope="col" class="px-5 py-2.5 font-semibold sm:px-6">Deskripsi</th>

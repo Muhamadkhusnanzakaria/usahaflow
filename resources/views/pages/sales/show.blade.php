@@ -119,8 +119,9 @@
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <div class="space-y-5 lg:col-span-2">
                 <x-card title="Item penjualan" description="Deskripsi, satuan, dan harga dibekukan saat penjualan dicatat." padding="p-0">
-                    <div class="overflow-x-auto">
+                    <div class="relative overflow-x-auto">
                         <table class="w-full text-left text-sm">
+                            <caption class="sr-only">Item penjualan</caption>
                             <thead>
                                 <tr class="border-b border-line/80 bg-surface-muted/60 text-[0.6875rem] uppercase tracking-wide text-muted">
                                     <th scope="col" class="px-5 py-2.5 font-semibold sm:px-6">Item</th>

@@ -41,15 +41,17 @@
     --ui-brand-soft: #eef2ff;
     --ui-brand-ink: #ffffff;
 
-    --ui-accent: #8b5cf6;
+    --ui-accent: #7c3aed;
     --ui-accent-soft: #f5f3ff;
+    --ui-accent-on-dark: #c4b5fd;
 
-    --ui-success: #16a34a;
+    --ui-success: #15803d;
     --ui-success-soft: #f0fdf4;
-    --ui-warning: #d97706;
+    --ui-warning: #b45309;
     --ui-warning-soft: #fffbeb;
-    --ui-danger: #dc2626;
+    --ui-danger: #b91c1c;
     --ui-danger-soft: #fef2f2;
+    --ui-danger-solid: #b91c1c;
 
     --ui-ring: #4f46e5;
     --ui-shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 18px 40px -28px rgb(15 23 42 / 0.22);
@@ -71,13 +73,14 @@
     --ui-ink-soft: #cbd5e1;
     --ui-muted: #94a3b8;
 
-    --ui-brand: #6366f1;
-    --ui-brand-hover: #818cf8;
-    --ui-brand-soft: rgb(99 102 241 / 0.16);
-    --ui-brand-ink: #ffffff;
+    --ui-brand: #818cf8;
+    --ui-brand-hover: #a5b4fc;
+    --ui-brand-soft: rgb(129 140 248 / 0.16);
+    --ui-brand-ink: #0b1020;
 
     --ui-accent: #a78bfa;
     --ui-accent-soft: rgb(167 139 250 / 0.14);
+    --ui-accent-on-dark: #c4b5fd;
 
     --ui-success: #22c55e;
     --ui-success-soft: rgb(34 197 94 / 0.13);
@@ -85,6 +88,7 @@
     --ui-warning-soft: rgb(245 158 11 / 0.14);
     --ui-danger: #f87171;
     --ui-danger-soft: rgb(248 113 113 / 0.14);
+    --ui-danger-solid: #dc2626;
 
     --ui-ring: #818cf8;
     --ui-shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.03), 0 24px 48px -32px rgb(0 0 0 / 0.85);
@@ -114,6 +118,7 @@
 
     --color-accent: var(--ui-accent);
     --color-accent-soft: var(--ui-accent-soft);
+    --color-accent-on-dark: var(--ui-accent-on-dark);
 
     --color-success: var(--ui-success);
     --color-success-soft: var(--ui-success-soft);
@@ -121,6 +126,7 @@
     --color-warning-soft: var(--ui-warning-soft);
     --color-danger: var(--ui-danger);
     --color-danger-soft: var(--ui-danger-soft);
+    --color-danger-solid: var(--ui-danger-solid);
 
     --color-ring: var(--ui-ring);
 

@@ -85,8 +85,9 @@
                     @if ($invoice->items->isEmpty())
                         <p class="px-5 py-8 text-center text-sm text-muted sm:px-6">Invoice ini belum memiliki item.</p>
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="relative overflow-x-auto">
                             <table class="w-full min-w-[560px] text-sm">
+                                <caption class="sr-only">Item invoice</caption>
                                 <thead>
                                     <tr class="border-b border-line/80 text-left text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
                                         <th scope="col" class="px-5 py-3 font-semibold sm:px-6">Deskripsi</th>

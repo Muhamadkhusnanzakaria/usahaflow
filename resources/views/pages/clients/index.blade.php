@@ -170,8 +170,9 @@
                     @endif
                 </div>
             @else
-                <div class="hidden overflow-x-auto md:block">
+                <div class="relative hidden overflow-x-auto md:block">
                     <table class="min-w-full divide-y divide-line text-left">
+                        <caption class="sr-only">Daftar klien</caption>
                         <thead class="bg-surface-muted/60">
                             <tr class="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
                                 <th scope="col" class="px-5 py-3 sm:px-6">Klien</th>

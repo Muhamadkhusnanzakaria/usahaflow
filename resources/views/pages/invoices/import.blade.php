@@ -64,8 +64,9 @@
         </x-card>
 
         <x-card title="Format kolom" description="Header boleh memakai nama Inggris atau Indonesia." padding="p-0">
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table class="w-full text-left text-sm">
+                    <caption class="sr-only">Format kolom impor invoice</caption>
                     <thead>
                         <tr class="border-b border-line/80 bg-surface-muted/60 text-[0.6875rem] uppercase tracking-wide text-muted">
                             <th scope="col" class="px-5 py-2.5 font-semibold sm:px-6">Kolom</th>
@@ -98,7 +99,7 @@
                         <tr>
                             <td class="px-5 py-3 font-medium text-ink sm:px-6">unit_price / harga_satuan</td>
                             <td class="px-3 py-3 text-muted">Ya</td>
-                            <td class="px-5 py-3 text-muted sm:px-6">Angka positif, maksimal 2 desimal. Contoh <code class="rounded bg-surface-muted px-1 py-0.5 text-[0.6875rem]">1500000.00</code>.</td>
+                            <td class="px-5 py-3 text-muted sm:px-6">Angka positif, maksimal 2 desimal. Contoh <code class="rounded bg-surface-inset px-1 py-0.5 text-[0.6875rem]">1500000.00</code>.</td>
                         </tr>
                         <tr>
                             <td class="px-5 py-3 font-medium text-ink sm:px-6">tax_rate / pajak</td>
@@ -109,8 +110,8 @@
                             <td class="px-5 py-3 font-medium text-ink sm:px-6">due_date / jatuh_tempo</td>
                             <td class="px-3 py-3 text-muted">Tidak</td>
                             <td class="px-5 py-3 text-muted sm:px-6">
-                                Format <code class="rounded bg-surface-muted px-1 py-0.5 text-[0.6875rem]">YYYY-MM-DD</code> atau
-                                <code class="rounded bg-surface-muted px-1 py-0.5 text-[0.6875rem]">DD/MM/YYYY</code>;
+                                Format <code class="rounded bg-surface-inset px-1 py-0.5 text-[0.6875rem]">YYYY-MM-DD</code> atau
+                                <code class="rounded bg-surface-inset px-1 py-0.5 text-[0.6875rem]">DD/MM/YYYY</code>;
                                 tidak boleh sebelum hari ini.
                             </td>
                         </tr>

@@ -54,8 +54,9 @@
         </x-alert>
 
         <x-card title="Item retur" description="Deskripsi, satuan, dan harga disalin dari penjualan asal." padding="p-0">
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table class="w-full text-left text-sm">
+                    <caption class="sr-only">Item retur</caption>
                     <thead>
                         <tr class="border-b border-line/80 bg-surface-muted/60 text-[0.6875rem] uppercase tracking-wide text-muted">
                             <th scope="col" class="px-5 py-2.5 font-semibold sm:px-6">Item</th>
