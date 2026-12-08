@@ -662,10 +662,11 @@ Owner/admin dapat mengunduh laporan laba dan pengeluaran pada periode yang sedan
 Peran disimpan pada pivot `workspace_user.role` sebagai string backed enum. Dashboard dan laporan
 dapat dilihat semua anggota workspace (read-only); halaman laporan tidak menyediakan aksi tulis.
 Pemilik dapat mengubah peran admin/anggota dan mengeluarkan anggota lewat halaman Pengaturan; admin
-dapat mengundang anggota tetapi tidak dapat mengubah peran atau mengeluarkan anggota. Membagikan
-portal klien mengikuti aturan invoice: hanya owner/admin. Transfer kepemilikan belum tersedia lewat
-UI. Selain peran workspace, flag `users.is_platform_admin` memberi akses ke panel platform lintas
-workspace dan tidak diberikan lewat UI.
+dapat mengundang anggota tetapi tidak dapat mengubah peran atau mengeluarkan anggota. Pemilik juga
+dapat mentransfer kepemilikan ke anggota lain dengan konfirmasi kata sandi; pemilik lama menjadi
+admin dan transfer dicatat di audit. Membagikan portal klien mengikuti aturan invoice: hanya
+owner/admin. Selain peran workspace, flag `users.is_platform_admin` memberi akses ke panel platform
+lintas workspace dan tidak diberikan lewat UI.
 
 ## 10. Frontend dan design system
 
@@ -701,7 +702,6 @@ workspace dan tidak diberikan lewat UI.
 ## 12. Non-goals dan batas saat ini
 
 - Payment gateway, rekonsiliasi pembayaran otomatis, proration, dan penagihan berulang.
-- Transfer kepemilikan workspace lewat UI.
 - API publik atau mobile app.
 - Realtime/broadcasting.
 - Pembatasan/peninjauan sesi per perangkat dan alur perubahan email. 2FA TOTP sudah tersedia untuk

@@ -223,6 +223,7 @@ Cakupan test:
 | `BillingFoundationTest` | langganan saat registrasi, fallback gratis, limit klien/invoice, permintaan paket, entitlement |
 | `PlatformAdminTest` | akses panel, aktivasi paket manual, invoice lunas memperpanjang periode, persetujuan permintaan, sync kedaluwarsa |
 | `WorkspaceSettingsTest` | pengaturan workspace, peran anggota, undangan, kursi, penerimaan, kedaluwarsa, pembatalan |
+| `WorkspaceOwnershipTransferTest` | transfer owner, konfirmasi kata sandi, penolakan admin/self/non-member/lintas workspace, transfer balik, dan visibilitas form |
 
 Menambah test:
 
@@ -325,6 +326,10 @@ Perubahan Fase 7 yang perlu diketahui saat mengembangkan:
   `Carbon::setTestNow()` atau factory `expired()` daripada menunggu scheduler.
 - Undangan memakai `WorkspaceInvitationMail` dan dikirim sinkron. Kegagalan mailer dicatat ke log
   dan tidak membatalkan undangan, sehingga tautan tetap dapat dibagikan manual.
+- Transfer kepemilikan memakai `App\Actions\TransferWorkspaceOwnershipAction` dan route
+  `settings.ownership.transfer`. Jangan mengubah `workspaces.owner_id` langsung dari controller:
+  aksi mengunci workspace, memindahkan `owner_id` dan peran pivot, serta menulis audit
+  `workspace.ownership_transferred`. Form wajib meminta kata sandi saat ini.
 - Invoice publik memakai `invoices.public_token`; jangan menampilkan token di log atau analitik.
   Untuk menguji tautan, terbitkan invoice lebih dulu (token dibuat oleh `IssueInvoiceAction`)
   atau panggil `$invoice->ensurePublicToken()`. Pengiriman email invoice memakai `InvoiceMail`

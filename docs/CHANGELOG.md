@@ -5,6 +5,21 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan ve
 
 ## [Unreleased]
 
+### Transfer kepemilikan workspace (8 Desember 2026)
+
+Owner dapat memindahkan kepemilikan workspace ke anggota lain lewat halaman Pengaturan. Pemilik
+lama otomatis menjadi admin dan transfer dicatat di audit trail.
+
+### Added
+
+- `TransferWorkspaceOwnershipAction` untuk memindahkan `owner_id` dan peran pivot dalam satu
+  transaksi.
+- `WorkspacePolicy@transferOwnership`; hanya owner yang dapat memulai transfer.
+- Route `POST /settings/ownership` (`settings.ownership.transfer`) dengan `throttle:6,1`.
+- Form transfer di halaman Pengaturan dengan pilihan anggota dan konfirmasi kata sandi saat ini.
+- Audit `workspace.ownership_transferred` berisi pemilik lama dan baru.
+- `WorkspaceOwnershipTransferTest` (9 test) dan perluasan `WorkspacePolicyTest`.
+
 ### Daftar tugas lintas proyek (7 Desember 2026)
 
 Semua tugas dari seluruh proyek kini dapat dilihat dalam satu halaman `/tasks`, lengkap dengan

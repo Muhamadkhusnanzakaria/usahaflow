@@ -1,6 +1,6 @@
 # Progres Proyek
 
-Terakhir diperbarui: **7 Desember 2026**
+Terakhir diperbarui: **8 Desember 2026**
 
 ## Status fase
 
@@ -18,7 +18,7 @@ Terakhir diperbarui: **7 Desember 2026**
 | P2 | Penjualan & inventori: produk, stok, penjualan | **Selesai** |
 | P3 | Keuangan operasional: pengeluaran, laporan laba, koreksi penjualan, ekspor laporan | **Selesai** (pengeluaran, laporan laba sadar retur, retur parsial, ekspor CSV/PDF, void penjualan tanpa invoice) |
 | P4 | Keamanan akun: autentikasi dua faktor TOTP dan kode pemulihan | **Selesai** |
-| Pasca-P4 | Daftar tugas lintas proyek dengan pencarian, filter, dan statistik workspace | **Selesai** |
+| Pasca-P4 | Daftar tugas lintas proyek dan transfer kepemilikan workspace | **Selesai** |
 
 ## Checklist Fase 1
 
@@ -466,7 +466,9 @@ sandi, lalu meminta kode dari aplikasi autentikator.
 | Redirect aman | `SafeRedirect` menolak URL absolut, `//host`, backslash, dan karakter kontrol | Selesai |
 | Pengujian | `TwoFactorAuthenticationTest` (10 test) untuk aktivasi, login, kode pemulihan, rate limit, regenerasi, penonaktifan, enkripsi, dan redirect | Selesai |
 
-## Penyempurnaan pasca-P4 — daftar tugas lintas proyek
+## Penyempurnaan pasca-P4 — tugas lintas proyek & transfer kepemilikan
+
+### Daftar tugas lintas proyek
 
 Halaman `/tasks` merangkum tugas dari seluruh proyek di workspace aktif tanpa membuat modul baru.
 
@@ -480,13 +482,28 @@ Halaman `/tasks` merangkum tugas dari seluruh proyek di workspace aktif tanpa me
 | UI | Baris tugas menampilkan proyek, prioritas, status, penanggung jawab, tenggat (penanda lewat tenggat), dan tautan edit; empty state membedakan filter kosong dan workspace tanpa tugas | Selesai |
 | Pengujian | `TaskIndexTest` (8 test) untuk daftar lintas proyek, pencarian, filter status/prioritas/penanggung jawab/proyek/tenggat, statistik, anggota, dan isolasi | Selesai |
 
+### Transfer kepemilikan workspace
+
+Owner dapat memindahkan kepemilikan workspace ke anggota lain lewat halaman Pengaturan.
+
+| Item | Bukti | Status |
+| --- | --- | --- |
+| Aksi | `TransferWorkspaceOwnershipAction` mengunci workspace, memvalidasi owner dan target anggota, lalu memindahkan `owner_id` serta peran pivot dalam satu transaksi | Selesai |
+| Peran | Pemilik baru menjadi `owner`; pemilik lama otomatis menjadi `admin` agar workspace tetap memiliki pengelola | Selesai |
+| Otorisasi | `WorkspacePolicy@transferOwnership` hanya mengizinkan owner; admin, anggota, dan outsider ditolak | Selesai |
+| Konfirmasi | Form mewajibkan pilih anggota dan kata sandi saat ini (`current_password`) sebelum transfer | Selesai |
+| Audit | `workspace.ownership_transferred` mencatat pemilik lama dan baru beserta nama | Selesai |
+| UI | Kartu "Transfer kepemilikan" hanya tampil untuk owner yang memiliki anggota lain, dengan peringatan dan konfirmasi | Selesai |
+| Batas | Target harus anggota workspace aktif; transfer ke diri sendiri dan anggota workspace lain ditolak | Selesai |
+| Pengujian | `WorkspaceOwnershipTransferTest` (9 test) untuk transfer, kata sandi salah, admin, target asing, diri sendiri, transfer balik, UI, owner tunggal, dan isolasi | Selesai |
+
 ## Verifikasi terakhir
 
-Dijalankan pada 7 Desember 2026 (setelah void penjualan dan daftar tugas lintas proyek):
+Dijalankan pada 8 Desember 2026 (setelah void penjualan, tugas lintas proyek, dan transfer kepemilikan):
 
 ```text
 D:\tools\php84\php.exe artisan test --compact
-→ 480 test, 480 passed, 2.313 assertions, ±110 detik
+→ 489 test, 489 passed, 2.358 assertions, ±430 detik
 
 D:\tools\php84\php.exe vendor\bin\pint --dirty --format agent
 → passed
@@ -527,8 +544,8 @@ pembaca layar manual **belum** dijalankan menyeluruh.
    `withoutGlobalScopes()` di jalur request tanpa alasan dan test eksplisit.
 4. **Urutan middleware penting.** `workspace` harus berjalan sebelum `SubstituteBindings`;
    jika tidak, record milik workspace aktif sendiri akan menghasilkan `404`.
-5. **UI anggota sudah tersedia, tetapi transfer kepemilikan belum.** Pemilik dapat mengubah peran
-   dan mengeluarkan anggota; memindahkan status pemilik masih manual di database.
+5. **Transfer kepemilikan tersedia lewat UI.** Pemilik dapat memindahkan status pemilik ke anggota
+   lain di halaman Pengaturan dengan konfirmasi kata sandi; pemilik lama menjadi admin.
 6. **Registrasi memakai throttle 10/menit.** Ini bukan proteksi bot menyeluruh; pertimbangkan
    verifikasi tambahan bila workspace publik dibuka.
 7. **Reset sandi tidak mencabut sesi lain.** Perlu kebijakan sesi tambahan untuk produksi.

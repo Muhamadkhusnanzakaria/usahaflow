@@ -31,4 +31,14 @@ class WorkspacePolicy
     {
         return $workspace->isOwnedBy($user);
     }
+
+    /**
+     * Ownership transfer changes who can delete the workspace and manage
+     * billing, so only the current owner may start it. The target member is
+     * validated separately against the workspace pivot.
+     */
+    public function transferOwnership(User $user, Workspace $workspace): bool
+    {
+        return $workspace->isOwnedBy($user);
+    }
 }

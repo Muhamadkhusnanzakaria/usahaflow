@@ -69,8 +69,8 @@ Keterbatasan yang harus disadari:
   owner/admin, bukan seluruh anggota workspace; footer tamu dan aplikasi tidak mencetak versi
   framework/PHP.
 - Belum ada audit dependensi formal, uji beban, atau pengujian penetrasi.
-- Peran dapat diubah dan anggota dapat diundang/dikeluarkan lewat halaman Pengaturan; transfer
-  kepemilikan belum tersedia lewat UI.
+- Peran dapat diubah dan anggota dapat diundang/dikeluarkan lewat halaman Pengaturan. Transfer
+  kepemilikan tersedia lewat UI hanya untuk owner, dengan konfirmasi kata sandi saat ini dan audit.
 - Kebijakan privasi (`/privasi`), syarat & ketentuan (`/syarat-ketentuan`), dan kebijakan
   pengembalian (`/kebijakan-pengembalian`) masih berupa draf operasional yang perlu ditinjau
   penasihat hukum sebelum peluncuran komersial.
@@ -182,6 +182,11 @@ Setiap tabel domain memiliki `workspace_id`. Fase 2–6 menerapkan pertahanan be
     di-void ulang, dibuatkan invoice, atau diretur lagi. Stok produk terlacak dikembalikan lewat
     `RecordStockMovementAction` di dalam transaksi, sedangkan nomor, item, dan total penjualan
     tidak berubah. Setiap void menulis audit `sale.voided` dengan alasan, total, dan jumlah item.
+23. **Transfer kepemilikan workspace** hanya dapat dimulai owner lewat `WorkspacePolicy@transferOwnership`
+    dan wajib mengonfirmasi kata sandi saat ini. `TransferWorkspaceOwnershipAction` mengunci
+    workspace, memastikan target adalah anggota workspace yang sama, memindahkan `owner_id` dan
+    peran pivot dalam satu transaksi, lalu menulis audit `workspace.ownership_transferred`. Pemilik
+    lama menjadi admin; target tidak boleh diri sendiri atau anggota workspace lain.
 
 Aturan untuk modul berikutnya:
 
@@ -254,8 +259,9 @@ Peran aktif: `owner`, `admin`, `member`.
 - Aksi destruktif tetap memerlukan konfirmasi di UI. Aksi keuangan (invoice dan pembayaran), produk/
   stok, serta penjualan menulis entri `audit_logs`; aksi klien, proyek, dan tugas belum memiliki
   audit trail.
-- Owner terakhir tidak boleh dihapus atau diturunkan tanpa proses transfer kepemilikan. Alur
-  transfer belum diimplementasikan pada Fase 2.
+- Owner terakhir tidak boleh dihapus atau diturunkan tanpa proses transfer kepemilikan. Gunakan
+  form transfer di halaman Pengaturan; hanya owner yang dapat memulainya dan kata sandi saat ini
+  wajib dikonfirmasi.
 - Audit trail bersifat append-only; jangan menambahkan update atau delete pada `audit_logs`.
   Koreksi dilakukan dengan entri baru yang menjelaskan perubahan.
 - Langganan dan billing diperiksa di server: limit paket ditegakkan sebelum membuat klien, proyek,

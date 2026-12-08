@@ -204,6 +204,9 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function () {
 
     Route::get('/settings', [WorkspaceSettingsController::class, 'show'])->name('settings.show');
     Route::patch('/settings', [WorkspaceSettingsController::class, 'update'])->name('settings.update');
+    Route::post('/settings/ownership', [WorkspaceSettingsController::class, 'transferOwnership'])
+        ->middleware('throttle:6,1')
+        ->name('settings.ownership.transfer');
 
     Route::get('/account/security', [AccountSecurityController::class, 'show'])
         ->name('account.security.show');

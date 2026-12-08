@@ -6,8 +6,8 @@ modular monolith Laravel dengan isolasi data per workspace.
 > **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
 > tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan),
 > P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, retur penjualan parsial, serta void
-> penjualan tanpa invoice), P4 (autentikasi dua faktor TOTP), serta daftar tugas lintas proyek
-> sudah selesai dan terverifikasi lewat test otomatis; belum production ready.** Fase 2
+> penjualan tanpa invoice), P4 (autentikasi dua faktor TOTP), transfer kepemilikan workspace, serta
+> daftar tugas lintas proyek sudah selesai dan terverifikasi lewat test otomatis; belum production ready.** Fase 2
 > (registrasi, login, verifikasi
 > email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
 > workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
@@ -147,7 +147,7 @@ Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menj
 Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
 belum memiliki remote GitHub.
 
-Hasil P4 + void penjualan + tugas lintas proyek: **480 test, 2.313 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
+Hasil P4 + void penjualan + tugas lintas proyek + transfer kepemilikan: **489 test, 2.358 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
 registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
 otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
 invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
@@ -196,7 +196,9 @@ memverifikasi unduhan CSV/PDF, filter periode, isolasi workspace, peran owner/ad
 langkah, kode pemulihan sekali pakai, rate limit, regenerasi kode, penonaktifan, enkripsi secret,
 dan redirect aman. `TaskIndexTest` memverifikasi daftar tugas lintas proyek, pencarian, filter
 status/prioritas/penanggung jawab/proyek/tenggat, statistik workspace aktif, akses anggota, dan
-isolasi workspace.
+isolasi workspace. `WorkspaceOwnershipTransferTest` mencakup transfer oleh owner, konfirmasi kata
+sandi, penolakan admin/self/non-member/lintas workspace, transfer balik oleh pemilik baru, dan
+visibilitas form.
 
 ## Struktur singkat
 
@@ -294,7 +296,7 @@ routes/console.php                     # jadwal subscriptions:sync + invoices:se
 scripts/                               # backup-database.ps1, restore-database.ps1
 tests/Unit/MoneyTest.php               # aritmetika desimal
 tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 480 test termasuk billing, undangan, invoice publik,
+tests/Feature/                         # 489 test termasuk billing, undangan, invoice publik,
                                        # portal klien, ekspor/impor CSV, produk/stok, penjualan,
                                        # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
 docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
@@ -316,6 +318,8 @@ Sudah ada:
   keanggotaan tertua dan pembuatan workspace otomatis bila belum ada.
 - Perpindahan workspace dengan otorisasi keanggotaan.
 - Peran `owner`, `admin`, `member` beserta policy workspace dan klien.
+- Transfer kepemilikan workspace oleh owner ke anggota lain lewat Pengaturan, dengan konfirmasi
+  kata sandi, audit trail, dan pemilik lama menjadi admin.
 - Modul klien: CRUD, tipe individu/perusahaan, nama perusahaan, alamat, kota, negara,
   pencarian (nama/email/perusahaan), filter tipe, tab aktif/arsip, detail, catatan.
 - Arsip dan pulihkan klien (status berubah, data tidak hilang) serta soft delete untuk
@@ -409,7 +413,6 @@ Belum ada:
 
 - Payment gateway otomatis, rekonsiliasi pembayaran, proration, dan penagihan berulang.
 - Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
-- Transfer kepemilikan workspace lewat UI.
 - Penyuntingan/penghapusan penjualan (void penjualan tanpa invoice/retur dan retur parsial tersedia).
 - Laporan terjadwal/email berkala (ekspor laporan CSV/PDF sudah tersedia).
 - Tugas: dependensi antar tugas serta komentar/lampiran belum tersedia (daftar tugas lintas proyek

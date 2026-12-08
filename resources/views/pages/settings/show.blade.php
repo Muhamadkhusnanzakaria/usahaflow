@@ -134,6 +134,66 @@
                     </ul>
                 </x-card>
 
+                @if ($isOwner && $members->count() > 1)
+                    @php
+                        $transferCandidates = $members->reject(fn ($member) => $workspace->isOwnedBy($member));
+                    @endphp
+
+                    <x-card title="Transfer kepemilikan" description="Pindahkan status pemilik ke anggota lain. Anda akan menjadi admin setelah transfer.">
+                        <x-alert variant="warning" class="mb-4">
+                            Tindakan ini langsung berlaku dan tidak dapat dibatalkan sendiri. Pemilik baru dapat
+                            mengembalikan kepemilikan kepada Anda nanti.
+                        </x-alert>
+
+                        <form
+                            method="POST"
+                            action="{{ route('settings.ownership.transfer') }}"
+                            class="space-y-4"
+                            onsubmit="return confirm(@js('Transfer kepemilikan workspace '.$workspace->name.'? Anda akan menjadi admin.'))"
+                        >
+                            @csrf
+
+                            <div class="space-y-1.5">
+                                <label for="member_id" class="block text-xs font-semibold text-ink-soft">Pemilik baru</label>
+
+                                <select
+                                    id="member_id"
+                                    name="member_id"
+                                    required
+                                    class="block h-10 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring/40"
+                                >
+                                    <option value="">Pilih anggota...</option>
+                                    @foreach ($transferCandidates as $candidate)
+                                        <option value="{{ $candidate->id }}" @selected(old('member_id') === (string) $candidate->id)>
+                                            {{ $candidate->name }} — {{ $candidate->email }}
+                                        </option>
+                                    @endforeach
+                                </select>
+
+                                @error('member_id')
+                                    <p class="flex items-center gap-1 text-xs font-medium text-danger">
+                                        <x-icon name="alert" class="size-3.5 shrink-0" />
+                                        {{ $message }}
+                                    </p>
+                                @enderror
+                            </div>
+
+                            <x-input
+                                name="current_password"
+                                type="password"
+                                label="Kata sandi saat ini"
+                                :error="$errors->first('current_password')"
+                                autocomplete="current-password"
+                                required
+                            />
+
+                            <x-button type="submit" variant="danger" icon="shield">
+                                Transfer kepemilikan
+                            </x-button>
+                        </form>
+                    </x-card>
+                @endif
+
                 <x-card title="Undang anggota" description="Kirim undangan lewat email. Undangan aktif memakai satu kursi sampai diterima atau dibatalkan.">
                     @if (! $canInvite)
                         <x-alert variant="warning" class="mb-4">

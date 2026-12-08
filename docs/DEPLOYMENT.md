@@ -405,6 +405,8 @@ tersebut valid.
       pada H-3/hari-H dan tidak terkirim dua kali pada hari yang sama.
 - [ ] Limit paket Gratis diuji (klien, proyek, invoice bulanan, kursi anggota).
 - [ ] Undangan anggota terkirim, diterima, dan kursi bertambah/berkurang sesuai harapan.
+- [ ] Transfer kepemilikan workspace hanya dapat dilakukan owner, meminta kata sandi saat ini,
+      memindahkan peran owner/admin, menulis audit, dan menolak admin/self/non-member.
 - [ ] Kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian ditinjau serta kontak
       dukungan/penagihan aktif.
 - [ ] Audit akses peran owner/admin/member diverifikasi di staging.
@@ -423,7 +425,8 @@ Hal berikut **belum** diselesaikan dan harus diperhitungkan sebelum peluncuran k
   di `.github/workflows/ci.yml`, tetapi belum pernah dijalankan.
 - Belum ada manajemen sesi per perangkat atau alur perubahan email. 2FA TOTP sudah tersedia, tetapi
   belum ada kebijakan wajib 2FA per peran/workspace.
-- Ada UI undangan dan manajemen peran, tetapi transfer kepemilikan workspace belum tersedia.
+- Ada UI undangan dan manajemen peran; transfer kepemilikan workspace tersedia untuk owner dengan
+  konfirmasi kata sandi, tetapi belum diuji di staging.
 - Billing masih manual; belum ada payment gateway, rekonsiliasi otomatis, atau penagihan berulang.
 - Harga Pro dan durasi masa coba masih usulan; tinjau sebelum mengaktifkan paket berbayar.
 - Email produksi bergantung pada penyedia SMTP yang harus dikonfigurasi dan diuji.

@@ -23,6 +23,7 @@ class WorkspacePolicyTest extends TestCase
         $this->assertTrue($gate->allows('switch', $workspace));
         $this->assertTrue($gate->allows('update', $workspace));
         $this->assertTrue($gate->allows('delete', $workspace));
+        $this->assertTrue($gate->allows('transferOwnership', $workspace));
     }
 
     public function test_admin_can_view_switch_and_update_but_not_delete_workspace(): void
@@ -39,6 +40,7 @@ class WorkspacePolicyTest extends TestCase
         $this->assertTrue($gate->allows('switch', $workspace));
         $this->assertTrue($gate->allows('update', $workspace));
         $this->assertFalse($gate->allows('delete', $workspace));
+        $this->assertFalse($gate->allows('transferOwnership', $workspace));
     }
 
     public function test_member_can_view_and_switch_but_not_manage_workspace(): void
@@ -55,6 +57,7 @@ class WorkspacePolicyTest extends TestCase
         $this->assertTrue($gate->allows('switch', $workspace));
         $this->assertFalse($gate->allows('update', $workspace));
         $this->assertFalse($gate->allows('delete', $workspace));
+        $this->assertFalse($gate->allows('transferOwnership', $workspace));
     }
 
     public function test_outsider_cannot_access_workspace(): void
@@ -70,5 +73,6 @@ class WorkspacePolicyTest extends TestCase
         $this->assertFalse($gate->allows('switch', $workspace));
         $this->assertFalse($gate->allows('update', $workspace));
         $this->assertFalse($gate->allows('delete', $workspace));
+        $this->assertFalse($gate->allows('transferOwnership', $workspace));
     }
 }
