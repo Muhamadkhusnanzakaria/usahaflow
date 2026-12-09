@@ -1,429 +1,656 @@
 # UsahaFlow
 
-Platform operasional usaha untuk penjualan, keuangan, dan inventori — dibangun sebagai
-modular monolith Laravel dengan isolasi data per workspace.
+Aplikasi operasional usaha untuk freelancer, toko kecil, dan tim kecil: kelola klien,
+proyek, tugas, invoice, produk dan stok, penjualan, pengeluaran, serta laporan dalam satu
+tempat. Setiap usaha memiliki workspace sendiri, sehingga data antar pelanggan tidak
+bercampur.
 
-> **Status: P0 (fondasi komersial), P1 (tautan publik, email invoice, pengingat jatuh
-> tempo, portal klien, ekspor/impor data, monitoring), P2 (produk, stok, serta penjualan),
-> P3 (pengeluaran, laporan laba berbasis kas yang sadar retur, retur penjualan parsial, serta void
-> penjualan tanpa invoice), P4 (autentikasi dua faktor TOTP), transfer kepemilikan workspace, serta
-> daftar tugas lintas proyek sudah selesai dan terverifikasi lewat test otomatis; belum production ready.** Fase 2
-> (registrasi, login, verifikasi
-> email, reset kata sandi, workspace otomatis, perpindahan workspace, isolasi data antar
-> workspace), Fase 3 (modul manajemen klien), Fase 4 (modul manajemen proyek & tugas), Fase 5
-> (invoice, pembayaran manual, pajak, PDF, audit trail), Fase 6 (dashboard & laporan berbasis
-> data nyata), dan Fase 7 (audit & hardening produksi) sudah berjalan dan diuji. P0 menambahkan
-> paket Gratis/Pro, langganan manual, entitlement, pengaturan workspace, undangan anggota, dan
-> halaman legal. P1 menambahkan tautan invoice publik bertoken, pengiriman invoice ke klien
-> lewat email, pengingat jatuh tempo otomatis, portal klien untuk riwayat invoice, serta ekspor dan
-> impor data CSV. P2 menambahkan master data produk/jasa, ledger stok, dan modul penjualan yang
-> mengurangi stok otomatis serta dapat diubah menjadi invoice draf. P3 menambahkan pencatatan
-> pengeluaran operasional, laporan laba/margin berbasis invoice lunas dengan snapshot harga modal,
-> retur penjualan parsial per item, serta laporan laba sadar retur yang mengurangi pendapatan dan HPP
-> untuk retur pada invoice lunas. Void penjualan tanpa invoice/retur mengembalikan stok lewat ledger
-> dan menyimpan alasan pembatalan. Laporan laba/pengeluaran dapat diunduh sebagai CSV atau PDF oleh
-> owner/admin. P4 menambahkan autentikasi dua faktor TOTP dengan kode pemulihan sekali pakai.
-> Payment gateway belum ada; aktivasi paket berbayar masih manual oleh admin platform. Aplikasi
-> **belum diklaim production ready** sampai staging, SMTP nyata, tinjauan hukum, dan audit
-> visual/aksesibilitas manual diverifikasi sesuai [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Dibangun dengan Laravel 13, PHP 8.4, MySQL 8, Blade, Tailwind CSS 4, dan Alpine.js.
 
-## Stack
+## Status
 
-| Lapisan | Teknologi | Versi terpasang |
+| Hal | Status |
+| --- | --- |
+| Fitur P0–P4 | Selesai |
+| Test otomatis | 490 test, 2.362 assertion, semuanya lulus |
+| Repo & CI | GitHub privat, workflow berjalan setiap push ke `main` |
+| Server produksi | Belum |
+| Email (SMTP) nyata | Belum |
+| Tinjauan hukum | Belum |
+| Payment gateway | Belum — aktivasi paket Pro masih manual |
+
+Aplikasi **belum online**. Bagian [Yang harus Anda lakukan](#yang-harus-anda-lakukan)
+berisi daftar tugas dan tutorialnya.
+
+## Fitur
+
+- **Akun & keamanan** — registrasi, verifikasi email, lupa/reset kata sandi, 2FA TOTP
+  dengan kode pemulihan sekali pakai, rate limit login.
+- **Workspace & peran** — owner/admin/member, undangan lewat email, transfer kepemilikan,
+  isolasi data antar workspace.
+- **Klien** — CRUD, arsip/pulihkan, catatan, pencarian, impor CSV.
+- **Proyek & tugas** — status, prioritas, penanggung jawab, progres otomatis dari tugas
+  selesai, daftar tugas lintas proyek.
+- **Invoice** — item dinamis, pajak, nomor unik per workspace, PDF, tautan publik bertoken,
+  kirim ke email klien, pengingat jatuh tempo otomatis, pembayaran manual (parsial/penuh),
+  portal riwayat invoice untuk klien.
+- **Produk & stok** — produk/jasa, ledger stok append-only, stok tidak boleh negatif.
+- **Penjualan** — potong stok otomatis, retur parsial, void, konversi ke invoice draf.
+- **Keuangan** — pengeluaran, laporan laba berbasis kas yang sadar retur, ekspor CSV/PDF.
+- **Langganan** — paket Gratis/Pro dengan batas pemakaian, pengajuan upgrade, aktivasi
+  manual oleh admin platform.
+- **Operasional** — health check `/up` dan `/health`, heartbeat scheduler, skrip backup.
+
+## Paket
+
+| Paket | Harga | Batas |
 | --- | --- | --- |
-| Framework | Laravel | 13.42.0 |
-| Bahasa | PHP | 8.4.27 |
-| Database | MySQL | 8.4.7 |
-| Tampilan | Blade + Tailwind CSS | Tailwind 4, Vite 8 |
-| Interaksi | Alpine.js | 3.17 |
-| Font | Inter Variable, Plus Jakarta Sans Variable | fontsource (lokal) |
-| Pengujian | PHPUnit | 12.5 |
-| PDF | barryvdh/laravel-dompdf | 3.1.2 |
-| 2FA | pragmarx/google2fa + bacon/bacon-qr-code | 9.1 / 3.1 |
+| Gratis | Rp 0 | 5 klien, 5 proyek, 10 invoice/bulan, 1 anggota |
+| Pro | Rp 99.000/bulan atau Rp 990.000/tahun | Klien, proyek, dan invoice tanpa batas, maksimal 10 anggota |
 
-## URL lokal
+Harga dan masa coba diatur lewat `.env` (`BILLING_PRO_PRICE_MONTHLY`,
+`BILLING_PRO_PRICE_YEARLY`, `BILLING_TRIAL_DAYS`). Masa coba default `0` hari. Pembayaran
+masih manual: pemilik mengajukan paket, admin platform menandai invoice lunas, lalu paket
+aktif.
 
-| Halaman | URL | Akses |
-| --- | --- | --- |
-| Masuk | `http://127.0.0.1:8000/login` | Tamu |
-| Daftar | `http://127.0.0.1:8000/register` | Tamu |
-| Lupa kata sandi | `http://127.0.0.1:8000/forgot-password` | Tamu |
-| Verifikasi email | `http://127.0.0.1:8000/email/verify` | Login |
-| Verifikasi 2FA saat masuk | `http://127.0.0.1:8000/two-factor-challenge` | Login tahap kedua |
-| Keamanan akun | `http://127.0.0.1:8000/account/security` | Login + terverifikasi |
-| Ringkasan workspace | `http://127.0.0.1:8000/` | Login + terverifikasi |
-| Klien (daftar) | `http://127.0.0.1:8000/clients` | Login + terverifikasi |
-| Klien (tambah) | `http://127.0.0.1:8000/clients/create` | Login + terverifikasi |
-| Klien (detail) | `http://127.0.0.1:8000/clients/{id}` | Login + terverifikasi |
-| Proyek (daftar) | `http://127.0.0.1:8000/projects` | Login + terverifikasi |
-| Proyek (tambah) | `http://127.0.0.1:8000/projects/create` | Login + terverifikasi |
-| Proyek (detail) | `http://127.0.0.1:8000/projects/{id}` | Login + terverifikasi |
-| Tugas (semua) | `http://127.0.0.1:8000/tasks` | Login + terverifikasi |
-| Tugas (tambah) | `http://127.0.0.1:8000/projects/{id}/tasks/create` | Login + terverifikasi |
-| Tugas (edit) | `http://127.0.0.1:8000/tasks/{id}/edit` | Login + terverifikasi |
-| Invoice (daftar) | `http://127.0.0.1:8000/invoices` | Login + terverifikasi |
-| Invoice (tambah) | `http://127.0.0.1:8000/invoices/create` | Login + terverifikasi |
-| Invoice (detail) | `http://127.0.0.1:8000/invoices/{id}` | Login + terverifikasi |
-| Invoice (PDF) | `http://127.0.0.1:8000/invoices/{id}/pdf` | Login + terverifikasi |
-| Invoice publik | `http://127.0.0.1:8000/invoice/{token}` | Publik (token) |
-| Invoice publik (PDF) | `http://127.0.0.1:8000/invoice/{token}/pdf` | Publik (token) |
-| Produk (daftar) | `http://127.0.0.1:8000/products` | Login + terverifikasi |
-| Penjualan (daftar) | `http://127.0.0.1:8000/sales` | Login + terverifikasi |
-| Penjualan (tambah) | `http://127.0.0.1:8000/sales/create` | Login + terverifikasi |
-| Penjualan (detail) | `http://127.0.0.1:8000/sales/{id}` | Login + terverifikasi |
-| Retur penjualan (tambah) | `http://127.0.0.1:8000/sales/{id}/returns/create` | Login + terverifikasi |
-| Retur penjualan (detail) | `http://127.0.0.1:8000/sales/{id}/returns/{return}` | Login + terverifikasi |
-| Pengeluaran | `http://127.0.0.1:8000/expenses` | Login + terverifikasi |
-| Pengeluaran (tambah) | `http://127.0.0.1:8000/expenses/create` | Login + owner/admin |
-| Laporan | `http://127.0.0.1:8000/reports` | Login + terverifikasi |
-| Langganan | `http://127.0.0.1:8000/billing` | Login + terverifikasi |
-| Pengaturan workspace | `http://127.0.0.1:8000/settings` | Login + owner/admin |
-| Panel platform | `http://127.0.0.1:8000/platform` | Login + platform admin |
-| Undangan anggota | `http://127.0.0.1:8000/undangan/{token}` | Publik |
-| Design system | `http://127.0.0.1:8000/design` | Login + terverifikasi |
-| Kebijakan privasi | `http://127.0.0.1:8000/privasi` | Publik |
-| Syarat & ketentuan | `http://127.0.0.1:8000/syarat-ketentuan` | Publik |
-| Kebijakan pengembalian | `http://127.0.0.1:8000/kebijakan-pengembalian` | Publik |
-| Health check | `http://127.0.0.1:8000/up` | Publik |
-| Probe kesehatan | `http://127.0.0.1:8000/health` | Publik |
+## Kebutuhan server
 
-Dashboard, laporan, klien, proyek, dan invoice hanya menampilkan data dari workspace aktif. Tidak
-ada data bisnis contoh yang dibuat otomatis.
+| Komponen | Kebutuhan |
+| --- | --- |
+| PHP | 8.4 dengan ekstensi `bcmath`, `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `dom`, `xml`, `gd`, `intl` |
+| Database | MySQL 8.0 atau lebih baru |
+| Composer | 2.8+ |
+| Node.js | 22 (hanya untuk build aset) |
+| Web server | Nginx atau Apache dengan HTTPS |
+| Cron | Untuk scheduler Laravel |
+| Server | Minimal 1 vCPU, 2 GB RAM, 20 GB disk |
 
-## Mulai cepat
+`bcmath` wajib karena semua perhitungan uang memakai `App\Support\Money`, bukan float.
 
-Toolchain proyek ini bersifat portable di `D:\tools`; PHP 8.2 dari XAMPP masih menempati
-`PATH`, jadi **selalu panggil PHP 8.4 secara eksplisit**.
+## Menjalankan di komputer
 
-```bat
-:: 1. Jalankan MySQL lokal (argumen --defaults-file harus pertama)
+### Windows (mesin proyek ini)
+
+Toolchain portabel ada di `D:\tools`. PHP 8.2 dari XAMPP masih menempati `PATH`, jadi
+selalu panggil PHP 8.4 secara eksplisit.
+
+```powershell
+# 1. Jalankan MySQL lokal
 D:\tools\mysql84\bin\mysqld.exe --defaults-file=D:\tools\mysql84\my.ini
 
-:: 2. Siapkan environment
-copy .env.example .env
+# 2. Siapkan environment
+Copy-Item .env.example .env
 D:\tools\php84\php.exe artisan key:generate
 
-:: 3. Pasang dependency
+# 3. Pasang dependency
 D:\tools\php84\php.exe C:\ProgramData\ComposerSetup\bin\composer.phar install
 npm install
 
-:: 4. Migrasi dan build asset
+# 4. Migrasi database dan build aset
 D:\tools\php84\php.exe artisan migrate
 npm run build
 
-:: 5. Jalankan server
+# 5. Jalankan server
 D:\tools\php84\php.exe artisan serve
 ```
 
-Buka `/register`, buat akun beserta nama usaha, lalu verifikasi email. Pada lingkungan lokal,
-email verifikasi, reset kata sandi, dan undangan ditulis ke `storage/logs/laravel.log` (driver
-`log`). Workspace baru otomatis mendapat paket Gratis.
+Buka `http://127.0.0.1:8000/register`, buat akun beserta nama usaha, lalu verifikasi email.
+Di lingkungan lokal, email verifikasi, reset sandi, dan undangan ditulis ke
+`storage/logs/laravel.log` (driver `log`). Workspace baru otomatis mendapat paket Gratis.
 
-Untuk mengelola langganan manual, jadikan akun operasional sebagai platform admin:
+### Linux/macOS
 
-```bat
-D:\tools\php84\php.exe artisan platform:make-admin admin@contoh.id
+```bash
+cp .env.example .env
+composer install
+npm install
+php artisan key:generate
+php artisan migrate
+npm run build
+php artisan serve
 ```
 
-Cabut akses dengan menambahkan `--revoke`.
+### Perintah harian
 
-Untuk pengembangan harian, `composer dev` menjalankan server Laravel, queue listener, dan Vite
-sekaligus:
-
-```bat
-D:\tools\php84\php.exe C:\ProgramData\ComposerSetup\bin\composer.phar dev
+```bash
+php artisan test --compact     # seluruh test (butuh database usahaflow_test)
+composer dev                   # server + queue listener + Vite sekaligus
+php artisan schedule:list      # daftar tugas terjadwal
+php artisan about              # ringkasan environment
 ```
 
-## Pengujian
+Di Windows, ganti `php` dan `composer` dengan path eksplisit yang dipakai di bagian
+sebelumnya (`D:\tools\php84\php.exe` dan
+`D:\tools\php84\php.exe C:\ProgramData\ComposerSetup\bin\composer.phar`).
 
-```bat
-D:\tools\php84\php.exe artisan test --compact
+### Menjadikan akun sebagai admin platform
+
+Panel `/platform` untuk mengaktifkan paket berbayar hanya bisa diakses admin platform.
+
+```bash
+php artisan platform:make-admin admin@contoh.id
+php artisan platform:make-admin admin@contoh.id --revoke   # cabut akses
 ```
 
-Test berjalan pada database MySQL terpisah `usahaflow_test` (lihat `phpunit.xml`) dan memakai
-`RefreshDatabase`, sehingga skema selalu dibangun ulang dari migrasi.
+## Yang harus Anda lakukan
 
-Workflow CI `.github/workflows/ci.yml` menyiapkan PHP 8.4 + MySQL 8.4, lalu menjalankan Pint, build
-Vite, kompilasi Blade, dan seluruh test suite. Workflow belum pernah dijalankan karena repository
-belum memiliki remote GitHub.
+Urutan di bawah adalah jalur termurah yang sudah diverifikasi untuk aplikasi ini: satu VPS
+Linux dengan Nginx, PHP 8.4, MySQL, dan Let's Encrypt. Perkiraan biaya ada di
+[Biaya](#biaya).
 
-Hasil P4 + void penjualan + tugas lintas proyek + transfer kepemilikan: **489 test, 2.358 assertion, semuanya lolos.** Cakupan kumulatifnya meliputi
-registrasi, login/logout, rate limit, verifikasi email, reset kata sandi, pembuatan workspace
-otomatis, resolusi dan perpindahan workspace, manajemen klien, manajemen proyek, manajemen tugas,
-invoice (nomor unik per workspace, snapshot billing, perhitungan pajak dan total, draf/terbit,
-validasi, soft delete), pembayaran manual (parsial, penuh, kelebihan bayar ditolak, hapus dan
-rekalkulasi status), ekspor PDF, audit trail, kebijakan peran, serta penolakan akses lintas
-workspace untuk seluruh operasi dengan respons `404`. Fase 6 menambahkan pengujian batas periode
-laporan, angka dashboard/laporan dari data aktual, filter tanggal, isolasi tenant pada laporan,
-pengecualian pembayaran yang di-soft-delete, tugas mendatang, dan query agregasi tanpa N+1. Unit
-test `Money` memverifikasi aritmetika desimal, persentase, dan pembulatan half-up. Fase 7
-menambahkan `Phase7HardeningTest` untuk stored XSS pada dialog konfirmasi, logika jatuh tempo,
-edit draf invoice bertenggat lampau, task pada proyek terhapus, security header, rate limit
-registrasi, halaman privasi, gating diagnostik platform, field tenggat tugas yang benar-benar
-dirender, error penerbitan invoice yang tampil, dan label klien setelah soft delete. P0
-menambahkan `BillingFoundationTest`, `PlatformAdminTest`, dan `WorkspaceSettingsTest` untuk
-langganan, entitlement, panel platform, pengaturan workspace, undangan, dan halaman legal. P1
-menambahkan `InvoiceSharingTest` untuk pembuatan token, akses publik, isolasi token, penolakan
-draf/soft delete, PDF publik, pengiriman email, dan otorisasi pengiriman, serta
-`InvoiceReminderTest` untuk jendela pengingat, idempotensi harian, dan pengulangan saat lewat
-tempo, dan `ClientPortalTest` untuk aktivasi/rotasi token portal, isolasi klien/workspace, serta
-penolakan draf/invoice terhapus, dan `DataExportTest` untuk isi CSV, isolasi workspace, proteksi
-formula injection, serta otorisasi ekspor, dan `ClientImportTest` untuk impor klien
-all-or-nothing, header Indonesia, duplikat email, dan batas paket, serta `HealthCheckTest` untuk
-probe publik, kegagalan kritis, heartbeat, backlog antrean, dan output JSON, dan
-`ProjectImportTest` untuk impor proyek, resolusi klien, validasi tanggal, serta batas paket, dan
-`InvoiceImportTest` untuk impor invoice draf, resolusi klien, validasi uang/tanggal, kuota bulanan,
-serta jaminan tanpa penerbitan/pembayaran/token publik. P2 menambahkan
-`ProductManagementTest` untuk CRUD produk/jasa, SKU unik, aturan stok/hapus, peran, dan render
-halaman, `StockMovementTest` untuk stok masuk/keluar/koreksi, stok negatif, jasa, audit, dan ledger,
-`ProductIsolationTest` untuk isolasi lintas workspace, `Policies/ProductPolicyTest` untuk
-matriks peran produk, `SaleManagementTest` untuk pencatatan penjualan, penomoran, pengurangan stok,
-uang eksak, dan konversi invoice, `SaleIsolationTest` untuk isolasi penjualan lintas workspace
-termasuk void, serta
-`Policies/SalePolicyTest` untuk matriks peran penjualan, pembuatan invoice, dan void. P3 menambahkan
-`ExpenseManagementTest` untuk pencatatan, validasi jumlah/tanggal/kategori, update, soft delete,
-filter, render halaman, dan peran anggota, `ExpenseIsolationTest` untuk isolasi lintas workspace,
-`Policies/ExpensePolicyTest` untuk matriks peran pengeluaran, serta `ProfitReportTest` untuk
-pendapatan invoice lunas, HPP snapshot, modal kosong, laba negatif, breakdown kategori, isolasi
-tenant, dashboard, batas periode, pengurangan retur/HPP, retur pada invoice belum lunas, retur di
-luar periode, dan snapshot modal retur yang kosong. `SaleReturnTest` mencakup retur parsial, batas
-sisa, item asing, jasa tanpa stok, peran anggota, render halaman, dan isolasi lintas workspace,
-sedangkan `Policies/SaleReturnPolicyTest` menguji matriks tampilan retur. `SaleVoidTest` mencakup
-void penjualan tanpa invoice, pengembalian stok lewat ledger, alasan wajib, penolakan invoice/retur/
-anggota, jasa tanpa stok, void ganda, dan render badge. `ReportExportTest`
-memverifikasi unduhan CSV/PDF, filter periode, isolasi workspace, peran owner/admin, tamu, dan audit
-`report.exported`. P4 menambahkan `TwoFactorAuthenticationTest` untuk aktivasi 2FA, login dua
-langkah, kode pemulihan sekali pakai, rate limit, regenerasi kode, penonaktifan, enkripsi secret,
-dan redirect aman. `TaskIndexTest` memverifikasi daftar tugas lintas proyek, pencarian, filter
-status/prioritas/penanggung jawab/proyek/tenggat, statistik workspace aktif, akses anggota, dan
-isolasi workspace. `WorkspaceOwnershipTransferTest` mencakup transfer oleh owner, konfirmasi kata
-sandi, penolakan admin/self/non-member/lintas workspace, transfer balik oleh pemilik baru, dan
-visibilitas form.
+| # | Tugas | Perkiraan waktu | Tutorial |
+| --- | --- | --- | --- |
+| 1 | Beli domain dan atur DNS | 30 menit | Tutorial 1 |
+| 2 | Sewa VPS Ubuntu 24.04 | 15 menit | Tutorial 2 |
+| 3 | Pasang Nginx, PHP 8.4, MySQL, Node, Composer | 30 menit | Tutorial 3 |
+| 4 | Deploy kode dan isi `.env` produksi | 45 menit | Tutorial 4 |
+| 5 | Pasang domain di Nginx dan aktifkan HTTPS | 20 menit | Tutorial 5 |
+| 6 | Aktifkan scheduler | 10 menit | Tutorial 6 |
+| 7 | Siapkan SMTP dan uji email | 30 menit | Tutorial 7 |
+| 8 | Jadwalkan backup dan uji restore | 30 menit | Tutorial 8 |
+| 9 | Pasang monitoring uptime | 15 menit | Tutorial 9 |
+| 10 | Uji terima sebelum diumumkan | 60 menit | Tutorial 10 |
 
-## Struktur singkat
+Keputusan yang hanya bisa Anda ambil:
 
-```text
-app/
-  Actions/ProvisionUserWorkspace.php   # workspace + membership owner + langganan awal
-  Actions/StartWorkspaceSubscription.php
-  Actions/AssignWorkspacePlan.php
-  Actions/CreatePlatformInvoice.php
-  Actions/MarkPlatformInvoicePaid.php
-  Actions/ApproveSubscriptionRequest.php / RejectSubscriptionRequest.php
-  Actions/IssueInvoiceAction.php       # terbitkan draf + audit
-  Actions/CreateDraftInvoiceAction.php # buat draf dari form maupun impor
-  Actions/ImportClientsAction.php      # impor klien CSV all-or-nothing
-  Actions/ImportProjectsAction.php     # impor proyek CSV all-or-nothing
-  Actions/ImportInvoicesAction.php     # impor invoice draf CSV all-or-nothing
-  Actions/RecordInvoicePaymentAction.php
-  Actions/DeleteInvoicePaymentAction.php
-  Actions/RecordStockMovementAction.php # mutasi stok terkunci + ledger + audit
-  Actions/CreateSaleAction.php         # penjualan + snapshot katalog + potong stok
-  Actions/CreateInvoiceFromSaleAction.php # penjualan → satu invoice draf
-  Actions/VoidSaleAction.php           # void penjualan tanpa invoice/retur + balik stok
-  Console/Commands/                    # platform:make-admin, subscriptions:sync,
-                                       # invoices:send-reminders, app:health-check, app:heartbeat
-  Enums/                               # WorkspaceRole, ClientType, ClientStatus,
-                                       # ProjectStatus, TaskStatus, TaskPriority,
-                                       # InvoiceStatus, PaymentMethod,
-                                       # BillingCycle, SubscriptionStatus,
-                                       # PlatformInvoiceStatus, SubscriptionRequestStatus,
-                                       # InvoiceReminderKind, ProductType, StockMovementType
-  Http/Controllers/Auth/               # registrasi, login, verifikasi 2FA, verifikasi email, reset sandi
-  Http/Controllers/AccountSecurityController.php  # pengaturan 2FA akun sendiri
-  Http/Controllers/BillingController.php
-  Http/Controllers/WorkspaceSettingsController.php
-  Http/Controllers/WorkspaceMemberController.php
-  Http/Controllers/WorkspaceInvitationController.php
-  Http/Controllers/InvitationAcceptanceController.php
-  Http/Controllers/Platform/           # dashboard, workspace, invoice, request admin
-  Http/Controllers/ClientController.php
-  Http/Controllers/ProjectController.php
-  Http/Controllers/TaskController.php
-  Http/Controllers/ProductController.php  # produk/jasa + pergerakan stok
-  Http/Controllers/SaleController.php     # penjualan + buat invoice draf
-  Http/Controllers/InvoiceController.php
-  Http/Controllers/PublicInvoiceController.php  # tautan invoice publik bertoken
-  Http/Controllers/PublicClientPortalController.php  # portal riwayat invoice klien
-  Http/Controllers/DataExportController.php  # ekspor CSV klien/proyek/invoice
-  Http/Controllers/InvoicePaymentController.php
-  Http/Controllers/DashboardController.php  # metrik live workspace
-  Http/Controllers/ReportController.php     # laporan per periode
-  Http/Controllers/ReportExportController.php  # ekspor laporan CSV/PDF owner/admin
-  Http/Middleware/ResolveWorkspaceContext.php
-  Http/Middleware/SecurityHeaders.php    # header keamanan + HSTS
-  Http/Middleware/EnsurePlatformAdmin.php
-  Http/Requests/                       # validasi registrasi, login, klien, proyek,
-                                       # tugas, invoice, pembayaran, billing, undangan,
-                                       # produk, pergerakan stok, dan penjualan
-  Mail/WorkspaceInvitationMail.php
-  Mail/InvoiceMail.php                 # kirim invoice + tautan publik ke klien
-  Mail/InvoiceReminderMail.php         # pengingat jatuh tempo
-  Support/TwoFactorAuthentication.php  # TOTP, QR SVG, kode pemulihan
-  Models/                              # User, Workspace, Client, Project, Task, Product,
-                                       # StockMovement, Sale, SaleItem, SaleSequence, Invoice,
-                                       # InvoiceItem, Payment,
-                                       # InvoiceSequence, AuditLog, Plan, WorkspaceSubscription,
-                                       # PlatformInvoice, SubscriptionRequest,
-                                       # WorkspaceInvitation, scope workspace
-  Policies/                            # Workspace, Client, Project, Task, Product, Sale, Invoice,
-                                       # Payment
-  Support/                             # Money, Formatter, InvoiceNumberGenerator,
-                                       # InvoiceTotals, DocumentTotals, SaleNumberGenerator,
-                                       # SaleWriter, AuditTrail, SystemStatus,
-                                       # WorkspaceContext, ReportPeriod, WorkspaceMetrics,
-                                       # WorkspaceEntitlements, PlatformInvoiceNumberGenerator,
-                                       # InvoiceReminderSchedule, CsvExporter, CsvImport,
-                                       # ClientMatcher, CsvDate, InvoiceWriter, HealthCheck
-config/invoices.php                    # jendela pengingat jatuh tempo
-config/monitoring.php                  # heartbeat scheduler dan ambang backlog antrean
-resources/
-  css/app.css                          # token desain + Tailwind 4
-  js/app.js                            # Alpine + store tema/UI
-  views/
-    auth/                              # login, register, lupa/reset, verifikasi
-    emails/                            # template email undangan, invoice, dan pengingat
-    components/                        # button, card, badge, input, alert, layout, period-filter
-    pages/                             # dashboard, klien, portal, proyek, tugas, invoice,
-                                       # produk, penjualan, laporan, billing, settings, invitations,
-                                       # platform, legal, design system, privacy
-    pdf/invoice.blade.php              # template dompdf mandiri
-    pdf/report.blade.php               # laporan laba/pengeluaran untuk dompdf
-    pages/account/security.blade.php   # pengaturan 2FA akun sendiri
-routes/web.php                         # rute auth, workspace, billing, settings, platform,
-                                       # laporan, produk, penjualan, invoice publik, dan portal klien
-routes/console.php                     # jadwal subscriptions:sync + invoices:send-reminders
-scripts/                               # backup-database.ps1, restore-database.ps1
-tests/Unit/MoneyTest.php               # aritmetika desimal
-tests/Unit/ReportPeriodTest.php        # batas preset dan validasi rentang tanggal
-tests/Feature/                         # 489 test termasuk billing, undangan, invoice publik,
-                                       # portal klien, ekspor/impor CSV, produk/stok, penjualan,
-                                       # monitoring, email/pengingat invoice, isolasi tenant, PDF, dan regresi
-docs/                                  # dokumentasi proyek (termasuk DEPLOYMENT.md)
+- **Domain dan kontak dukungan** — alamat email yang tampil di halaman legal dan email
+  invoice.
+- **Harga Pro dan masa coba** — default Rp 99.000/bulan, Rp 990.000/tahun, tanpa masa coba.
+- **Tinjauan hukum** — kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian
+  perlu dibaca dan disetujui. Isinya ada di `resources/views/pages/legal`.
+
+---
+
+## Tutorial 1 — Domain dan DNS
+
+1. Beli domain di registrar pilihan Anda (mis. Rumahweb, Namecheap, Cloudflare). Cukup
+   satu domain, misalnya `usahaflow.id`.
+2. Buka pengaturan DNS domain, lalu tambahkan:
+
+   | Tipe | Nama | Nilai | TTL |
+   | --- | --- | --- | --- |
+   | A | `@` | IP VPS Anda | 300 |
+   | CNAME | `www` | `usahaflow.id` | 300 |
+
+3. Tunggu 5–30 menit, lalu cek dari komputer Anda:
+
+   ```bash
+   nslookup usahaflow.id
+   ```
+
+   Pastikan IP yang muncul sama dengan IP VPS.
+
+Jika memakai Cloudflare, pilih mode **DNS only** (awan abu-abu) untuk tahap awal. Mode
+proxy (awan oranye) memerlukan pengaturan `TRUSTED_PROXIES` tambahan.
+
+## Tutorial 2 — Sewa VPS
+
+1. Pilih penyedia VPS. Contoh: IDCloudHost, Biznet Gio, Rumahweb, Contabo, atau Hetzner.
+   Pilih region **Singapore** atau **Jakarta** agar latensi ke Indonesia rendah.
+2. Pilih spesifikasi minimal **1 vCPU, 2 GB RAM, 20 GB disk**, sistem operasi
+   **Ubuntu 24.04 LTS**.
+3. Saat membuat server, tempel **SSH public key** Anda. Di Windows, buat kunci dengan:
+
+   ```powershell
+   ssh-keygen -t ed25519 -C "usahaflow"
+   Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub
+   ```
+
+   Salin isi file `.pub` ke form penyedia. Simpan file tanpa `.pub` baik-baik.
+4. Setelah server aktif, catat **IP address**-nya, lalu masuk:
+
+   ```bash
+   ssh root@IP_VPS
+   ```
+
+Jika penyedia hanya memberi kata sandi root, masuk dengan kata sandi tersebut, lalu
+pasang kunci SSH Anda:
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+echo "ISI_PUBLIC_KEY_ANDA" >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
 ```
 
-## Cakupan Fase 2–7 dan P0–P4
+Uji dengan keluar lalu `ssh root@IP_VPS` lagi. Jika tidak diminta kata sandi, kunci sudah
+aktif.
 
-Sudah ada:
+## Tutorial 3 — Siapkan server
 
-- Registrasi dengan pembuatan user, workspace, dan keanggotaan owner secara transaksional.
-- Login dengan rate limit 5 percobaan per menit, logout yang menginvalidasi sesi.
-- Autentikasi dua faktor TOTP opsional: QR/manual secret, konfirmasi kode, delapan kode pemulihan
-  sekali pakai, regenerasi kode, dan penonaktifan dengan kata sandi saat ini. Secret dan kode
-  pemulihan disimpan terenkripsi.
-- Verifikasi email wajib sebelum dashboard; tautan bertanda tangan dan bisa dikirim ulang.
-- Lupa kata sandi dan reset kata sandi memakai password broker Laravel.
-- Kebijakan kata sandi minimal 8 karakter, mengandung huruf dan angka.
-- Workspace aktif disimpan di sesi dan `users.current_workspace_id`, dengan fallback ke
-  keanggotaan tertua dan pembuatan workspace otomatis bila belum ada.
-- Perpindahan workspace dengan otorisasi keanggotaan.
-- Peran `owner`, `admin`, `member` beserta policy workspace dan klien.
-- Transfer kepemilikan workspace oleh owner ke anggota lain lewat Pengaturan, dengan konfirmasi
-  kata sandi, audit trail, dan pemilik lama menjadi admin.
-- Modul klien: CRUD, tipe individu/perusahaan, nama perusahaan, alamat, kota, negara,
-  pencarian (nama/email/perusahaan), filter tipe, tab aktif/arsip, detail, catatan.
-- Arsip dan pulihkan klien (status berubah, data tidak hilang) serta soft delete untuk
-  owner/admin.
-- Modul proyek: CRUD, klien opsional (wajib satu workspace), status
-  perencanaan/berjalan/ditunda/selesai/dibatalkan, tanggal mulai dan tenggat yang tervalidasi,
-  pencarian nama/deskripsi, filter status dan klien, halaman detail dengan daftar tugas, serta
-  soft delete untuk owner/admin.
-- Modul tugas: CRUD di dalam proyek, status todo/berjalan/review/selesai, prioritas
-  rendah/sedang/tinggi/mendesak, penugasan ke anggota workspace, tenggat yang tidak boleh
-  melewati tenggat proyek, perubahan status cepat dari halaman detail, filter status/prioritas/
-  penanggung jawab, dan soft delete. Halaman `/tasks` menampilkan tugas dari seluruh proyek
-  dengan pencarian, filter status/prioritas/penanggung jawab/proyek/tenggat, serta statistik
-  tugas aktif, lewat tenggat, jatuh tempo hari ini, dan selesai.
-- Progres proyek selalu dihitung dari proporsi tugas berstatus selesai (tidak ada kolom angka
-  manual) dan ditampilkan di dashboard, daftar proyek, dan detail proyek.
-- Global scope fail-closed, policy, validasi unique per workspace, dan route model binding
-  yang mengembalikan `404` untuk data workspace lain.
-- Modul invoice: item dinamis, nomor `INV/{YYYYMM}/{urutan}` unik per workspace dengan counter
-  terkunci, snapshot billing beku, pajak persen, total dihitung server, alur draf/terbit, serta
-  soft delete draf.
-- Pembayaran manual: pembayaran parsial dan penuh, saldo, penolakan kelebihan bayar, status
-  otomatis `issued` → `partially_paid` → `paid`, dan rekalkulasi saat pembayaran dihapus.
-- Ekspor PDF invoice dan audit trail append-only untuk aksi keuangan sensitif.
-- Dashboard dan laporan berbasis data aktual: total klien, proyek aktif, pendapatan dari
-  pembayaran sah, piutang, invoice jatuh tempo, proyek terbaru, tugas mendatang, tren pendapatan
-  bulanan, klien teratas, serta sebaran status invoice/proyek.
-- Filter periode bersama (`bulan ini`, `bulan lalu`, `30 hari`, `kuartal ini`, `tahun ini`,
-  `semua`, dan rentang khusus) dengan batas tanggal tervalidasi. Pendapatan, jumlah pembayaran,
-  tren, dan peringkat klien mengikuti periode; piutang, jatuh tempo, klien, dan proyek adalah
-  kondisi saat ini.
-- Seluruh angka laporan memakai agregasi SQL di `WorkspaceMetrics`, ter-scope ke workspace aktif,
-  dan tidak memakai statistik hardcoded.
-- Semua nominal memakai `DECIMAL(18,2)` dengan aritmetika bcmath (`App\Support\Money`), tanpa
-  float. Tampilan uang memakai `Formatter::rupiah()`.
-- Pengujian isolasi tenant untuk detail, ubah, hapus, archive, restore, daftar, dashboard,
-  laporan, tambah tugas di proyek asing, invoice, pembayaran, PDF, dan policy.
-- Hardening Fase 7: dialog konfirmasi memakai `@js(...)`, logika jatuh tempo yang benar untuk
-  tanggal null/hari ini, draf invoice bertenggat lampau dapat disunting, counter nomor invoice
-  aman untuk pembuatan paralel, task pada proyek terhapus tidak memicu error, security header
-  (nosniff, frame deny, referrer, permissions, CSP, HSTS), `APP_FORCE_HTTPS`/`TRUSTED_PROXIES`,
-  timezone `APP_TIMEZONE`, throttle registrasi, kebijakan privasi publik, dan skrip backup/restore.
-- P0: paket Gratis/Pro dengan harga dan limit dari `config/billing.php`; langganan per workspace
-  dengan masa coba opsional dan sinkronisasi kedaluwarsa harian; entitlement yang menegakkan
-  batas klien, proyek, invoice bulanan, dan anggota.
-- Halaman Langganan untuk melihat paket/pemakaian, mengajukan perubahan paket, dan melihat invoice
-  platform. Aktivasi manual oleh admin platform lewat panel `/platform`.
-- Pengaturan workspace: nama dan email penagihan, daftar anggota, perubahan peran oleh pemilik,
-  pengeluaran anggota, serta undangan email bertoken dengan pembatasan kursi.
-- Halaman legal publik: privasi, syarat & ketentuan, dan kebijakan pengembalian.
-- Tautan invoice publik bertoken: klien dapat melihat detail dan mengunduh PDF tanpa akun;
-  draf dan invoice terhapus tidak pernah dapat diakses lewat token.
-- Pengiriman invoice ke klien lewat email memakai tautan publik yang sama, dengan email eksplisit
-  sebagai fallback bila snapshot klien tidak punya email.
-- Pengingat jatuh tempo otomatis lewat command harian: H-3, hari jatuh tempo, dan setiap 7 hari
-  saat lewat tempo; idempoten per hari dan tercatat di audit.
-- Portal klien opt-in: satu tautan rahasia menampilkan riwayat invoice klien tanpa login, dapat
-  diaktifkan/diperbarui oleh owner/admin, dan hanya memuat invoice terbit milik klien tersebut.
-- Ekspor data CSV untuk klien, proyek, dan invoice oleh owner/admin, dengan streaming, BOM UTF-8,
-  proteksi formula injection, dan audit `data.exported`.
-- Impor klien dari CSV oleh owner/admin: header Inggris/Indonesia, delimiter koma/titik koma,
-  validasi per baris, batas paket, dan insert transaksional tanpa data parsial.
-- Impor proyek dari CSV oleh owner/admin: klien dihubungkan lewat email atau nama unik, status dan
-  tanggal fleksibel, validasi all-or-nothing, batas paket, dan audit `projects.imported`.
-- Impor invoice draf dari CSV oleh owner/admin: satu baris menjadi satu invoice dengan satu item,
-  klien wajib sudah ada, kuota bulanan dicek, dan impor tidak pernah menerbitkan invoice, mencatat
-  pembayaran, atau membuat token publik.
-- Produk & stok: master data produk/jasa dengan SKU unik per workspace, harga jual/modal, dan status
-  aktif. Ledger stok append-only mencatat stok masuk, keluar, dan koreksi dengan snapshot sebelum/
-  sesudah; stok tidak boleh negatif, jasa tidak memiliki stok, dan setiap mutasi diaudit.
-- Penjualan: catat transaksi dari katalog dengan harga/satuan yang dibekukan, penomoran
-  `SAL/YYYYMM/seq` per workspace, pengurangan stok otomatis untuk produk berstok, dan konversi satu
-  penjualan menjadi satu invoice draf. Void tersedia untuk penjualan tanpa invoice/retur: stok
-  terlacak dikembalikan, alasan disimpan, dan nomor/item/total tetap utuh. Semua anggota dapat
-  mencatat; invoice dan void hanya owner/admin.
-- Pengeluaran: catat biaya operasional dengan kategori, jumlah, tanggal, dan catatan; filter per
-  kategori/bulan; soft delete dan audit. Semua anggota dapat melihat, mutasi hanya owner/admin.
-- Laporan laba: pendapatan invoice lunas (basis kas) dikurangi retur pada invoice lunas, pengeluaran
-  periode, laba bersih, margin kotor dari snapshot harga modal item penjualan, serta breakdown
-  pengeluaran per kategori. Retur pada invoice belum lunas ditampilkan sebagai disclosure.
-- Ekspor laporan laba/pengeluaran ke CSV atau PDF dari halaman laporan oleh owner/admin, mengikuti
-  filter periode aktif, ter-scope ke workspace, dan tercatat sebagai `report.exported`.
-- Retur penjualan: kembalikan sebagian item dengan nomor `RET/YYYYMM/seq`, stok produk berstok
-  bertambah kembali, nilai retur tercatat sebagai dokumen baru, dan penjualan asal tidak berubah.
-  Semua anggota dapat mencatat; refund dilakukan manual sebagai pengeluaran.
-- Monitoring: probe publik `/health` (200/503, body minimal) dan command `app:health-check`
-  (`--json`) untuk database, cache, penyimpanan, backlog antrean, serta heartbeat scheduler
-  yang ditulis `app:heartbeat` setiap lima menit.
+Semua perintah dijalankan sebagai `root` lewat SSH.
 
-Belum ada:
+```bash
+# 1. Perbarui sistem
+apt update && apt upgrade -y
 
-- Payment gateway otomatis, rekonsiliasi pembayaran, proration, dan penagihan berulang.
-- Trial Pro otomatis sampai durasi masa coba disetujui (`BILLING_TRIAL_DAYS` default `0`).
-- Penyuntingan/penghapusan penjualan (void penjualan tanpa invoice/retur dan retur parsial tersedia).
-- Laporan terjadwal/email berkala (ekspor laporan CSV/PDF sudah tersedia).
-- Tugas: dependensi antar tugas serta komentar/lampiran belum tersedia (daftar tugas lintas proyek
-  sudah tersedia; impor klien/proyek/invoice serta ekspor klien/proyek/invoice juga tersedia).
-- Diskon per invoice, pajak bertingkat, dan multi-mata uang.
-- 2FA TOTP tersedia untuk semua akun. Manajemen sesi per perangkat dan alur perubahan email belum
-  tersedia.
-- Remote GitHub dan environment staging/produksi otomatis (workflow CI sudah disiapkan, tetapi
-  belum dijalankan dan belum ada remote).
-- Audit statis layout/komponen sudah dilakukan; screenshot responsif, kontras, dan uji pembaca layar
-  manual menyeluruh masih pending.
+# 2. Paket dasar
+apt install -y nginx mysql-server git unzip curl ca-certificates software-properties-common
+
+# 3. PHP 8.4 dari PPA resmi Ondrej
+add-apt-repository ppa:ondrej/php -y
+apt update
+apt install -y php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml \
+  php8.4-curl php8.4-zip php8.4-gd php8.4-bcmath php8.4-intl
+
+# 4. Node.js 22 (untuk build aset)
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+apt install -y nodejs
+
+# 5. Composer
+curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+
+# 6. Firewall
+ufw allow OpenSSH
+ufw allow 'Nginx Full'
+ufw --force enable
+```
+
+Cek hasil instalasi:
+
+```bash
+php -v            # harus PHP 8.4.x
+composer --version
+node -v           # harus v22.x
+mysql --version
+```
+
+Buat database dan user MySQL khusus aplikasi (jangan memakai `root`):
+
+```bash
+mysql
+```
+
+Di prompt MySQL, jalankan (ganti `KATA_SANDI_KUAT`):
+
+```sql
+CREATE DATABASE usahaflow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'usahaflow'@'localhost' IDENTIFIED BY 'KATA_SANDI_KUAT';
+GRANT ALL PRIVILEGES ON usahaflow.* TO 'usahaflow'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+## Tutorial 4 — Deploy aplikasi
+
+Repo bersifat privat, jadi server memerlukan **deploy key** GitHub (hanya baca).
+
+```bash
+# 1. Buat kunci khusus server
+ssh-keygen -t ed25519 -C "usahaflow-server" -f /root/.ssh/usahaflow_deploy -N ""
+
+# 2. Tampilkan public key
+cat /root/.ssh/usahaflow_deploy.pub
+```
+
+Buka repo GitHub → **Settings → Deploy keys → Add deploy key**, tempel public key di atas,
+centang **Allow read access** (jangan centang write access), lalu simpan.
+
+```bash
+# 3. Clone kode
+GIT_SSH_COMMAND="ssh -i /root/.ssh/usahaflow_deploy" \
+  git clone git@github.com:Muhamadkhusnanzakaria/usahaflow.git /var/www/usahaflow
+cd /var/www/usahaflow
+
+# 4. Simpan konfigurasi SSH agar update berikutnya tidak perlu env var
+git config core.sshCommand "ssh -i /root/.ssh/usahaflow_deploy"
+
+# 5. Dependency PHP dan aset
+composer install --no-dev --optimize-autoloader --no-interaction
+npm ci
+npm run build
+
+# 6. Konfigurasi produksi
+cp .env.production.example .env
+php artisan key:generate --force
+chown root:www-data .env
+chmod 640 .env
+nano .env
+```
+
+Isi nilai wajib di `.env`:
+
+```dotenv
+APP_URL=https://usahaflow.id
+
+DB_DATABASE=usahaflow
+DB_USERNAME=usahaflow
+DB_PASSWORD=KATA_SANDI_KUAT
+
+MAIL_MAILER=smtp
+MAIL_HOST=smtp-relay.brevo.com
+MAIL_PORT=587
+MAIL_SCHEME=tls
+MAIL_USERNAME=akun@email-anda.com
+MAIL_PASSWORD=KATA_SANDI_SMTP
+MAIL_FROM_ADDRESS="no-reply@usahaflow.id"
+
+BILLING_PRO_PRICE_MONTHLY=99000
+BILLING_PRO_PRICE_YEARLY=990000
+BILLING_TRIAL_DAYS=0
+```
+
+`TRUSTED_PROXIES` biarkan kosong jika Nginx langsung menangani HTTPS. Isi hanya jika ada
+Cloudflare/load balancer di depan server.
+
+```bash
+# 7. Migrasi database (sekaligus meng-seed paket Gratis/Pro)
+php artisan migrate --force
+
+# 8. Cache konfigurasi, route, dan view
+php artisan optimize
+
+# 9. Izin tulis
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R ug+rwx storage bootstrap/cache
+
+# 10. Buat akun admin platform (akun harus sudah terdaftar di aplikasi)
+php artisan platform:make-admin admin@usahaflow.id
+```
+
+Jika nanti harga paket diubah, sinkronkan ulang:
+
+```bash
+php artisan db:seed --class=PlanSeeder --force
+```
+
+## Tutorial 5 — Nginx dan HTTPS
+
+Buat konfigurasi situs:
+
+```bash
+nano /etc/nginx/sites-available/usahaflow
+```
+
+Isi (ganti `usahaflow.id`):
+
+```nginx
+server {
+    listen 80;
+    server_name usahaflow.id www.usahaflow.id;
+    root /var/www/usahaflow/public;
+
+    index index.php;
+    charset utf-8;
+    client_max_body_size 12M;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}
+```
+
+Aktifkan dan uji:
+
+```bash
+ln -s /etc/nginx/sites-available/usahaflow /etc/nginx/sites-enabled/usahaflow
+rm -f /etc/nginx/sites-enabled/default
+nginx -t
+systemctl reload nginx
+```
+
+Pasang sertifikat gratis:
+
+```bash
+apt install -y certbot python3-certbot-nginx
+certbot --nginx -d usahaflow.id -d www.usahaflow.id
+```
+
+Certbot menambahkan HTTPS dan redirect otomatis. Uji:
+
+```bash
+curl -I https://usahaflow.id/login
+```
+
+Harus muncul `HTTP/2 200` (atau `301` ke HTTPS bila memanggil versi `http://`).
+
+## Tutorial 6 — Scheduler
+
+Scheduler mengirim pengingat invoice, menyinkronkan langganan kedaluwarsa, dan menulis
+heartbeat monitoring. Tambahkan cron untuk user `www-data`:
+
+```bash
+crontab -u www-data -e
+```
+
+Tambahkan satu baris:
+
+```cron
+* * * * * cd /var/www/usahaflow && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1
+```
+
+Verifikasi:
+
+```bash
+cd /var/www/usahaflow
+php artisan schedule:list
+sudo -u www-data /usr/bin/php8.4 artisan app:heartbeat
+curl -s https://usahaflow.id/health
+```
+
+`/health` harus mengembalikan `{"status":"ok"}`. Jika `503`, cek database, cache, dan izin
+`storage`.
+
+Queue worker **belum wajib** karena email dikirim sinkron dan belum ada job antrean. Jika
+nanti ditambahkan, ikuti bagian 8 di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Tutorial 7 — Email (SMTP)
+
+Tanpa SMTP nyata, email verifikasi, undangan, invoice, dan pengingat hanya masuk log.
+
+Pilihan penyedia dengan kuota gratis:
+
+- **Brevo** — `smtp-relay.brevo.com`, port `587`, TLS. Login memakai email akun, password
+  berupa SMTP key dari dashboard.
+- **Resend** — `smtp.resend.com`, port `587`, TLS. Username `resend`, password berupa API
+  key.
+- **Google Workspace** — `smtp.gmail.com`, port `587`, memakai App Password.
+
+Contoh konfigurasi Brevo:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=tls
+MAIL_HOST=smtp-relay.brevo.com
+MAIL_PORT=587
+MAIL_USERNAME=akun@email-anda.com
+MAIL_PASSWORD=password-smtp-dari-brevo
+MAIL_FROM_ADDRESS="no-reply@usahaflow.id"
+MAIL_FROM_NAME="UsahaFlow"
+```
+
+Setelah mengubah `.env`:
+
+```bash
+php artisan optimize:clear
+php artisan optimize
+```
+
+Uji nyata: buka `https://usahaflow.id/forgot-password`, masukkan email Anda, lalu pastikan
+email masuk. Jika gagal, cek `storage/logs/laravel-*.log`.
+
+Agar email tidak masuk spam, tambahkan record **SPF** dan **DKIM** yang diberikan penyedia
+SMTP ke DNS domain Anda. Alamat `MAIL_FROM_ADDRESS` harus memakai domain yang sudah
+diverifikasi di penyedia.
+
+## Tutorial 8 — Backup
+
+Buat file kredensial agar cron tidak meminta kata sandi:
+
+```bash
+cat > /root/.my.cnf <<'EOF'
+[client]
+user=usahaflow
+password=KATA_SANDI_KUAT
+EOF
+chmod 600 /root/.my.cnf
+```
+
+Uji backup manual:
+
+```bash
+mkdir -p /var/backups/usahaflow
+mysqldump --defaults-file=/root/.my.cnf --single-transaction --quick --routines --triggers \
+  --no-tablespaces usahaflow | gzip > /var/backups/usahaflow/usahaflow-$(date +%F-%H%M).sql.gz
+ls -lh /var/backups/usahaflow
+```
+
+Jadwalkan harian pukul 02.00 dan simpan 14 hari terakhir:
+
+```bash
+crontab -e
+```
+
+```cron
+0 2 * * * mkdir -p /var/backups/usahaflow && mysqldump --defaults-file=/root/.my.cnf --single-transaction --quick --routines --triggers --no-tablespaces usahaflow | gzip > /var/backups/usahaflow/usahaflow-$(date +\%F-\%H\%M).sql.gz && find /var/backups/usahaflow -type f -mtime +14 -delete
+```
+
+Uji restore ke database terpisah (jangan ke database produksi):
+
+```bash
+mysql -e "CREATE DATABASE usahaflow_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+gunzip < /var/backups/usahaflow/usahaflow-TANGGAL.sql.gz | mysql usahaflow_restore_test
+mysql -e "SHOW TABLES FROM usahaflow_restore_test" | wc -l
+mysql -e "DROP DATABASE usahaflow_restore_test"
+```
+
+Backup di disk yang sama akan hilang jika VPS rusak. Salin juga ke lokasi lain, misalnya
+object storage S3-compatible atau Google Drive lewat `rclone`, minimal sekali sehari.
+
+## Tutorial 9 — Monitoring
+
+1. Daftar di UptimeRobot (atau layanan serupa).
+2. Buat monitor **HTTPS** dengan URL `https://usahaflow.id/health`, interval 5 menit.
+3. Aktifkan notifikasi email/WhatsApp ke kontak Anda.
+4. Pastikan status monitor hijau. Endpoint mengembalikan `503` bila database, cache, atau
+   storage bermasalah.
+
+Untuk pemeriksaan internal (backlog antrean dan heartbeat scheduler):
+
+```bash
+cd /var/www/usahaflow
+php artisan app:health-check --json
+```
+
+Perintah keluar dengan kode non-zero bila ada pemeriksaan gagal. Anda bisa memanggilnya
+dari cron dan mengirim alert, misalnya:
+
+```cron
+*/10 * * * * cd /var/www/usahaflow && /usr/bin/php8.4 artisan app:health-check --json >/dev/null 2>&1 || echo "UsahaFlow health check gagal" | mail -s "ALERT UsahaFlow" admin@usahaflow.id
+```
+
+Baris di atas membutuhkan paket `mailutils` dan relay email lokal. Jika tidak ada, cukup
+andalkan UptimeRobot pada `/health`.
+
+## Tutorial 10 — Uji terima
+
+Lakukan di server produksi dengan akun uji, sebelum domain diumumkan:
+
+- [ ] Registrasi akun baru, email verifikasi masuk, dan login berhasil.
+- [ ] Lupa kata sandi mengirim email dan tautan reset berfungsi.
+- [ ] Buat klien, proyek, dan tugas; progres proyek berubah saat tugas diselesaikan.
+- [ ] Buat invoice, unduh PDF, lalu buka tautan publiknya di jendela incognito.
+- [ ] Kirim invoice ke email nyata dan pastikan masuk.
+- [ ] Catat pembayaran, status invoice berubah menjadi lunas/parsial.
+- [ ] Aktifkan 2FA, logout, login lagi dengan kode TOTP, lalu coba satu kode pemulihan.
+- [ ] Buat produk, catat stok masuk, buat penjualan, dan pastikan stok berkurang.
+- [ ] Catat pengeluaran dan buka laporan laba; angka masuk akal.
+- [ ] Undang anggota kedua, terima undangan, dan pastikan batas paket bekerja.
+- [ ] Ajukan paket Pro, aktifkan lewat `/platform`, dan pastikan batas berubah.
+- [ ] `https://usahaflow.id/health` mengembalikan `200` dan scheduler berjalan.
+
+Jika semua lolos, aplikasi siap diumumkan secara terbatas. Pantau log dan monitor selama
+beberapa hari pertama.
+
+## Perintah penting
+
+| Perintah | Fungsi |
+| --- | --- |
+| `php artisan migrate --force` | Menjalankan migrasi produksi |
+| `php artisan optimize` | Cache config, route, event, dan view |
+| `php artisan optimize:clear` | Membersihkan cache saat debugging |
+| `php artisan schedule:list` | Melihat jadwal tugas |
+| `php artisan app:health-check --json` | Pemeriksaan kesehatan lengkap |
+| `php artisan invoices:send-reminders --dry-run` | Melihat kandidat pengingat tanpa mengirim |
+| `php artisan subscriptions:sync` | Menyinkronkan langganan kedaluwarsa |
+| `php artisan platform:make-admin email` | Menjadikan akun admin platform |
+| `php artisan test --compact` | Menjalankan seluruh test |
+
+## Update dan rollback
+
+Setiap kali ada perubahan kode:
+
+```bash
+cd /var/www/usahaflow
+php artisan down --retry=60
+git pull
+composer install --no-dev --optimize-autoloader --no-interaction
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize
+chown -R www-data:www-data storage bootstrap/cache
+php artisan up
+```
+
+Rollback:
+
+```bash
+php artisan down --retry=60
+git log --oneline -5          # cari commit terakhir yang stabil
+git checkout <commit-atau-tag>
+composer install --no-dev --optimize-autoloader --no-interaction
+npm ci && npm run build
+php artisan optimize
+php artisan up
+```
+
+Jangan rollback migrasi yang menghapus kolom tanpa backup terbaru.
+
+## Masalah umum
+
+| Gejala | Penyebab dan solusi |
+| --- | --- |
+| Halaman 500 | Baca `storage/logs/laravel-*.log`; biasanya `.env` salah atau izin `storage` |
+| `Vite manifest not found` | Jalankan `npm run build` |
+| CSS/JS tidak berubah | Jalankan `npm run build`, lalu hard refresh browser |
+| 419 Page Expired | `APP_URL` tidak sesuai domain, atau cookie sesi diblokir; cek `SESSION_*` |
+| Email tidak terkirim | Cek `MAIL_*`; lihat log; pastikan domain pengirim terverifikasi |
+| `Permission denied` di storage | `chown -R www-data:www-data storage bootstrap/cache` |
+| Scheduler tidak jalan | Cek `crontab -u www-data -l`, lalu `php artisan schedule:list` |
+| `/health` 503 | Cek database, cache, dan izin tulis `storage` |
+| Clone repo ditolak | Deploy key belum ditambahkan atau salah repo |
+| 502 Bad Gateway | PHP-FPM mati: `systemctl status php8.4-fpm` |
+
+## Biaya
+
+Perkiraan Desember 2026; harga aktual dapat berubah.
+
+| Komponen | Perkiraan biaya |
+| --- | --- |
+| Domain `.id`/`.com` | Rp 150.000–250.000 per tahun |
+| VPS 1 vCPU / 2 GB | Rp 70.000–150.000 per bulan (lokal) atau sekitar €5–6 (Singapura) |
+| SMTP Brevo/Resend | Gratis dalam kuota harian/bulanan |
+| Sertifikat HTTPS | Gratis (Let's Encrypt) |
+| Backup offsite 10 GB | Rp 20.000–30.000 per bulan (opsional) |
+
+Total minimal sekitar **Rp 100.000 per bulan** ditambah domain tahunan.
+
+Perbandingan jalur deployment:
+
+| Cara | Biaya | Catatan |
+| --- | --- | --- |
+| VPS + Nginx | Paling murah | Kontrol penuh, perlu mengurus server (panduan ini) |
+| Shared hosting | Murah | Sering masih PHP 8.2/8.3 dan tanpa Node; scheduler tiap menit sering dibatasi |
+| Railway/Render/Fly.io | Menengah | Deploy mudah, tetapi cron dan biaya perlu dipantau |
+| Laravel Cloud | Paling mahal | Paling sedikit urusan operasional |
 
 ## Dokumentasi
 
@@ -431,13 +658,16 @@ Belum ada:
 - [Database](docs/DATABASE.md)
 - [Keamanan](docs/SECURITY.md)
 - [Pengembangan](docs/DEVELOPMENT.md)
-- [Deployment produksi](docs/DEPLOYMENT.md)
+- [Deployment lengkap](docs/DEPLOYMENT.md)
 - [Changelog](docs/CHANGELOG.md)
 - [Progres](docs/PROGRESS.md)
 
 ## Catatan keamanan
 
-`.env` tidak di-commit dan berisi kredensial lokal. Jangan menyalin kata sandi database ke
-dokumentasi atau commit. Template produksi ada di `.env.production.example`; detail kebijakan dan
-batas Fase 7 ada di [docs/SECURITY.md](docs/SECURITY.md), sedangkan langkah deploy ada di
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- `.env` tidak di-commit dan berisi kredensial. Jangan pernah membagikannya.
+- Simpan `APP_KEY` dengan aman. Mengganti `APP_KEY` membuat secret 2FA dan kode pemulihan
+  tidak dapat didekripsi.
+- Gunakan user database khusus aplikasi, bukan `root`.
+- Jangan mengaktifkan `APP_DEBUG=true` di produksi.
+- Tinjau kebijakan privasi, syarat & ketentuan, dan kebijakan pengembalian sebelum
+  menerima pembayaran.
