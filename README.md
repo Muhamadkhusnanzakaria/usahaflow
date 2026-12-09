@@ -7,6 +7,20 @@ bercampur.
 
 Dibangun dengan Laravel 13, PHP 8.4, MySQL 8, Blade, Tailwind CSS 4, dan Alpine.js.
 
+**Daftar isi**
+
+- [Status](#status)
+- [Fitur](#fitur)
+- [Paket](#paket)
+- [Kebutuhan server](#kebutuhan-server)
+- [Tutorial menjalankan di komputer](#tutorial-menjalankan-di-komputer)
+- [Yang harus Anda lakukan](#yang-harus-anda-lakukan)
+- [Perintah penting](#perintah-penting)
+- [Update dan rollback](#update-dan-rollback)
+- [Masalah umum](#masalah-umum)
+- [Biaya](#biaya)
+- [Dokumentasi](#dokumentasi)
+
 ## Status
 
 | Hal | Status |
@@ -67,36 +81,166 @@ aktif.
 
 `bcmath` wajib karena semua perhitungan uang memakai `App\Support\Money`, bukan float.
 
-## Menjalankan di komputer
+## Tutorial menjalankan di komputer
 
-### Windows (mesin proyek ini)
+Bagian ini untuk menjalankan aplikasi di komputer Anda sendiri, bukan di server. Ikuti
+berurutan. Di mesin proyek ini semua alat sudah terpasang di `D:\tools`, sehingga perintah
+memakai path lengkap.
 
-Toolchain portabel ada di `D:\tools`. PHP 8.2 dari XAMPP masih menempati `PATH`, jadi
-selalu panggil PHP 8.4 secara eksplisit.
+### Yang perlu disiapkan
+
+| Alat | Cara cek | Lokasi di mesin ini |
+| --- | --- | --- |
+| PHP 8.4 | `D:\tools\php84\php.exe -v` | `D:\tools\php84\php.exe` |
+| Composer | `D:\tools\php84\php.exe C:\ProgramData\ComposerSetup\bin\composer.phar --version` | `C:\ProgramData\ComposerSetup\bin\composer.phar` |
+| Node.js 22 | `node -v` | sudah ada di `PATH` |
+| MySQL 8.4 | `D:\tools\mysql84\bin\mysqladmin.exe --version` | `D:\tools\mysql84\bin\mysqld.exe` |
+
+Penting: perintah `php` di `PATH` adalah PHP 8.2 dari XAMPP dan akan gagal. Selalu tulis
+path lengkap `D:\tools\php84\php.exe`.
+
+### Langkah 1 — Buka terminal di folder proyek
+
+Buka **PowerShell**, lalu:
 
 ```powershell
-# 1. Jalankan MySQL lokal
+Set-Location D:\usahaflow
+```
+
+Semua perintah di bawah dijalankan di jendela ini, kecuali Langkah 2.
+
+### Langkah 2 — Nyalakan MySQL
+
+Buka **jendela PowerShell kedua** (biarkan jendela pertama tetap di folder proyek), lalu:
+
+```powershell
 D:\tools\mysql84\bin\mysqld.exe --defaults-file=D:\tools\mysql84\my.ini
+```
 
-# 2. Siapkan environment
-Copy-Item .env.example .env
+Biarkan jendela ini terbuka selama aplikasi dipakai. Jika ditutup, aplikasi akan error
+`Connection refused`. Jangan tekan Ctrl+C kecuali memang ingin mematikan database.
+
+Jika `migrate:status` di bawah sudah berhasil, artinya MySQL sudah menyala; jangan
+menjalankan `mysqld` lagi karena portnya akan bentrok.
+
+Cek koneksi dari jendela pertama:
+
+```powershell
+D:\tools\php84\php.exe artisan migrate:status
+```
+
+Jika muncul daftar migrasi, MySQL sudah benar.
+
+### Langkah 3 — Siapkan file .env (sekali saja)
+
+File `.env` menyimpan konfigurasi dan kata sandi. **Jika file ini sudah ada, lewati
+langkah ini.** Menimpanya akan menghapus `APP_KEY`, dan data yang terenkripsi (misalnya
+secret 2FA) tidak bisa dibaca lagi.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 D:\tools\php84\php.exe artisan key:generate
+```
 
-# 3. Pasang dependency
+`key:generate` juga hanya perlu sekali. Jangan jalankan ulang setelah aplikasi dipakai.
+
+### Langkah 4 — Pasang dependency (sekali saja atau setelah ada perubahan)
+
+```powershell
 D:\tools\php84\php.exe C:\ProgramData\ComposerSetup\bin\composer.phar install
 npm install
+```
 
-# 4. Migrasi database dan build aset
+### Langkah 5 — Siapkan database dan aset
+
+```powershell
 D:\tools\php84\php.exe artisan migrate
 npm run build
+```
 
-# 5. Jalankan server
+`migrate` aman dijalankan berulang; migrasi yang sudah jalan akan dilewati. `npm run build`
+membuat file CSS/JS di `public/build`.
+
+Jika memakai komputer lain dan database belum ada, buat dulu:
+
+```sql
+CREATE DATABASE usahaflow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'usahaflow'@'localhost' IDENTIFIED BY 'kata-sandi-anda';
+GRANT ALL PRIVILEGES ON usahaflow.* TO 'usahaflow'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+Lalu samakan `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env`.
+
+### Langkah 6 — Jalankan aplikasi
+
+```powershell
 D:\tools\php84\php.exe artisan serve
 ```
 
-Buka `http://127.0.0.1:8000/register`, buat akun beserta nama usaha, lalu verifikasi email.
-Di lingkungan lokal, email verifikasi, reset sandi, dan undangan ditulis ke
-`storage/logs/laravel.log` (driver `log`). Workspace baru otomatis mendapat paket Gratis.
+Akan muncul:
+
+```text
+INFO  Server running on [http://127.0.0.1:8000].
+```
+
+Buka `http://127.0.0.1:8000` di browser. Hentikan server dengan Ctrl+C. Jika port 8000
+sedang dipakai, jalankan `... artisan serve --port=8001`.
+
+### Langkah 7 — Buat akun pertama
+
+1. Buka `http://127.0.0.1:8000/register`.
+2. Isi nama, email, kata sandi (minimal 8 karakter, mengandung huruf dan angka), dan nama
+   usaha.
+3. Setelah mendaftar, aplikasi meminta verifikasi email.
+
+Di komputer lokal, email tidak benar-benar dikirim; isinya ditulis ke log:
+
+```powershell
+Select-String -Path storage\logs\laravel.log -Pattern "verify" | Select-Object -Last 5
+```
+
+Cari URL `http://127.0.0.1:8000/email/verify/...` pada baris tersebut, salin ke browser,
+lalu buka. Setelah terverifikasi, Anda masuk ke dashboard.
+
+Alternatif cepat tanpa membuka log:
+
+```powershell
+D:\tools\php84\php.exe artisan tinker --execute 'App\Models\User::where("email", "email@anda.com")->first()->markEmailAsVerified();'
+```
+
+Ganti `email@anda.com` dengan email akun Anda.
+
+### Langkah 8 — Coba alur pertama
+
+1. **Klien** → Tambah klien.
+2. **Proyek** → Tambah proyek dan pilih klien tadi.
+3. **Tugas** → Tambah tugas, tandai selesai, lalu lihat progres proyek berubah.
+4. **Invoice** → Buat invoice, tambah item, terbitkan, lalu unduh PDF.
+5. **Pembayaran** → Catat pembayaran dan lihat status invoice berubah.
+6. **Laporan** → Buka laporan laba dan ganti filter periode.
+7. **Pengaturan** → Undang anggota; email undangan juga masuk ke log yang sama.
+
+### Menghentikan dan menjalankan lagi
+
+| Ingin | Lakukan |
+| --- | --- |
+| Menghentikan aplikasi | Ctrl+C di jendela server |
+| Menjalankan aplikasi lagi | `D:\tools\php84\php.exe artisan serve` |
+| Menghentikan MySQL | Ctrl+C di jendela MySQL |
+| Menyalakan MySQL | Ulangi Langkah 2 |
+| Melihat perubahan tampilan | `npm run build`, lalu refresh browser |
+
+### Mode pengembangan (opsional)
+
+Untuk mengubah tampilan dengan hot reload:
+
+```powershell
+D:\tools\php84\php.exe C:\ProgramData\ComposerSetup\bin\composer.phar dev
+```
+
+Perintah ini menjalankan server Laravel, Vite, dan queue listener sekaligus. Tekan Ctrl+C
+untuk berhenti.
 
 ### Linux/macOS
 
@@ -109,6 +253,18 @@ php artisan migrate
 npm run build
 php artisan serve
 ```
+
+### Jika ada masalah saat menjalankan
+
+| Gejala | Solusi |
+| --- | --- |
+| `Connection refused` atau `SQLSTATE` | MySQL belum menyala; ulangi Langkah 2 |
+| `could not find driver` | PHP yang dipanggil bukan 8.4; pakai path lengkap |
+| `Vite manifest not found` | Jalankan `npm run build` |
+| Halaman 500 | Baca `storage\logs\laravel.log` |
+| Email verifikasi tidak ditemukan | Cari di log atau pakai perintah tinker di Langkah 7 |
+| Port 8000 sedang dipakai | `artisan serve --port=8001` |
+| Lupa kata sandi lokal | Buka `/forgot-password`; tautan reset ada di log |
 
 ### Perintah harian
 
